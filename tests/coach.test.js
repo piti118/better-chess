@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Position, parsePgn } from '../src/chess.js';
+import { Engine } from '../src/engine.js';
+import { reviewMove, explainStanding, hintsFor, describeMove } from '../src/coach.js';
+import { OPENINGS } from '../src/openings.js';
+
+const engine = new Engine();
+function review(fen, san) {
+  const pos = new Position(fen), m = pos.findSan(san);
+  assert.ok(m, `${san} is legal`);
+  const before = engine.search(pos, { nodes: 100000 });
+  pos.make(m);
+  const after = engine.search(pos, { nodes: 100000 });
+  pos.undo();
+  const result = reviewMove(pos, m, before, after);
+  assert.equal(pos.fen(), new Position(fen).fen(), 'position is restored');
+  return result;
+}
+
+// Each case: a known beginner mistake, the reason a coach should give, and words the text must contain.
+const MISTAKES = [
+  ['moving a queen onto a guarded square', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'Qg4', null, null],
+  ['knight to a square a pawn covers', 'rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3', 'Nxe5', 'badtrade', /took a pawn \(1 point\).*lose the knight \(3 points\)/],
+  ['queen moved where it is taken for free', 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3', 'Qg4', 'hanging', /queen to g4.*knight can simply take it/],
+  ['leaving an attacked bishop', 'rnbqkbnr/2pp1ppp/p7/1p2p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4', 'a3', 'ignored', /pawn was already attacking your bishop on c4/],
+  ['removing the only defender', '4r1k1/5ppp/8/8/4N3/3K4/8/7R w - - 0 1', 'Kd4', null, null],
+  ['removing a rook that guards a knight', '4r1k1/5pp1/7p/8/4N3/7P/5PP1/4R1K1 w - - 0 1', 'Rd1', 'hanging', /rook was protecting the knight on e4/],
+  ['back-rank mate', '3r2k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'Ra1', null, null],
+  ['back-rank mate after leaving the row', '3r2k1/5ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1', 'Rb7', 'backrank', /boxed in by its own pawns/],
+  ['walking into a knight fork', '3q2k1/5ppp/8/8/3n4/4P3/5PPP/R2Q2K1 b - - 0 1', 'Nf5', null, null],
+  ['missing mate in one', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'h3', 'missedmate', /checkmate on the board: rook to a8/],
+  ["scholar's mate allowed", 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3', 'Nf6', 'mated', /checkmate you right away: queen takes pawn on f7/],
+  ['missing a free knight', 'rnbqkb1r/pppp1ppp/8/4p3/4n3/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 4', 'a3', null, /knight/],
+];
+for (const [name, fen, san, tag, words] of MISTAKES) {
+  test(`why: ${name}`, () => {
+    const { verdict, why } = review(fen, san);
+    if (tag) { assert.equal(why.tag, tag, `${verdict}: ${why.title} / ${why.text}`); assert.notEqual(verdict, 'good'); }
+    if (words) assert.match(why.text, words);
+    assert.ok(why.text.length > 20);
+  });
+}
+
+test('names a fork that the move allows, with its targets', () => {
+  // Black's king steps to g8 where Ne7+ hits king and queen.
+  const { why } = review('6k1/2q2ppp/8/3N4/8/7P/5PP1/6K1 b - - 0 1', 'Qc8');
+  assert.equal(why.tag, 'fork', why.text);
+  assert.match(why.text, /king on g8/);
+  assert.match(why.text, /queen on c8/);
+});
+
+test('says so when it has no simple reason', () => {
+  const { why } = review('r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 8', 'Rg1');
+  assert.ok(why.text.length > 20);
+  assert.doesNotMatch(why.text, /better move/i);
+});
+
+test('good moves say what they did', () => {
+  assert.match(review('rnbqkbnr/2pp1ppp/p7/1p2p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4', 'Bb3').why.text, /under attack.*safety/);
+  assert.equal(review('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'Ra8#').why.title, 'Checkmate!');
+  assert.match(review('2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1', 'Ne7+').why.text, /fork/);
+});
+
+test('"ahead" always has a reason', () => {
+  const up = explainStanding(new Position('4k3/pppp4/8/8/8/8/PPPP4/R3K3 w - - 0 1'), 0, 600);
+  assert.match(up.text, /ahead because you have an extra rook, worth 5 points more/);
+  assert.ok(up.goal);
+  const vague = explainStanding(new Position(), 0, 250);
+  assert.equal(vague.fragile, true);
+  assert.match(vague.text, /not ahead in pieces/);
+});
+
+test('hints lead up to the move', () => {
+  const pos = new Position('2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1');
+  const hints = hintsFor(pos, engine.search(pos, { nodes: 30000 }).pv);
+  assert.match(hints[0].text, /two things/);
+  assert.match(hints[2].text, /knight to e7/);
+});
+
+test('every opening line is legal', () => {
+  for (const { name, moves } of OPENINGS) assert.equal(parsePgn(moves.join(' ')).moves.length, moves.length, name);
+});
+
+// Property check over many real positions: material claims must match the board, and nothing may throw.
+test('claims hold on many positions from fast games', () => {
+  let seed = 99;
+  const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  for (let g = 0; g < 12; g++) {
+    const pos = new Position();
+    let before = engine.search(pos, { nodes: 4000 });
+    while (!pos.outcome() && pos.ply < 60) {
+      const scored = engine.scoreMoves(pos, 1);
+      const { move } = scored[Math.floor(random() ** 3 * scored.length)];
+      const us = pos.turn, fen = pos.fen();
+      pos.make(move);
+      const after = engine.search(pos, { nodes: 4000 });
+      pos.undo();
+      const { why } = reviewMove(pos, move, before, after);
+      const where = `${fen} ${describeMove(pos, move)}: ${why.text}`;
+      assert.equal(pos.fen(), fen);
+      assert.doesNotMatch(why.text, /undefined|NaN|the {2}|a {2}/, where);
+      if (/Nothing of yours can take back/.test(why.text)) {
+        pos.make(move); pos.make(after.pv[0]);
+        const back = pos.legalMoves().filter((x) => ((x >> 7) & 127) === ((after.pv[0] >> 7) & 127));
+        assert.equal(back.length, 0, where);
+        pos.undo(); pos.undo();
+      }
+      assert.equal(pos.turn, us);
+      pos.make(move);
+      before = after;
+    }
+  }
+});

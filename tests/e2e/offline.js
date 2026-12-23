@@ -1,0 +1,185 @@
+// Proves the app works with no internet: installs the web app, shuts the server down for good, cuts the
+// network, reopens it, plays, reviews and fixes mistakes. Then does the same with the one-file version.
+// Needs Playwright with Chromium. Usage: node tests/e2e/offline.js [folder for screenshots]
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { once } from 'node:events';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { server } from '../../tools/serve.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), shots = process.argv[2];
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+const DESKTOP = { viewport: { width: 1200, height: 820 }, deviceScaleFactor: 2 };
+
+async function launch(options) {
+  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'chess-')), options);
+  const page = context.pages()[0], problems = [], requests = [];
+  context.on('page', (p) => watch(p));
+  const watch = (p) => {
+    p.on('pageerror', (e) => { problems.push(e.stack); console.error(e.stack); });
+    p.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+    p.on('request', (r) => { if (/^https?:/.test(r.url())) requests.push(r.url()); });
+  };
+  watch(page);
+  process.on('unhandledRejection', (e) => { console.error(e, problems); process.exit(1); });
+  context.setDefaultTimeout(30000);
+  return { context, page, problems, requests };
+}
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
+// Scoped to the controls: the board's squares are buttons too, named like "e2, white pawn".
+const tap = (page, name) => page.locator('nav, .panel').getByRole('button', { name }).first().click();
+const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
+const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
+
+async function move(page, from, to) {
+  await page.getByText(/Your move|You are in check/).first().waitFor({ timeout: 20000 });
+  await square(page, from).click();
+  await square(page, to).click();
+}
+
+// A beginner's game reviewed from Black's side. It has a hanging queen, a missed pawn and an ignored threat.
+const PGN = '[White "Ann <b>x</b>"]\n[Black "Me"]\n[Result "1-0"]\n1. Na3 Na6 2. e4 f5 3. Nf3 fxe4 4. Ng5 Rb8 5. f3 exf3 6. Bxa6 e6 7. Nb5 bxa6 8. Nxe6 dxe6 9. Nxc7+ Qxc7 10. Qxf3 Qd8 11. a4 Ke7 12. Qc3 Nf6 13. Qg3 Qc7 14. Qxc7+ 1-0';
+
+async function takePlacementTest(page, label) {
+  await tap(page, 'Take the placement test');
+  await shot(page, `${label}-0-placement`);
+  const pick = await page.evaluate(() => { const el = document.querySelector('.sq.mine'); el.focus(); return el.dataset.q; });
+  await page.locator(`.sq[data-q="${pick}"]`).click();
+  await page.locator('.sq.target').first().click();
+  for (let i = 0; i < 9; i++) await tap(page, "I don't know");
+  await page.getByText(/Your starting level is \d+/).waitFor();
+  await shot(page, `${label}-0-placed`);
+  await tap(page, 'Set up a game');
+}
+
+async function playAndReview(page, label) {
+  if (label === 'phone') await takePlacementTest(page, label);
+  else await tap(page, 'I know the rules');
+  await tap(page, 'White');
+  await shot(page, `${label}-1-setup`);
+  await tap(page, 'Start playing');
+  await move(page, 'e2', 'e4');
+  await move(page, 'd2', 'd3');
+  await page.getByText('Your move').first().waitFor({ timeout: 20000 });
+  await shot(page, `${label}-2-play`);
+  await tap(page, 'Hint');
+  await page.locator('.hint').waitFor();
+  await tap(page, 'Resign'); await tap(page, 'Yes, resign');
+  await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 25000 });
+
+  await tap(page, 'Progress'); await tap(page, 'Bring in a game');
+  await page.locator('#pgn').fill(PGN);
+  await tap(page, 'Black'); await tap(page, 'Review this game');
+  const started = Date.now();
+  await page.getByRole('button', { name: /Fix your 3 biggest/ }).waitFor({ timeout: 60000 });
+  console.log(`${label}: a 14-move game was reviewed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  assert.equal(await page.locator('h2 b').count(), 0, 'names from a game are shown as plain text');
+  await shot(page, `${label}-3-summary`);
+  await tap(page, 'Fix your 3 biggest');
+  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
+  await shot(page, `${label}-4-try`);
+  await noSidewaysScroll(page);
+  return page;
+}
+
+// The installed web app.
+{
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = `http://localhost:${server.address().port}/`;
+  const { context, page, problems, requests } = await launch(PHONE);
+  await page.goto(url);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await tap(page, 'Progress');
+  await page.getByText('Ready for offline').waitFor();
+  await page.close();
+
+  server.closeAllConnections();
+  await new Promise((done) => server.close(done));
+  await context.setOffline(true);
+  await assert.rejects(fetch(url), 'the server is really gone');
+  const later = await context.newPage();
+  requests.length = 0;
+  await later.goto(url);
+  await playAndReview(later, 'phone');
+  await later.reload();
+  await tap(later, 'Progress');
+  assert.ok(await later.locator('.games li').count() >= 2, 'games are still there after a restart');
+  await shot(later, 'phone-5-progress');
+  await tap(later, 'Fix mistakes');
+  await later.getByRole('button', { name: /Practice/ }).first().waitFor();
+  assert.ok(requests.every((r) => r.startsWith(url)), `asked for something outside the app: ${requests}`);
+  assert.deepEqual(problems, []);
+  await context.close();
+  console.log('Web app: opened, played, reviewed and kept progress with the server gone and the network off');
+}
+
+// The one-file version, opened from disk with the network off from the start.
+{
+  const { context, page, problems, requests } = await launch(DESKTOP);
+  await context.setOffline(true);
+  await page.goto(pathToFileURL(join(root, 'dist', 'better-chess.html')).href);
+  await page.getByText('How much chess').waitFor();
+  await playAndReview(page, 'desktop');
+
+  // Repeat the mistake: the coach must show why, play the punishment, and let us try again.
+  await page.locator('.arrow.bad').first().waitFor({ state: 'attached' });
+  await tap(page, 'Explain it');
+  await page.locator('.line .result.shown').waitFor({ timeout: 20000 });
+  await shot(page, 'desktop-5-why');
+  const why = await page.locator('.why').innerText();
+  assert.ok(why.length > 40 && !/better move available/i.test(why));
+  console.log(`Coach said: ${why.replace(/\n+/g, ' | ')}`);
+  await tap(page, 'Next mistake');
+  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
+  await tap(page, 'Hint');
+  await page.locator('.hint').waitFor();
+  await tap(page, 'More help'); await tap(page, 'More help');
+  await shot(page, 'desktop-6-hint');
+  // Playing the shown move solves it; playing the bad move again shows the punishment.
+  const best = await page.locator('.hint').innerText();
+  assert.match(best, /^The move is /);
+  await page.locator('.sq.mark').first().waitFor();
+  await tap(page, 'Explain it'); await tap(page, 'Next mistake');
+  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
+  await square(page, 'd8').click(); await square(page, 'c7').click(); // the queen blunder, again
+  await page.getByRole('button', { name: 'Try again' }).waitFor();
+  assert.match(await page.locator('.why').innerText(), /queen/);
+  await page.locator('.line .result.shown').waitFor();
+  await shot(page, 'desktop-6-refuted');
+  await tap(page, 'Try again');
+  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
+
+  await tap(page, 'Progress');
+  await page.locator('.games button').first().click();
+  await tap(page, 'Finish it');
+  await page.getByText('You have the better position').waitFor();
+  await page.locator('.standing').waitFor();
+  await shot(page, 'desktop-6-finish');
+
+  // Back up, wipe, restore.
+  await tap(page, 'Progress');
+  const [file] = await Promise.all([page.waitForEvent('download'), tap(page, 'Save a backup')]);
+  const saved = await file.path(), games = await page.locator('.games li').count();
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await tap(page, 'Progress');
+  assert.equal(await page.locator('.games li').count(), 0);
+  await tap(page, 'Restore a backup');
+  await page.locator('#restore').setInputFiles(saved);
+  await page.locator('.games li').first().waitFor();
+  assert.equal(await page.locator('.games li').count(), games);
+
+  await page.locator('.games button').first().click();
+  await tap(page, 'Walk through the game');
+  await page.locator('#ply').fill('10');
+  await shot(page, 'desktop-7-walk');
+  assert.deepEqual(requests, []);
+  assert.deepEqual(problems, []);
+  await context.close();
+  console.log('One file: opened from disk, played, reviewed and explained with the network off and no requests made');
+}

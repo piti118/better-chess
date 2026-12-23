@@ -1,0 +1,45 @@
+// Builds dist/better-chess.html (one file, opens by double click) and dist/pwa/ (the installable web app).
+// The modules are joined in dependency order, so there is no bundler to install.
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), src = join(root, 'src'), dist = join(root, 'dist');
+const read = (name) => readFileSync(join(src, name), 'utf8');
+
+function bundle(entry) {
+  const done = new Set(), parts = [], names = new Map();
+  const add = (file) => {
+    if (done.has(file)) return;
+    done.add(file);
+    const code = read(file);
+    for (const [, path] of code.matchAll(/^import [^;]*?from '\.\/([\w.-]+)';$/gm)) add(path);
+    const body = code.replace(/^import [^;]*?from '\.\/[\w.-]+';\n/gm, '').replace(/^export /gm, '');
+    if (/^\s*(import|export) /m.test(body)) throw new Error(`${file}: unsupported import or export`);
+    // Files are wrapped so private names cannot clash; only exported names are shared.
+    const exported = [...code.matchAll(/^export (?:const|let|function|class) (\w+)/gm)].map((m) => m[1]);
+    const extra = [...code.matchAll(/^export const (.*);$/gm)].flatMap(([, line]) => [...line.matchAll(/(?:^|, )([A-Z][A-Z_]*) = /g)].map((m) => m[1]));
+    const all = [...new Set([...exported, ...extra])];
+    for (const name of all) { if (names.has(name)) throw new Error(`${name} is exported by ${file} and ${names.get(name)}`); names.set(name, file); }
+    parts.push(all.length ? `const { ${all.join(', ')} } = (() => {\n${body}\nreturn { ${all.join(', ')} };\n})();` : `(() => {\n${body}\n})();`);
+  };
+  add(entry);
+  const code = `'use strict';\n${parts.join('\n')}`;
+  if (/<\/script|<!--/i.test(code)) throw new Error('Code would break out of its script tag');
+  return code;
+}
+
+const page = (head) => read('index.html').replace('<!--PWA-->', () => head).replace('/*STYLE*/', () => read('style.css')).replace('/*WORKER*/', () => bundle('worker.js')).replace('/*APP*/', () => bundle('main.js'));
+
+rmSync(dist, { recursive: true, force: true });
+mkdirSync(join(dist, 'pwa'), { recursive: true });
+writeFileSync(join(dist, 'better-chess.html'), page(''));
+writeFileSync(join(dist, 'pwa', 'index.html'), page('<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-180.png">'));
+cpSync(join(root, 'static'), join(dist, 'pwa'), { recursive: true });
+
+const files = readdirSync(join(dist, 'pwa')).sort(), hash = createHash('sha256');
+for (const file of files) hash.update(file).update(readFileSync(join(dist, 'pwa', file)));
+const worker = read('sw.js').replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')]));
+writeFileSync(join(dist, 'pwa', 'sw.js'), worker);
+console.log(`Built ${basename(dist)}/better-chess.html and ${basename(dist)}/pwa/ (${files.length + 1} files)`);

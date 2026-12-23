@@ -1,0 +1,74 @@
+// Plays a line of moves out on the board, step by step, with each step in words.
+import { h, button } from './dom.js';
+import { moveFrom, moveTo } from './chess.js';
+import { describeMove, countMaterial } from './coach.js';
+
+const STEP_MS = 1100;
+export const PASS = 0;
+
+export function playOn(pos, m) { if (m === PASS) pos.makeNull(); else pos.make(m); }
+
+export class LinePlayer {
+  // `start` is a position that this object may keep. `side` is the player's color.
+  constructor({ start, moves, side, label, kind, onChange }) {
+    Object.assign(this, { start, moves, side, label, kind, onChange, index: 0 });
+    this.words = [];
+    const pos = start;
+    for (const m of moves) {
+      const who = pos.turn === side ? 'You' : 'They';
+      this.words.push(m === PASS ? `${who === 'You' ? 'You do' : 'They do'} something else` : `${who === 'You' ? 'You' : 'They'}: ${describeMove(pos, m)}`);
+      playOn(pos, m);
+    }
+    const end = countMaterial(pos), mate = pos.inCheck() && !pos.legalMoves().length;
+    this.matedSide = mate ? pos.turn : null;
+    for (let i = 0; i < moves.length; i++) pos.undo();
+    const begin = countMaterial(pos);
+    this.change = end[side] - end[side ^ 1] - (begin[side] - begin[side ^ 1]);
+  }
+
+  position() {
+    const pos = this.start.clone();
+    for (const m of this.moves.slice(0, this.index)) playOn(pos, m);
+    return pos;
+  }
+
+  boardView() {
+    const next = this.moves[this.index];
+    return {
+      pos: this.position(), last: this.index ? this.moves[this.index - 1] : 0,
+      arrows: next ? [{ from: moveFrom(next), to: moveTo(next), kind: this.kind }] : [],
+    };
+  }
+
+  go(index) { this.stop(); this.index = Math.max(0, Math.min(this.moves.length, index)); this.onChange(); }
+  play() {
+    this.stop();
+    if (this.index >= this.moves.length) this.index = 0;
+    this.timer = setInterval(() => {
+      this.index++;
+      if (this.index >= this.moves.length) this.stop();
+      this.onChange();
+    }, STEP_MS);
+    this.onChange();
+  }
+  stop() { clearInterval(this.timer); this.timer = null; }
+
+  result() {
+    if (this.matedSide !== null) return this.matedSide === this.side ? 'You are checkmated.' : 'You checkmate them.';
+    if (this.change === 0) return 'Nobody comes out ahead in pieces.';
+    const n = Math.abs(this.change), amount = n === 1 ? '1 point' : `${n} points`;
+    return this.change > 0 ? `You come out ${amount} up.` : `You come out ${amount} down.`;
+  }
+
+  render() {
+    const done = this.index >= this.moves.length;
+    return h('section', { class: `line ${this.kind}` },
+      h('h3', {}, this.label),
+      h('ol', {}, this.words.map((text, i) => h('li', {}, h('button', { type: 'button', class: i < this.index ? 'done' : '', 'aria-current': i === this.index - 1 ? 'step' : null, onclick: () => this.go(i + 1) }, text)))),
+      h('p', { class: `result ${done ? 'shown' : ''}` }, done ? this.result() : `Step ${this.index} of ${this.moves.length}`),
+      h('div', { class: 'row' },
+        button('Back', () => this.go(this.index - 1), 'small'),
+        this.timer ? button('Pause', () => { this.stop(); this.onChange(); }, 'small') : button(done ? 'Play again' : 'Play it out', () => this.play(), 'small'),
+        button('Next', () => this.go(this.index + 1), 'small')));
+  }
+}

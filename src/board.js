@@ -1,0 +1,153 @@
+import { h, s } from './dom.js';
+import { pieceSvg } from './pieces.js';
+import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
+
+const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export class Board {
+  constructor() {
+    this.selected = -1; this.view = null; this.pieces = new Map(); this.flip = null;
+    this.grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Chess board' });
+    this.arrows = s('svg', { class: 'arrows', viewBox: '0 0 800 800', 'aria-hidden': 'true' });
+    this.promo = h('div', { class: 'promo', hidden: true, role: 'dialog', 'aria-label': 'Choose a piece' });
+    this.labels = h('div', { class: 'labels', 'aria-hidden': 'true' }, Array.from({ length: 16 }, (_, i) => h('span', { class: i < 8 ? 'rank' : 'file', style: `--i:${i % 8}` })));
+    this.el = h('div', { class: 'board' }, this.grid, this.labels, this.arrows, this.promo);
+    this.squares = new Map(ALL_SQUARES.map((q) => [q, h('button', { type: 'button', class: `sq ${((q >> 4) + q) & 1 ? 'light' : 'dark'}`, 'data-q': q })]));
+    this.grid.addEventListener('pointerdown', (e) => this.onDown(e));
+    this.grid.addEventListener('keydown', (e) => this.onKey(e));
+    this.grid.addEventListener('click', (e) => { if (e.detail === 0) this.tap(this.squareOf(e.target)); });
+  }
+
+  squareOf(target) { const el = target.closest?.('.sq'); return el ? Number(el.dataset.q) : -1; }
+
+  // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove }
+  set(view) {
+    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false } = view;
+    this.view = view; this.promo.hidden = true;
+    this.legal = canMove ? pos.legalMoves() : [];
+    if (!this.legal.some((m) => moveFrom(m) === this.selected)) this.selected = -1;
+    if (flip !== this.flip) {
+      this.flip = flip;
+      const order = [...ALL_SQUARES].sort((a, b) => (flip ? (a >> 4) - (b >> 4) || (b & 7) - (a & 7) : (b >> 4) - (a >> 4) || (a & 7) - (b & 7)));
+      this.grid.replaceChildren(...order.map((q) => this.squares.get(q)));
+      order.forEach((q, i) => {
+        if (i % 8 === 0) this.labels.children[i / 8].textContent = squareName(q)[1];
+        if (i >= 56) this.labels.children[8 + i - 56].textContent = squareName(q)[0];
+      });
+    }
+    const marked = new Set(marks.map(parseSquare)), checked = pos.inCheck() ? pos.kings[pos.turn] : -1;
+    for (const [q, el] of this.squares) {
+      const piece = pos.board[q];
+      if (this.pieces.get(q) !== piece) {
+        el.innerHTML = piece ? pieceSvg(piece) : '';
+        this.pieces.set(q, piece);
+      }
+      el.setAttribute('aria-label', piece ? `${squareName(q)}, ${piece >> 3 ? 'black' : 'white'} ${NAMES[piece & 7]}` : squareName(q));
+      el.classList.toggle('last', last !== 0 && (q === moveFrom(last) || q === moveTo(last)));
+      el.classList.toggle('mark', marked.has(q));
+      el.classList.toggle('check', q === checked);
+      el.tabIndex = q === (this.focusSquare ?? 4) ? 0 : -1;
+    }
+    this.drawArrows(arrows);
+    this.showTargets();
+    if (last && last !== this.slid && pos.ply !== this.slidPly) this.slide(last);
+    this.slid = last; this.slidPly = pos.ply;
+  }
+
+  center(q) {
+    const file = q & 7, rank = q >> 4;
+    return this.flip ? [(7 - file) * 100 + 50, rank * 100 + 50] : [file * 100 + 50, (7 - rank) * 100 + 50];
+  }
+
+  drawArrows(arrows) {
+    this.arrows.replaceChildren(...arrows.map(({ from, to, kind }) => {
+      const [x1, y1] = this.center(from), [x2, y2] = this.center(to), length = Math.hypot(x2 - x1, y2 - y1);
+      const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length], tip = [x2 - ux * 12, y2 - uy * 12], neck = [tip[0] - ux * 42, tip[1] - uy * 42];
+      return s('g', { class: `arrow ${kind}` },
+        s('path', { d: `M${x1 + ux * 28} ${y1 + uy * 28}L${neck[0]} ${neck[1]}`, 'stroke-width': 17, fill: 'none' }),
+        s('path', { class: 'head', d: `M${tip[0]} ${tip[1]}L${neck[0] - uy * 27} ${neck[1] + ux * 27}L${neck[0] + uy * 27} ${neck[1] - ux * 27}Z` }));
+    }));
+  }
+
+  slide(m) {
+    const svg = this.squares.get(moveTo(m)).firstElementChild;
+    if (!svg || reducedMotion() || this.dropped) { this.dropped = false; return; }
+    const [x1, y1] = this.center(moveFrom(m)), [x2, y2] = this.center(moveTo(m));
+    svg.animate([{ transform: `translate(${x1 - x2}%, ${y1 - y2}%)` }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
+  }
+
+  showTargets() {
+    const targets = new Set(this.legal.filter((m) => moveFrom(m) === this.selected).map(moveTo));
+    for (const [q, el] of this.squares) {
+      el.classList.toggle('selected', q === this.selected);
+      el.classList.toggle('target', targets.has(q));
+      el.classList.toggle('mine', this.legal.some((m) => moveFrom(m) === q));
+    }
+  }
+
+  tap(q) {
+    if (q < 0 || !this.legal?.length) return;
+    if (this.selected >= 0 && this.tryMove(this.selected, q)) return;
+    this.selected = q !== this.selected && this.legal.some((m) => moveFrom(m) === q) ? q : -1;
+    this.showTargets();
+  }
+
+  tryMove(from, to) {
+    const options = this.legal.filter((m) => moveFrom(m) === from && moveTo(m) === to);
+    if (!options.length) return false;
+    this.selected = -1;
+    if (options.length === 1) { this.view.onMove(options[0]); return true; }
+    const color = this.view.pos.turn << 3;
+    this.promo.replaceChildren(...[QUEEN, 2, 4, 3].map((type) => {
+      const pick = h('button', { type: 'button', 'aria-label': NAMES[type], onclick: () => { this.promo.hidden = true; this.view.onMove(options.find((m) => movePromo(m) === type)); } });
+      pick.innerHTML = pieceSvg(type | color);
+      return pick;
+    }));
+    this.promo.hidden = false;
+    this.promo.firstChild.focus();
+    return true;
+  }
+
+  // One finger or mouse handles both styles: tap a piece then a square, or drag the piece there.
+  onDown(e) {
+    const from = this.squareOf(e.target);
+    if (from < 0 || e.button) return;
+    const canDrag = this.legal?.some((m) => moveFrom(m) === from);
+    if (!canDrag) { this.tap(from); return; }
+    e.preventDefault();
+    this.squares.get(from).focus({ preventScroll: true });
+    const wasSelected = this.selected === from;
+    if (this.selected >= 0 && !wasSelected && this.tryMove(this.selected, from)) return;
+    this.selected = from; this.showTargets();
+    const svg = this.squares.get(from).firstElementChild, startX = e.clientX, startY = e.clientY;
+    let moved = false;
+    const move = (ev) => {
+      const dx = ev.clientX - startX, dy = ev.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < 6) return;
+      moved = true;
+      svg.classList.add('dragging');
+      svg.style.transform = `translate(${dx}px, ${dy}px) scale(1.15)`;
+    };
+    const stop = (ev) => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop);
+      svg.classList.remove('dragging'); svg.style.transform = '';
+      if (!moved) { if (wasSelected) { this.selected = -1; this.showTargets(); } return; }
+      const to = this.squareOf(document.elementFromPoint(ev.clientX, ev.clientY) ?? document.body);
+      this.dropped = true;
+      if (ev.type !== 'pointerup' || !this.tryMove(from, to)) this.dropped = false;
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+  }
+
+  onKey(e) {
+    const step = { ArrowUp: 16, ArrowDown: -16, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = this.squareOf(e.target) + (this.flip ? -step : step);
+    if (next & 0x88) return;
+    this.focusSquare = next;
+    for (const [q, el] of this.squares) el.tabIndex = q === next ? 0 : -1;
+    this.squares.get(next).focus();
+  }
+}

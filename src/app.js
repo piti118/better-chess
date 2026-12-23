@@ -1,0 +1,645 @@
+import { h, s, button } from './dom.js';
+import { Board } from './board.js';
+import { LinePlayer, PASS, playOn } from './line.js';
+import { Brain } from './brain.js';
+import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, parseSquare } from './chess.js';
+import { replay } from './engine.js';
+import { reviewMove, explainStanding, hintsFor, describeMove, findIdea, trimLine, countMaterial, HABITS, VERDICTS } from './coach.js';
+import { findOpening } from './openings.js';
+import { FEELS, STARTS, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, winChance, moveLoss, MAX_RATING } from './player.js';
+import { Placement, PLACEMENT_LENGTH } from './placement.js';
+import { Store, freshGame } from './store.js';
+
+const GOOD_ENOUGH = 5.5; // winning chances (out of 100) a retry may give away and still count as solved
+const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
+
+export function startApp({ root, workerSource, offline }) {
+  let storage;
+  try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
+  const store = new Store(storage), brain = new Brain(workerSource), board = new Board();
+  navigator.storage?.persist?.().catch(() => {});
+
+  // ---------- shell ----------
+  const panel = h('div', { class: 'panel' }), nav = h('nav', { 'aria-label': 'Main' });
+  const live = h('p', { class: 'sr', 'aria-live': 'polite' });
+  root.replaceChildren(h('header', {}, h('h1', {}, 'Better Chess'), nav), h('main', {}, h('div', { class: 'stage' }, board.el), panel), live);
+  let screen = null;
+
+  const TABS = [['play', 'Play', () => open(store.data.current ? playScreen(store.data.current) : setupScreen())], ['fix', 'Fix mistakes', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
+
+  // A screen is { tab, view(): board settings, panel(): elements, close?() }. Only the open one may draw.
+  function open(next) {
+    screen?.close?.();
+    screen = next;
+    next.start?.();
+    draw(next);
+    panel.scrollTop = 0; window.scrollTo(0, 0);
+  }
+
+  function draw(from = screen) {
+    if (from !== screen) return;
+    const due = store.dueCards().length;
+    nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
+    board.set(screen.view());
+    const focusText = panel.contains(document.activeElement) ? document.activeElement.textContent : null;
+    panel.replaceChildren(...[screen.panel()].flat(2).filter(Boolean));
+    if (!store.saves) panel.prepend(h('p', { class: 'notice' }, "This device won't let the app save. Your progress will be lost when you close it."));
+    // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
+    if (focusText) [...panel.querySelectorAll('button')].find((b) => b.textContent === focusText)?.focus({ preventScroll: true });
+  }
+  const say = (text) => { live.textContent = text; };
+  const isOpen = (candidate) => screen === candidate;
+
+  // ---------- analysis, kept so nothing is worked out twice ----------
+  const known = new Map();
+  function analyze(startFen, moves, urgent = false) {
+    const key = `${startFen}|${moves.join(' ')}`;
+    if (!known.has(key)) {
+      if (known.size > 1500) known.clear();
+      known.set(key, brain.run({ kind: 'analyze', startFen, moves }, urgent));
+      known.get(key).catch(() => known.delete(key));
+    }
+    return known.get(key);
+  }
+
+  const sansOf = (game) => {
+    const pos = new Position(game.startFen);
+    return game.moves.map((uci) => { const m = pos.findUci(uci), san = pos.san(m); pos.make(m); return san; });
+  };
+
+  const reviewsByGame = new WeakMap();
+  // Reviews the player's own moves. Needs game.scores.
+  function reviewsOf(game) {
+    if (reviewsByGame.has(game)) return reviewsByGame.get(game);
+    const opening = game.startFen === START_FEN ? findOpening(sansOf(game)) : { name: null, known: 0 };
+    const pos = new Position(game.startFen), reviews = [];
+    game.moves.forEach((uci, ply) => {
+      const m = pos.findUci(uci);
+      if (pos.turn === game.side) reviews[ply] = reviewMove(pos, m, game.scores[ply], game.scores[ply + 1], { inBook: ply < opening.known });
+      pos.make(m);
+    });
+    const result = { reviews, opening: opening.name };
+    reviewsByGame.set(game, result);
+    return result;
+  }
+
+  // The biggest mistakes that come with a reason a beginner can use, in the order they were played.
+  function momentsOf(game) {
+    const bad = [];
+    reviewsOf(game).reviews.forEach((review, ply) => {
+      if (['slip', 'mistake', 'blunder'].includes(review.verdict) && review.why.tag !== 'subtle') bad.push({ ply, review });
+    });
+    return bad.sort((a, b) => b.review.loss - a.review.loss).slice(0, BIG_MISTAKES).sort((a, b) => a.ply - b.ply)
+      .map(({ ply, review }) => ({ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: Math.floor(ply / 2) + 1 }));
+  }
+
+  // ---------- small shared pieces ----------
+  const badge = (verdict) => h('span', { class: `badge ${verdict}` }, VERDICTS[verdict]);
+  const reason = (why) => h('div', { class: 'why' }, h('h2', {}, why.title), h('p', {}, why.text));
+  const choice = (label, options, value, pick) => h('fieldset', { class: 'choice' }, h('legend', {}, label), options.map(([key, name, note]) =>
+    h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, h('strong', {}, name), note ? h('span', {}, note) : null)));
+  const sideName = (side) => (side ? 'Black' : 'White');
+  const turnName = (pos, side) => (pos.turn === side ? 'Your move' : 'Their move');
+
+  function standingBox(pos, side, score) {
+    const standing = explainStanding(pos, side, score), chance = Math.round(winChance(score));
+    const title = { winning: "You're winning", ahead: "You're ahead", even: 'About even', behind: "You're behind", losing: "You're losing" }[standing.fragile ? 'even' : standing.state];
+    return { standing, el: h('section', { class: 'standing' },
+      h('div', { class: 'bar', role: 'img', 'aria-label': `Your chances: ${chance} in 100` }, h('i', { style: `width:${chance}%` })),
+      h('h3', {}, title), h('p', {}, standing.text), h('p', { class: 'goal' }, h('strong', {}, 'Next goal: '), standing.goal)) };
+  }
+
+  // ---------- set up a game ----------
+  function setupScreen() {
+    const { data } = store;
+    const start = () => {
+      const side = data.side === 'random' ? Math.floor(Math.random() * 2) : data.side;
+      const game = freshGame({ side, feel: data.feel, opponent: opponentRating(data.player, data.feel) });
+      data.current = game; store.save();
+      open(playScreen(game));
+    };
+    const pick = (key) => (value) => { data[key] = value; store.save(); draw(); };
+    return {
+      tab: 'play',
+      view: () => ({ pos: new Position(), flip: data.side === 1 }),
+      panel: () => (!data.player ? [
+        h('h2', {}, 'How much chess have you played?'),
+        h('p', {}, `Take a short placement test: ${PLACEMENT_LENGTH} positions, find the best move in each. It sets your first opponent, and your games fine-tune it after that.`),
+        button('Take the placement test', () => open(placementScreen()), 'main wide'),
+        h('p', { class: 'quiet' }, 'Or skip the test and pick what fits:'),
+        h('div', { class: 'stack' }, Object.entries(STARTS).map(([key, { name }]) => button(name, () => { data.player = newPlayer(STARTS[key].rating, START_SPREAD); store.save(); draw(); }, 'wide'))),
+      ] : [
+        h('h2', {}, 'Play a game'),
+        choice('How should it feel?', Object.entries(FEELS).map(([k, f]) => [k, f.name, f.note]), data.feel, pick('feel')),
+        choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
+        button('Start playing', start, 'main wide'),
+        h('p', { class: 'quiet' }, data.player.games < 5 ? 'The computer is still learning your level. The first few games may feel too easy or too hard.' : 'The computer follows your level as you get better.'),
+        h('p', { class: 'offline' }, offline.text()),
+      ]),
+    };
+  }
+
+  // ---------- placement test ----------
+  function placementScreen() {
+    const test = new Placement();
+    let pos = new Position(test.current.fen), feedback = null, last = 0;
+    const answer = (m) => {
+      const solved = test.answer(m === null ? null : moveToUci(m));
+      feedback = m === null ? 'Skipped.' : solved ? 'Yes, that was the move.' : 'Not the best one.';
+      say(feedback);
+      if (test.done) return finish();
+      pos = new Position(test.current.fen); last = 0; draw(me);
+    };
+    function finish() {
+      const { rating, spread } = test.result(), old = store.data.player;
+      store.data.player = { ...newPlayer(rating, spread), games: old?.games ?? 0, history: old?.history ?? [] };
+      store.save();
+      open(resultScreen());
+    }
+    const missed = () => test.answered.filter((a) => !a.solved && a.uci).map((a) => ({ startFen: a.position.fen, moves: [], played: a.uci, tag: 'line' }));
+    function resultScreen() {
+      const solved = test.answered.filter((a) => a.solved).length, items = missed();
+      return { tab: 'play', view: () => ({ pos, flip: pos.turn === 1 }), panel: () => [
+        h('h2', {}, `You solved ${solved} of ${test.answered.length}`),
+        h('p', {}, `Your starting level is ${store.data.player.rating} on this app's own scale, which runs from 0 to ${MAX_RATING}. It is not a chess.com rating.`),
+        h('p', {}, 'It is a first guess. Your next few games will settle it.'),
+        button('Set up a game', () => open(setupScreen()), 'main wide'),
+        items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game' }))) : null] };
+    }
+    const me = {
+      tab: 'play', view: () => ({ pos, last, flip: pos.turn === 1, canMove: true, onMove: answer }),
+      panel: () => [
+        h('p', { class: 'quiet' }, `Position ${test.answered.length + 1} of ${PLACEMENT_LENGTH}`),
+        h('progress', { max: PLACEMENT_LENGTH, value: test.answered.length, 'aria-label': 'Test progress' }),
+        h('h2', {}, `You play ${sideName(pos.turn)}. Find the best move.`),
+        feedback ? h('p', { class: 'hint' }, `Last one: ${feedback.charAt(0).toLowerCase()}${feedback.slice(1)}`) : h('p', {}, 'Take your time. There is no clock, and it is fine not to know.'),
+        h('div', { class: 'row' }, button("I don't know", () => answer(null)), button('Stop the test', () => open(setupScreen()))),
+      ],
+    };
+    return me;
+  }
+
+  // ---------- play ----------
+  function playScreen(game) {
+    let pos = replay(game.startFen, game.moves), last = pos.ply ? pos.undoMove[pos.ply - 1] : 0, thinking = false, hint = -1, hints = null, asking = false;
+    const me = {
+      tab: 'play',
+      start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
+      view: () => ({
+        pos, last, flip: game.side === 1, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
+        marks: hint >= 0 ? hints[hint].squares : [], arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
+      }),
+      panel: () => [
+        h('h2', {}, thinking ? 'The computer is thinking' : pos.inCheck() ? 'You are in check' : turnName(pos, game.side)),
+        h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.`),
+        materialLine(pos, game.side),
+        last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null,
+        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : null,
+        h('div', { class: 'row' },
+          button(hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2 ? 'off' : ''),
+          button('Take back', takeBack, game.moves.length < 1 + game.side || thinking ? 'off' : ''),
+          asking ? null : button('Resign', () => { asking = true; draw(me); })),
+        asking ? h('div', { class: 'ask' }, h('p', {}, 'End this game as a loss?'), h('div', { class: 'row' }, button('Yes, resign', () => finish(0, 'you resigned')), button('Keep playing', () => { asking = false; draw(me); }))) : null,
+        h('p', { class: 'quiet' }, game.takebacks ? 'You used help, so this game will not change your level.' : 'After the game, the coach shows you what to fix.'),
+        moveList(game),
+      ],
+    };
+    function lastWords() {
+      const before = replay(game.startFen, game.moves.slice(0, -1));
+      return describeMove(before, before.findUci(game.moves.at(-1)));
+    }
+    function play(m) {
+      game.moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null;
+      analyze(game.startFen, [...game.moves]);
+      store.save();
+      next();
+    }
+    async function next() {
+      const end = pos.outcome();
+      if (end) return finish(end.winner === null ? 0.5 : end.winner === game.side ? 1 : 0, end.reason);
+      if (pos.turn === game.side) { analyze(game.startFen, [...game.moves]); return draw(me); }
+      thinking = true; draw(me);
+      const [m] = await Promise.all([
+        brain.run({ kind: 'play', startFen: game.startFen, moves: [...game.moves], skill: skillForRating(game.opponent) }, true),
+        new Promise((done) => setTimeout(done, BOT_PAUSE_MS)),
+      ]);
+      if (!isOpen(me)) return;
+      thinking = false;
+      say(`They played ${describeMove(pos, m)}`);
+      play(m);
+    }
+    async function showHint() {
+      if (!hints) {
+        const { pv } = await analyze(game.startFen, [...game.moves], true);
+        if (!isOpen(me) || thinking || !pv.length) return;
+        hints = hintsFor(pos, pv);
+      }
+      if (hint < 2) hint++;
+      game.takebacks++; store.save(); draw(me);
+    }
+    function takeBack() {
+      const count = pos.turn === game.side ? 2 : 1;
+      game.moves.splice(-count); game.takebacks++;
+      pos = replay(game.startFen, game.moves); last = 0; hint = -1; hints = null;
+      store.save(); next();
+    }
+    function finish(result, why) {
+      Object.assign(game, { result, reason: why });
+      store.data.current = null;
+      if (game.moves.length >= 2) store.data.games.unshift(game);
+      store.save();
+      open(game.moves.length >= 2 ? summaryScreen(game) : setupScreen());
+    }
+    return me;
+  }
+
+  function materialLine(pos, side) {
+    const total = countMaterial(pos), lead = total[side] - total[side ^ 1];
+    return h('p', { class: 'material' }, lead === 0 ? 'Pieces are level.' : `${lead > 0 ? 'You are' : 'They are'} ${Math.abs(lead)} ${Math.abs(lead) === 1 ? 'point' : 'points'} ahead in pieces.`);
+  }
+
+  function moveList(game, current = -1, pick = null, reviews = null) {
+    const sans = sansOf(game), first = new Position(game.startFen), offset = first.turn, rows = [];
+    for (let i = -offset; i < sans.length; i += 2) {
+      const cell = (ply) => (ply < 0 ? h('span', {}, '…') : ply >= sans.length ? null : pick
+        ? h('button', { type: 'button', class: reviews?.[ply] ? reviews[ply].verdict : '', 'aria-current': ply === current ? 'step' : null, onclick: () => pick(ply) }, sans[ply]) : h('span', {}, sans[ply]));
+      rows.push(h('li', {}, h('b', {}, `${first.full + (i + offset) / 2}.`), cell(i), cell(i + 1)));
+    }
+    return h('ol', { class: 'moves', 'aria-label': 'Moves' }, rows);
+  }
+
+  // ---------- after the game ----------
+  function summaryScreen(game) {
+    let done = 0, moments = null, note = '';
+    const total = game.moves.length + 1;
+    const me = {
+      tab: 'play', start: work,
+      view: () => ({ pos: replay(game.startFen, game.moves), last: 0, flip: game.side === 1 }),
+      panel: () => {
+        const title = game.kind === 'import' ? game.title || 'Imported game' : game.result === 1 ? 'You won' : game.result === 0 ? 'You lost' : 'A draw';
+        const head = [h('h2', {}, title), game.reason ? h('p', { class: 'quiet' }, `By ${game.reason}.`.replace('By you resigned', 'You resigned').replace('By the same', 'It was the same').replace('By not enough', 'There were not enough')) : null];
+        if (!game.scores) return [...head, h('p', {}, 'The coach is going through your game, right here on your device.'), h('progress', { max: total, value: done, 'aria-label': 'Review progress' })];
+        const main = commonTag(moments), finishFrom = lostLead(game);
+        return [...head,
+          note ? h('p', {}, note) : null,
+          moments.length ? h('p', {}, `You had ${countBad(game)} to learn from. ${moments.length === 1 ? 'Start with this one' : `Start with the ${moments.length} biggest`}: you get to try again before the coach explains.`)
+            : h('p', {}, reviewsOf(game).reviews.filter(Boolean).length < 8 ? 'That was too short to find a good lesson.' : 'No big mistakes that a clear lesson could fix. Well played.'),
+          moments.length ? button(moments.length === 1 ? 'Fix your mistake' : `Fix your ${moments.length} biggest mistakes`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the game' })), 'main wide') : null,
+          main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
+          finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `At move ${Math.floor(finishFrom.length / 2) + 1} you had a winning position. Play on from there and bring it home.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)) })))) : null,
+          h('div', { class: 'row' }, button('Walk through the game', () => open(reviewScreen(game))), button('New game', () => open(setupScreen()))),
+        ];
+      },
+    };
+    async function work() {
+      if (!game.scores) {
+        const scores = await Promise.all(Array.from({ length: total }, (_, i) => analyze(game.startFen, game.moves.slice(0, i)).then((r) => { done++; if (done % 3 === 0) draw(me); return r; })));
+        game.scores = scores;
+      }
+      moments = momentsOf(game);
+      if (game.kind === 'play' && !game.counted) {
+        game.counted = true;
+        note = updateLevel(game);
+        for (const m of moments) store.addCard(replay(m.startFen, m.moves).fen(), m.played, m.tag);
+      } else if (game.kind === 'import' && !game.counted) {
+        game.counted = true;
+        for (const m of moments) store.addCard(replay(m.startFen, m.moves).fen(), m.played, m.tag);
+      }
+      store.save(); draw(me);
+    }
+    return me;
+  }
+
+  function updateLevel(game) {
+    if (game.takebacks) return 'You used help, so your level stays the same.';
+    const losses = reviewsOf(game).reviews.filter(Boolean).map((r) => r.loss), before = store.data.player.rating;
+    store.data.player = updatePlayer(store.data.player, { result: game.result, opponent: game.opponent, moves: losses.length, averageLoss: losses.reduce((a, b) => a + b, 0) / Math.max(1, losses.length) });
+    const change = store.data.player.rating - before;
+    return change > 5 ? 'Your level went up. Your next opponent will be a little stronger.' : change < -5 ? 'Your next opponent will go a little easier on you.' : 'Your level stays about the same.';
+  }
+
+  function countBad(game) {
+    const n = reviewsOf(game).reviews.filter((r) => r && ['mistake', 'blunder', 'slip'].includes(r.verdict) && r.why.tag !== 'subtle').length;
+    return n === 1 ? '1 move' : `${n} moves`;
+  }
+  const commonTag = (items) => {
+    const count = {};
+    for (const { tag } of items) if (HABITS[tag]) count[tag] = (count[tag] ?? 0) + 1;
+    return Object.keys(count).sort((a, b) => count[b] - count[a])[0] ?? null;
+  };
+
+  // The last moment the player was clearly winning, with a reason they can use, in a game they did not win.
+  function lostLead(game) {
+    if (game.result === 1 || game.result === null) return null;
+    for (let i = game.moves.length - 1; i >= 0; i--) {
+      const pos = replay(game.startFen, game.moves.slice(0, i));
+      if (pos.turn !== game.side) continue;
+      const { score } = game.scores[i], { state, fragile } = explainStanding(pos, game.side, score);
+      if (state === 'winning' && !fragile) return game.moves.slice(0, i);
+    }
+    return null;
+  }
+
+  // ---------- try a mistake again ----------
+  function trainScreen(items, { back, backLabel }) {
+    let index = 0, item, base, original, before, review, attempt, stage, hint, clean, line, lines;
+    const me = {
+      tab: 'fix', start: () => load(0), close: () => line?.stop(),
+      view: () => {
+        if (line) return { ...line.boardView(), flip: base.turn === 1 };
+        const shown = base.clone(), afterRight = stage === 'right' && attempt;
+        if (afterRight) shown.make(attempt.m);
+        const hints = hint >= 0 && before ? hintsFor(base, before.pv)[hint] : null;
+        return {
+          pos: shown, flip: base.turn === 1, last: afterRight ? attempt.m : 0, canMove: stage === 'try', onMove: tryMove,
+          marks: hints?.squares ?? (afterRight ? attempt.review.why.squares : []),
+          arrows: hints?.arrow ? [{ from: parseSquare(hints.arrow[0]), to: parseSquare(hints.arrow[1]), kind: 'best' }] : stage === 'try' ? [{ from: moveFrom(original), to: moveTo(original), kind: 'bad' }] : [],
+        };
+      },
+      panel: () => {
+        const top = h('p', { class: 'quiet' }, `${index + 1} of ${items.length}${item.number ? `, from move ${item.number}` : ''}`);
+        const you = describeMove(base, original);
+        if (stage === 'try') {
+          return [top, h('h2', {}, 'Find a better move'),
+            h('p', {}, `You played ${you}, shown by the red arrow. What would you play now? Try any move you like, even that one again.`),
+            hint >= 0 && before ? h('p', { class: 'hint' }, hintsFor(base, before.pv)[hint].text) : null,
+            h('div', { class: 'row' }, button(hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); }, !before || hint >= 2 ? 'off' : ''), button('Explain it', explain, before ? '' : 'off'))];
+        }
+        if (stage === 'checking') return [top, h('h2', {}, 'Checking your move')];
+        if (stage === 'wrong') {
+          return [top, h('p', {}, badge(attempt.review.verdict), ` You tried ${describeMove(base, attempt.m)}.`), reason(attempt.review.why), line?.render(),
+            h('div', { class: 'row' }, button('Try again', () => { line?.stop(); line = null; stage = 'try'; draw(me); }, 'main'), button('Explain it', explain))];
+        }
+        if (stage === 'right') {
+          return [top, h('p', {}, badge(attempt.review.verdict), ` You played ${describeMove(base, attempt.m)}.`), reason(attempt.review.why),
+            h('div', { class: 'row' }, button("Why my first move didn't work", explain, 'main'), nextButton())];
+        }
+        return [top, h('p', {}, badge(review.verdict), ` You played ${you}.`), reason(review.why),
+          h('div', { class: 'tabs' }, lines.map((l) => button(l.label, () => { line.stop(); line = l; line.index = 0; line.play(); }, l === line ? 'on' : ''))),
+          line?.render(),
+          HABITS[review.why.tag] ? h('p', { class: 'goal' }, h('strong', {}, 'Next time: '), HABITS[review.why.tag][1]) : null,
+          h('div', { class: 'row' }, nextButton('main'))];
+      },
+    };
+    const nextButton = (kind = '') => (index + 1 < items.length ? button('Next mistake', () => load(index + 1), kind) : button(backLabel, back, kind));
+    async function load(i) {
+      line?.stop();
+      index = i; item = items[i]; line = null; lines = []; stage = 'try'; hint = -1; clean = true; before = null; attempt = null;
+      base = replay(item.startFen, item.moves); original = base.findUci(item.played);
+      draw(me);
+      const [a, b] = await Promise.all([analyze(item.startFen, item.moves, true), analyze(item.startFen, [...item.moves, item.played], true)]);
+      if (index !== i || !isOpen(me)) return;
+      before = a; review = reviewMove(base, original, a, b);
+      draw(me);
+    }
+    async function tryMove(m) {
+      stage = 'checking'; hint = -1; attempt = { m }; draw(me);
+      const at = index, start = await analyze(item.startFen, item.moves, true), after = await analyze(item.startFen, [...item.moves, moveToUci(m)], true);
+      if (!isOpen(me) || at !== index) return;
+      attempt.review = reviewMove(base, m, start, after);
+      const solved = m !== original && moveLoss(start.score, -after.score) < GOOD_ENOUGH && attempt.review.why.tag !== 'missedmate';
+      if (solved) { stage = 'right'; grade(clean); }
+      else { stage = 'wrong'; clean = false; line = lineFor(attempt.review, m); line?.play(); }
+      say(attempt.review.why.title);
+      draw(me);
+    }
+    const makeLine = (label, kind, moves) => new LinePlayer({ start: base.clone(), moves, side: base.turn, label, kind, onChange: () => draw(me) });
+    // The line that proves the point: the punishment, or for a missed chance, the chance itself (only once it is explained).
+    const lineFor = (r, m) => (r.reply.length ? makeLine(`After ${describeMove(base, m)}`, 'bad', [m, ...r.reply]) : null);
+    function explain() {
+      if (!review) return;
+      if (stage !== 'right') grade(false);
+      line?.stop(); stage = 'why';
+      lines = [lineFor(review, original), review.best.length ? makeLine('The better move', 'best', review.best) : null].filter(Boolean);
+      line = review.why.side === 'best' ? lines.at(-1) : lines[0];
+      line?.play();
+      draw(me);
+    }
+    function grade(firstTry) {
+      const card = store.data.cards.find((c) => c.fen === base.fen() && c.move === item.played);
+      if (card && !item.graded) { item.graded = true; store.gradeCard(card, firstTry); }
+    }
+    return me;
+  }
+
+  // ---------- walk through a whole game ----------
+  function reviewScreen(game, startPly = 0) {
+    let ply = startPly, line = null;
+    const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
+    const goTo = (p) => { line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
+    const makeLine = (label, kind, start, moves) => { line?.stop(); line = new LinePlayer({ start, moves, side: game.side, label, kind, onChange: () => draw(me) }); line.play(); };
+    const me = {
+      tab: 'play', close: () => line?.stop(),
+      view: () => {
+        if (line) return { ...line.boardView(), flip: game.side === 1 };
+        const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
+        const best = review && ['slip', 'mistake', 'blunder'].includes(review.verdict) ? review.best[0] : 0;
+        return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, marks: review?.why.squares ?? [], arrows: best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [] };
+      },
+      panel: () => {
+        const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
+        const after = base.clone(); after.make(m);
+        const score = after.turn === game.side ? game.scores[ply + 1].score : -game.scores[ply + 1].score;
+        const { standing, el } = standingBox(after, game.side, score), over = after.outcome();
+        const canFinish = !over && !standing.fragile && ['winning', 'ahead'].includes(standing.state);
+        return [
+          h('div', { class: 'row steps' }, button('Back', () => goTo(ply - 1), ply ? '' : 'off'), h('strong', {}, `Move ${base.full}, ${sideName(base.turn)}`), button('Next', () => goTo(ply + 1), ply < last ? '' : 'off')),
+          chart(game, ply, goTo),
+          review ? yourMove(base, m, review) : theirMove(base, m, after),
+          line?.render(),
+          over ? null : el,
+          canFinish ? button('Finish it from here', () => open(finishScreen({ startFen: game.startFen, moves: game.moves.slice(0, ply + 1), side: game.side, back: () => open(reviewScreen(game, ply)) }))) : null,
+          opening ? h('p', { class: 'quiet' }, `Opening: ${opening}`) : null,
+          moveList(game, ply, goTo, reviews),
+          button('Back to the summary', () => open(summaryScreen(game))),
+        ];
+      },
+    };
+    function yourMove(base, m, review) {
+      const bad = ['slip', 'mistake', 'blunder'].includes(review.verdict), start = () => base.clone(), played = game.moves.slice(0, ply + 1);
+      const followUp = async (first, label) => {
+        const next = base.clone(); next.make(m); playOn(next, first);
+        const { pv } = await brain.run({ kind: 'analyze', startFen: next.fen(), moves: [] }, true);
+        if (isOpen(me) && played.length === ply + 1) makeLine(label, 'best', start(), [m, first, ...trimLine(next, pv, game.side)]);
+      };
+      return h('div', { class: 'stack' },
+        h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`), reason(review.why),
+        h('div', { class: 'row' },
+          bad && review.reply.length ? button('Show what goes wrong', () => makeLine('After your move', 'bad', start(), [m, ...review.reply])) : null,
+          bad && review.best.length ? button('Show the better move', () => makeLine('The better move', 'best', start(), review.best)) : null,
+          bad ? button('Try it yourself', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to the game' }))) : null,
+          !bad && review.reply.length && review.why.strong ? button('Show how it works', () => makeLine('What happens next', 'best', start(), [m, ...review.reply])) : null,
+          review.bait ? button('What if they take it?', () => followUp(review.bait, 'If they take it')) : null,
+          review.threat ? button('What if they ignore it?', () => followUp(PASS, 'If they ignore it')) : null));
+    }
+    function theirMove(base, m, after) {
+      const loss = moveLoss(game.scores[ply].score, -game.scores[ply + 1].score), text = `They played ${describeMove(base, m)}.`;
+      const pv = trimLine(after, game.scores[ply + 1].pv, game.side), idea = loss >= 10 && pv.length ? findIdea(after, pv, "your opponent's") : null;
+      if (loss < 10 || !pv.length) return h('p', {}, text);
+      return h('div', { class: 'stack' }, h('p', {}, text), reason({ title: 'This gives you a chance', text: idea ? `You can answer with ${describeMove(after, pv[0])}. ${idea.text}` : `The strongest answer is ${describeMove(after, pv[0])}. I can't name a simple pattern, so step through the line to see what it does.` }),
+        button('Show the chance', () => makeLine('Your chance', 'best', after.clone(), pv)));
+    }
+    return me;
+  }
+
+  // Winning chances over the game, from the player's side.
+  function chart(game, ply, goTo) {
+    const first = new Position(game.startFen).turn, n = game.moves.length;
+    const chances = game.scores.map(({ score }, i) => winChance((first + i) % 2 === game.side ? score : -score));
+    const x = (i) => (i / n) * 600, y = (c) => 100 - c;
+    const points = chances.map((c, i) => `${x(i).toFixed(1)},${y(c).toFixed(1)}`).join(' ');
+    return h('div', { class: 'chart' }, h('span', {}, 'Your chances'),
+      s('svg', { viewBox: '0 0 600 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('polygon', { points: `0,100 ${points} 600,100` }), s('line', { x1: 0, x2: 600, y1: 50, y2: 50 }), s('line', { class: 'now', x1: x(ply + 1), x2: x(ply + 1), y1: 0, y2: 100 })),
+      h('input', { type: 'range', id: 'ply', min: 0, max: n - 1, value: ply, 'aria-label': 'Move', oninput: (e) => goTo(Number(e.target.value)) }));
+  }
+
+  // ---------- finish a winning position ----------
+  function finishScreen({ startFen, moves: from, side, back }) {
+    let moves = [...from], pos = replay(startFen, moves), last = 0, stage = 'play', slip = null, line = null, hint = -1, hints = null, tries = 1;
+    const skill = skillForRating(opponentRating(store.data.player ?? newPlayer(STARTS.some.rating, START_SPREAD), 'hard'));
+    const me = {
+      tab: 'play', start: next, close: () => line?.stop(),
+      view: () => (line ? { ...line.boardView(), flip: side === 1 } : {
+        pos, last, flip: side === 1, canMove: stage === 'play' && pos.turn === side, onMove: play, marks: hint >= 0 ? hints[hint].squares : [],
+        arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
+      }),
+      panel: () => {
+        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, tries === 1 ? 'You turned a winning position into a win.' : `It took ${tries} tries, and now you know the way.`), h('div', { class: 'row' }, button('Done', back, 'main'), button('Do it again', restart))];
+        if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, `The game ended without a win: ${pos.outcome().reason}.`), h('div', { class: 'row' }, button('Start over', restart, 'main'), button('Leave', back))];
+        if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), reason(slip.why), line?.render(), h('div', { class: 'row' }, button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
+        return [h('h2', {}, 'Finish it'), h('p', {}, 'You have the better position. Win it. If a move throws the lead away, the coach stops you and shows why.'),
+          me.score === undefined ? null : standingBox(pos, side, me.score).el,
+          stage === 'thinking' ? h('p', { class: 'quiet' }, 'The computer is thinking') : null,
+          hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : null,
+          h('div', { class: 'row' }, button(hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2 ? 'off' : ''), button('Start over', restart), button('Leave', back))];
+      },
+    };
+    async function next(skipCheck = false) {
+      const end = pos.outcome();
+      if (end) { stage = end.winner === side ? 'won' : 'over'; return draw(me); }
+      draw(me);
+      if (pos.turn === side) {
+        const at = moves.length, { score } = await analyze(startFen, [...moves], true);
+        if (isOpen(me) && at === moves.length) { me.score = score; draw(me); }
+        return;
+      }
+      stage = 'thinking'; draw(me);
+      const now = [...moves];
+      if (moves.length > from.length && skipCheck !== true) {
+        const [before, after] = await Promise.all([analyze(startFen, now.slice(0, -1), true), analyze(startFen, now, true)]);
+        if (!isOpen(me)) return;
+        if (moveLoss(before.score, -after.score) >= 10) {
+          const base = replay(startFen, now.slice(0, -1)), m = base.findUci(now.at(-1));
+          slip = reviewMove(base, m, before, after); stage = 'slip';
+          line = new LinePlayer({ start: base, moves: [m, ...slip.reply], side, label: 'After your move', kind: 'bad', onChange: () => draw(me) });
+          line.play();
+          return;
+        }
+      }
+      const [m] = await Promise.all([brain.run({ kind: 'play', startFen, moves: now, skill }, true), new Promise((done) => setTimeout(done, BOT_PAUSE_MS))]);
+      if (!isOpen(me) || stage !== 'thinking') return;
+      stage = 'play';
+      apply(m); next();
+    }
+    function apply(m) { moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null; }
+    function play(m) { apply(m); next(); }
+    function undo() { line?.stop(); line = null; moves.pop(); pos = replay(startFen, moves); last = 0; stage = 'play'; next(); }
+    function restart() { if (stage === 'thinking') return; line?.stop(); line = null; tries++; moves = [...from]; pos = replay(startFen, moves); last = 0; hint = -1; hints = null; stage = 'play'; next(); }
+    async function showHint() {
+      if (!hints) {
+        const { pv } = await analyze(startFen, [...moves], true);
+        if (!isOpen(me) || stage !== 'play' || !pv.length) return;
+        hints = hintsFor(pos, pv);
+      }
+      if (hint < 2) hint++;
+      draw(me);
+    }
+    return me;
+  }
+
+  // ---------- mistakes to practice ----------
+  function mistakesScreen() {
+    const cards = store.data.cards, due = store.dueCards(), learned = cards.filter((c) => c.step >= 4).length;
+    const toItem = (c) => ({ startFen: c.fen, moves: [], played: c.move, tag: c.tag });
+    const tag = commonTag(cards);
+    return {
+      tab: 'fix',
+      view: () => (cards.length ? { pos: new Position((due[0] ?? cards[0]).fen), flip: new Position((due[0] ?? cards[0]).fen).turn === 1 } : { pos: new Position() }),
+      panel: () => (cards.length ? [
+        h('h2', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : 'Nothing to fix today'),
+        h('p', {}, due.length ? 'These come from your own games. Solve one and it comes back later, until it sticks.' : 'Your fixed mistakes come back in a few days to check that they stuck.'),
+        due.length ? button(`Practice ${Math.min(PRACTICE_SIZE, due.length)}`, () => open(trainScreen(due.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done' })), 'main wide') : button('Practice anyway', () => open(trainScreen(cards.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done' }))),
+        tag ? h('section', { class: 'habit' }, h('h3', {}, `Most common: ${HABITS[tag][0].toLowerCase()}`), h('p', {}, HABITS[tag][1])) : null,
+        h('p', { class: 'quiet' }, `${cards.length} collected, ${learned} learned.`),
+      ] : [h('h2', {}, 'No mistakes yet'), h('p', {}, 'Play a game, or bring in one you played elsewhere. The coach collects your biggest mistakes here so you can practice them.'),
+        h('div', { class: 'row' }, button('Play a game', () => open(setupScreen()), 'main'), button('Bring in a game', () => open(importScreen())))]),
+    };
+  }
+
+  // ---------- bring in a game ----------
+  function importScreen() {
+    let error = '', side = 0;
+    const text = h('textarea', { id: 'pgn', rows: 7, spellcheck: 'false', placeholder: '1. e4 e5 2. Nf3 Nc6 ...' });
+    return {
+      tab: 'progress', view: () => ({ pos: new Position(), flip: side === 1 }),
+      panel: () => [h('h2', {}, 'Bring in a game'), h('label', { for: 'pgn' }, 'Paste the moves (PGN) from chess.com, Lichess or anywhere else.'), text,
+        choice('Which side were you?', [[0, 'White'], [1, 'Black']], side, (v) => { side = v; draw(); }),
+        error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
+        h('div', { class: 'row' }, button('Review this game', () => {
+          try {
+            const { startFen, moves, tags } = parsePgn(text.value);
+            const title = tags.White && tags.Black ? `${tags.White} against ${tags.Black}`.slice(0, 80) : 'Imported game';
+            const result = { '1-0': 1 - side, '0-1': side, '1/2-1/2': 0.5 }[tags.Result] ?? null;
+            const game = freshGame({ kind: 'import', startFen, moves, side, title, result });
+            store.data.games.unshift(game); store.save();
+            open(summaryScreen(game));
+          } catch (e) { error = e.message; draw(); }
+        }, 'main'), button('Cancel', () => open(progressScreen())))],
+    };
+  }
+
+  // ---------- progress ----------
+  function progressScreen() {
+    let message = '';
+    const { player, games } = store.data;
+    const file = h('input', { type: 'file', id: 'restore', accept: '.json,application/json', class: 'sr', onchange: async () => {
+      try {
+        const [picked] = file.files;
+        if (!picked) return;
+        if (picked.size > 6e6) throw new Error('That file is too big to be a backup.');
+        store.restore(await picked.text());
+        open(Object.assign(progressScreen(), {})); say('Backup restored');
+      } catch (e) { message = e instanceof SyntaxError ? 'That file is not a Better Chess backup.' : e.message; draw(); }
+    } });
+    const download = () => {
+      const link = h('a', { href: URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), download: `better-chess-backup-${new Date().toLocaleDateString('sv')}.json` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    };
+    return {
+      tab: 'progress', view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
+      panel: () => [
+        h('h2', {}, 'Your progress'),
+        player?.history.length > 1 ? levelChart(player.history) : h('p', {}, 'Your level line starts after two finished games.'),
+        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen())), button('Take the placement test', () => open(placementScreen()))),
+        games.length ? h('ul', { class: 'games' }, games.map((g) => h('li', {}, h('button', { type: 'button', onclick: () => open(summaryScreen(g)) },
+          h('strong', {}, g.kind === 'import' ? g.title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[g.result] ?? 'Game'),
+          h('span', {}, `${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${Math.ceil(g.moves.length / 2)} moves${g.feel ? `, ${FEELS[g.feel].name.toLowerCase()}` : ''}`))))) : null,
+        h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, 'Everything is saved on this device only. Clearing your browser data erases it, so save a backup file now and then.'),
+          h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = 'Restoring replaces what is on this device. Choose the file to go ahead.', draw()))),
+          message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file),
+        h('p', { class: 'offline' }, offline.text()),
+      ],
+    };
+  }
+
+  function levelChart(history) {
+    const recent = history.slice(-40), low = Math.min(...recent) - 20, high = Math.max(...recent) + 20;
+    const points = recent.map((r, i) => `${((i / (recent.length - 1)) * 600).toFixed(1)},${(100 - ((r - low) / (high - low)) * 100).toFixed(1)}`).join(' ');
+    return h('div', { class: 'chart level' }, h('span', {}, `Your level: ${recent.at(-1)}`), s('svg', { viewBox: '0 0 600 100', preserveAspectRatio: 'none', role: 'img', 'aria-label': `Level over your last ${recent.length} games, from ${recent[0]} to ${recent.at(-1)}` }, s('polyline', { points })),
+      h('p', { class: 'quiet' }, "This is the app's own scale. It is not a chess.com rating."));
+  }
+
+  offline.onChange(() => { if (['play', 'progress'].includes(screen?.tab)) draw(); });
+  TABS[0][2]();
+}

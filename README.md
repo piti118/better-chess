@@ -1,0 +1,30 @@
+# Better Chess
+
+A chess app for beginners that plays, reviews and explains entirely on the device. No server, no accounts, no dependencies.
+
+- `dist/better-chess.html` (after `npm run build`): the whole app in one file. Open it in a browser, with or without internet.
+- `dist/pwa/`: the installable web app, published from `main` to GitHub Pages. Open it once, then add it to the home screen.
+
+## Commands
+
+    npm run build    # rebuild dist/
+    npm test         # rules, engine, coach, level and placement tests
+    npm run serve    # try the web app at http://localhost:8080
+    node tests/e2e/offline.js   # full offline check in Chromium (needs Playwright)
+
+## How it fits together
+
+| File | Job |
+| --- | --- |
+| `src/chess.js` | Rules, notation, PGN |
+| `src/engine.js` | The engine. Written for this app, so there is no GPL code (Stockfish is GPLv3) |
+| `src/coach.js` | Turns engine lines into reasons. Each claim is checked on the board; if no pattern fits, it says so |
+| `src/opponent.js`, `src/player.js` | Adaptive opponent and the estimate of the player's level |
+| `src/placement.js` | Placement test |
+| `src/store.js` | Saved progress, backup and restore |
+| `src/app.js`, `src/board.js`, `src/line.js` | Screens |
+| `src/sw.js` | Stores the whole app for offline use as one unit |
+
+`tools/calibrate.js` measures opponent strength by self-play (about 15 minutes). Run it and `tools/make-placement.js` again after changing the engine or `opponent.js`, and copy the calibration figures into `src/player.js`.
+
+Levels use the app's own scale. They have not been compared with chess.com or FIDE ratings.
