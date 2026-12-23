@@ -112,3 +112,28 @@ test('claims hold on many positions from fast games', () => {
     }
   }
 });
+
+test('praise is earned: brilliant offers a piece, great has a tactic behind it', () => {
+  // Greek gift style: the queen is offered and taking it allows mate.
+  const smothered = review('r1b3kr/ppp3pp/2n5/8/8/1Q6/PPP2PPP/6K1 b - - 0 1', 'Be6');
+  assert.ok(!['brilliant'].includes(smothered.verdict));
+  const queenOffer = review('5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', 'Qg8+');
+  assert.equal(queenOffer.verdict, 'brilliant', queenOffer.why.text);
+  assert.match(queenOffer.why.text, /can take your queen on g8, but it doesn't help them/);
+  assert.ok(queenOffer.bait);
+  const fork = review('2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1', 'Ne7+');
+  assert.equal(fork.verdict, 'great');
+  assert.equal(review('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e4').verdict === 'brilliant', false);
+  // A plain recapture trade is not a sacrifice.
+  assert.notEqual(review('r1bqkbnr/pppp1ppp/2n5/4N3/4P3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 3', 'Nxe5').verdict, 'brilliant');
+});
+
+test('a line that stumbles into checkmate is not called forced', () => {
+  const played = review('r5k1/1Rpq1ppp/p1p2n2/2Bp2r1/2P2P2/4P3/P1P1QP1P/R6K b - - 0 18', 'Rg4');
+  assert.doesNotMatch(played.why.text, /checkmate/);
+});
+
+test('chasing a single pawn is not a great move', () => {
+  const played = review('2kr3r/1p3ppp/p3pnb1/2P5/BRp3Pq/4PP2/P1P4P/2BQ1K1R w - - 0 17', 'Qe2');
+  assert.notEqual(played.verdict, 'great');
+});

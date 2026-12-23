@@ -66,11 +66,14 @@ async function playAndReview(page, label) {
   if (label === 'phone') await takePlacementTest(page, label);
   else await tap(page, 'I know the rules');
   await tap(page, 'White');
+  await tap(page, 'Marks only'); // the computer's replies vary, so a stop here would be luck
   await shot(page, `${label}-1-setup`);
   await tap(page, 'Start playing');
   await move(page, 'e2', 'e4');
   await move(page, 'd2', 'd3');
   await page.getByText('Your move').first().waitFor({ timeout: 20000 });
+  await page.locator('.note .badge').waitFor();
+  assert.ok(await page.locator('.stamp').isVisible(), 'the move is marked on the board');
   await shot(page, `${label}-2-play`);
   const heard = () => page.evaluate(() => window.notes);
   assert.ok(await heard() >= 3, 'moves make a sound');
@@ -98,6 +101,66 @@ async function playAndReview(page, label) {
   await shot(page, `${label}-4-try`);
   await noSidewaysScroll(page);
   return page;
+}
+
+// Starts from a set position with White to move, plays one move, and leaves the coach to react.
+async function coachMoment(page, coach, startFen, from, to) {
+  await page.evaluate(([fen, setting]) => {
+    const data = JSON.parse(localStorage.getItem('better-chess'));
+    data.coach = setting;
+    data.current = { id: 'coach', date: 1, startFen: fen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
+    localStorage.setItem('better-chess', JSON.stringify(data));
+  }, [startFen, coach]);
+  await page.reload();
+  await move(page, from, to);
+}
+
+async function checkCoach(page) {
+  const offer = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', fork = '2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1';
+  const opening = 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3';
+  const theyPlayed = page.locator('.panel').getByText('They played'), helped = page.getByText('You used help');
+
+  // Follow a queen sacrifice through to checkmate without being told how.
+  await coachMoment(page, 'full', offer, 'c4', 'g8');
+  await page.getByRole('heading', { name: 'Brilliant move!' }).waitFor();
+  await shot(page, 'coach-1-brilliant');
+  assert.equal(await theyPlayed.count(), 0, 'the computer waits for the answer');
+  await tap(page, "I'll follow through");
+  await theyPlayed.waitFor();
+  assert.equal(await helped.count(), 0, 'following through alone is not help');
+  await move(page, 'h6', 'f7');
+  await page.getByRole('heading', { name: 'You won' }).waitFor();
+
+  // Ask for the reason. That is help.
+  await coachMoment(page, 'full', fork, 'd5', 'e7');
+  await page.getByRole('heading', { name: 'Great move!' }).waitFor();
+  await tap(page, 'Show me why');
+  await page.locator('.line .result.shown').waitFor();
+  assert.match(await page.locator('.why').innerText(), /attacks the queen on c8 and the king on g8/);
+  await shot(page, 'coach-2-why');
+  await tap(page, 'Play on');
+  await theyPlayed.waitFor();
+  await helped.waitFor();
+
+  // See what is wrong with a blunder, then take it back.
+  await coachMoment(page, 'full', opening, 'd1', 'g4');
+  await page.getByRole('heading', { name: 'That was a blunder' }).waitFor();
+  await tap(page, 'Show me why');
+  await page.locator('.line .result.shown').waitFor();
+  await shot(page, 'coach-3-blunder');
+  await tap(page, 'Take it back');
+  await page.getByText('Your move').first().waitFor();
+  assert.equal(await page.locator('.moves li').count(), 0);
+
+  // Turned down, it marks the blunder and plays on. Turned off, it says nothing.
+  await coachMoment(page, 'marks', opening, 'd1', 'g4');
+  await theyPlayed.waitFor();
+  assert.equal(await page.locator('.stamp').innerText(), '??');
+  await coachMoment(page, 'off', opening, 'd1', 'g4');
+  await theyPlayed.waitFor();
+  assert.equal(await page.locator('.note').count(), 0);
+  assert.ok(await page.locator('.stamp').isHidden());
+  console.log('Coach: stopped at a brilliant move, a great move and a blunder, and stayed quiet when told to');
 }
 
 // The installed web app.
@@ -206,6 +269,8 @@ async function playAndReview(page, label) {
   assert.equal(seen.size, 4, `chart drag stopped: ${[...seen]}`);
   await page.locator('#ply').fill('10');
   await shot(page, 'desktop-7-walk');
+  await page.setViewportSize(PHONE.viewport);
+  await checkCoach(page);
   assert.deepEqual(requests, []);
   assert.deepEqual(problems, []);
   await context.close();

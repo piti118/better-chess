@@ -3,6 +3,7 @@ import { pieceSvg } from './pieces.js';
 import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', book: '✓', slip: '?!', mistake: '?', blunder: '??' };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class Board {
@@ -10,9 +11,10 @@ export class Board {
     this.selected = -1; this.view = null; this.pieces = new Map(); this.flip = null;
     this.grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Chess board' });
     this.arrows = s('svg', { class: 'arrows', viewBox: '0 0 800 800', 'aria-hidden': 'true' });
+    this.stamp = h('span', { class: 'stamp', 'aria-hidden': 'true' });
     this.promo = h('div', { class: 'promo', hidden: true, role: 'dialog', 'aria-label': 'Choose a piece' });
     this.labels = h('div', { class: 'labels', 'aria-hidden': 'true' }, Array.from({ length: 16 }, (_, i) => h('span', { class: i < 8 ? 'rank' : 'file', style: `--i:${i % 8}` })));
-    this.el = h('div', { class: 'board' }, this.grid, this.labels, this.arrows, this.promo);
+    this.el = h('div', { class: 'board' }, this.grid, this.labels, this.arrows, this.stamp, this.promo);
     this.squares = new Map(ALL_SQUARES.map((q) => [q, h('button', { type: 'button', class: `sq ${((q >> 4) + q) & 1 ? 'light' : 'dark'}`, 'data-q': q })]));
     this.grid.addEventListener('pointerdown', (e) => this.onDown(e));
     this.grid.addEventListener('keydown', (e) => this.onKey(e));
@@ -50,6 +52,7 @@ export class Board {
       el.tabIndex = q === (this.focusSquare ?? 4) ? 0 : -1;
     }
     this.drawArrows(arrows);
+    this.drawStamp(view.stamp);
     this.showTargets();
     if (last && last !== this.slid && pos.ply !== this.slidPly) { this.slide(last); this.onShown?.(pos); }
     this.slid = last; this.slidPly = pos.ply;
@@ -58,6 +61,16 @@ export class Board {
   center(q) {
     const file = q & 7, rank = q >> 4;
     return this.flip ? [(7 - file) * 100 + 50, rank * 100 + 50] : [file * 100 + 50, (7 - rank) * 100 + 50];
+  }
+
+  // The coach's mark on the square a piece moved to, like !! or ??.
+  drawStamp(stamp) {
+    this.stamp.hidden = !stamp;
+    if (!stamp) return;
+    const [x, y] = this.center(stamp.square);
+    this.stamp.className = `stamp ${stamp.verdict}`;
+    this.stamp.textContent = STAMPS[stamp.verdict];
+    this.stamp.style.left = `${Math.min(x + 40, 772) / 8}%`; this.stamp.style.top = `${Math.max(y - 40, 28) / 8}%`;
   }
 
   drawArrows(arrows) {

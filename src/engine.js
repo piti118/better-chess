@@ -156,7 +156,18 @@ export class Engine {
       while (pos.ply > base) pos.undo();
     }
     result.nodes = this.nodes;
+    result.pv = this.dropUnforcedMate(pos, result);
     return result;
+  }
+
+  // The last moves of a line only look at captures, so they can stumble into a checkmate nobody has to allow.
+  // When the score does not promise mate, cut the line before the move that walks into it.
+  dropUnforcedMate(pos, { score, pv }) {
+    if (Math.abs(score) > MATE_ZONE || pv.length < 2) return pv;
+    for (const m of pv) pos.make(m);
+    const isMate = pos.inCheck() && !pos.legalMoves().length;
+    for (let i = 0; i < pv.length; i++) pos.undo();
+    return isMate ? pv.slice(0, Math.max(1, pv.length - 2)) : pv;
   }
 
   // Scores every legal move to a fixed depth, best first. Moves far behind the best get a rough score only.

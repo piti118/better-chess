@@ -344,10 +344,10 @@ function explainPlacement(pos, m, b) {
 function explainGood(pos, m, line, before) {
   const us = pos.turn, to = moveTo(m), piece = nameAt(pos, moveFrom(m));
   const idea = findIdea(pos, line, "your opponent's");
-  if (idea?.tag === 'mate' || idea?.tag === 'backrank') return { title: line.length === 1 ? 'Checkmate!' : 'This wins by force', text: idea.text, squares: idea.squares, strong: true };
+  if (idea?.tag === 'mate' || idea?.tag === 'backrank') return { title: line.length === 1 ? 'Checkmate!' : 'This wins by force', text: idea.text, squares: idea.squares, strong: true, idea: idea.tag };
   const saved = threatenedSquares(pos);
   const stillInDanger = withMoves(pos, [m], () => ALL_SQUARES.filter((s) => pos.board[s] && colorAt(pos, s) === us && exchangeGain(pos, s) > 0));
-  if (idea) return { title: idea.tag === 'free' ? 'You won material' : idea.tag === 'fork' ? 'A fork!' : 'This wins material', text: idea.text, squares: idea.squares, strong: true };
+  if (idea) return { title: idea.tag === 'free' ? 'You won material' : idea.tag === 'fork' ? 'A fork!' : 'This wins material', text: idea.text, squares: idea.squares, strong: true, idea: idea.tag, prey: idea.prey };
   const captured = capturedType(pos, m);
   if (saved.length && !stillInDanger.length) {
     const { square } = saved[0], name = nameAt(pos, square), where = squareName(square);
@@ -366,12 +366,22 @@ function explainGood(pos, m, line, before) {
 }
 
 export const VERDICTS = {
-  best: 'Best move', good: 'Good move', slip: 'Small slip', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
+  brilliant: 'Brilliant', great: 'Great move', best: 'Best move', good: 'Good move', slip: 'Small slip', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
 };
 
 // Losing a whole piece is worth a lesson even when the game is already decided.
 const PIECE_SWING = 250;
 const clamp = (score) => Math.max(-1500, Math.min(1500, score));
+
+// Praise has to be earned. "Great" is the best move with a tactic behind it that still needs following through.
+const TACTICS = ['mate', 'backrank', 'fork', 'pin', 'discovered', 'attack'];
+const DECIDED = 900;
+// "Brilliant" is the best move when it offers a piece on purpose and the player still stands at least level.
+function offersPiece(pos, m, scoreAfter) {
+  const given = -exchangeAfter(pos, m);
+  return typeAt(pos, moveFrom(m)) !== PAWN && given >= 2 && scoreAfter >= 0
+    && !threatenedSquares(pos).some(({ square }) => square === moveFrom(m));
+}
 
 function verdictFor(loss, isBest, missedQuickMate, bigSwing) {
   if (isBest) return 'best';
@@ -395,6 +405,13 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   const reply = withMoves(pos, [m], () => trimLine(pos, after.pv, pos.turn ^ 1));
   const best = trimLine(pos, before.pv, pos.turn);
   const why = isBad ? explainLoss(pos, m, best, reply, scoreBefore, scoreAfter) : explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
+  if (isBest && scoreBefore < DECIDED || isBest && mate > 1) {
+    if (offersPiece(pos, m, scoreAfter)) {
+      verdict = 'brilliant';
+      const piece = nameAt(pos, moveFrom(m)), tactic = why.strong ? ` ${why.text}` : '';
+      Object.assign(why, { title: `You offered your ${piece}`, text: `They can take your ${piece} on ${squareName(moveTo(m))}, but it doesn't help them.${tactic}`, squares: mark(moveTo(m)), strong: true });
+    } else if (TACTICS.includes(why.idea) && why.prey !== NAMES[PAWN] && reply.length > 1) verdict = 'great';
+  }
   // A small gap without a reason a beginner could use is not worth flagging.
   if (verdict === 'slip' && why.tag === 'subtle') verdict = 'good';
   if (!isBad && !why.strong && why.safe === false) why.text = 'The engine sees no real harm in it. There was no big chance here to miss.';

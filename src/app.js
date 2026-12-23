@@ -103,7 +103,7 @@ export function startApp({ root, workerSource, offline }) {
   function momentsOf(game) {
     const bad = [];
     reviewsOf(game).reviews.forEach((review, ply) => {
-      if (['slip', 'mistake', 'blunder'].includes(review.verdict) && review.why.tag !== 'subtle') bad.push({ ply, review });
+      if (isBad(review) && review.why.tag !== 'subtle') bad.push({ ply, review });
     });
     return bad.sort((a, b) => b.review.loss - a.review.loss).slice(0, BIG_MISTAKES).sort((a, b) => a.ply - b.ply)
       .map(({ ply, review }) => ({ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: Math.floor(ply / 2) + 1 }));
@@ -115,13 +115,14 @@ export function startApp({ root, workerSource, offline }) {
     reviews.forEach((review, ply) => {
       if (isBad(review)) { if (review.why.tag !== 'subtle') bad.push({ ply, kind: 'bad', review }); return; }
       const theyLost = ply > 0 ? moveLoss(game.scores[ply - 1].score, -game.scores[ply].score) : 0;
-      if (ply === game.moves.length - 1 && game.result === 1 && game.reason === 'checkmate' || theyLost >= BIG_CHANCE && review.why.strong) great.push({ ply, kind: 'great', review, theyLost });
+      if (ply === game.moves.length - 1 && game.result === 1 && game.reason === 'checkmate' || isSpecial(review) || theyLost >= BIG_CHANCE && review.why.strong) great.push({ ply, kind: 'great', review, theyLost });
     });
     bad.sort((a, b) => b.review.loss - a.review.loss);
-    great.sort((a, b) => b.theyLost - a.theyLost);
+    great.sort((a, b) => isSpecial(b.review) - isSpecial(a.review) || b.theyLost - a.theyLost);
     return [...bad.slice(0, MAX_BAD), ...great.slice(0, MAX_GREAT)].sort((a, b) => a.ply - b.ply);
   }
   const isBad = (review) => ['slip', 'mistake', 'blunder'].includes(review?.verdict);
+  const isSpecial = (review) => ['brilliant', 'great'].includes(review?.verdict);
   const KINDS = { bad: 'Your mistake', great: 'Well played' };
   const moveNumber = (game, ply) => { const first = new Position(game.startFen); return first.full + Math.floor((ply + first.turn) / 2); };
   const dot = (kind) => h('i', { class: `dot ${kind}`, 'aria-hidden': 'true' });
@@ -131,6 +132,14 @@ export function startApp({ root, workerSource, offline }) {
   const reason = (why) => h('div', { class: 'why' }, h('h2', {}, why.title), h('p', {}, why.text));
   const choice = (label, options, value, pick) => h('fieldset', { class: 'choice' }, h('legend', {}, label), options.map(([key, name, note]) =>
     h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, h('strong', {}, name), note ? h('span', {}, note) : null)));
+  const coachChoice = (pick) => choice('Coach while you play', [['full', 'Talks', 'Marks moves, stops at big moments'], ['marks', 'Marks only', 'Never stops the game'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick);
+  // What happens if they take the offered piece, or ignore the threat. The engine works out the rest.
+  async function followUpLine(base, m, first) {
+    const next = base.clone(), side = base.turn;
+    next.make(m); playOn(next, first);
+    const { pv } = await brain.run({ kind: 'analyze', startFen: next.fen(), moves: [] }, true);
+    return [m, first, ...trimLine(next, pv, side)];
+  }
   const sideName = (side) => (side ? 'Black' : 'White');
   const turnName = (pos, side) => (pos.turn === side ? 'Your move' : 'Their move');
 
@@ -165,6 +174,7 @@ export function startApp({ root, workerSource, offline }) {
         h('h2', {}, 'Play a game'),
         choice('How should it feel?', Object.entries(FEELS).map(([k, f]) => [k, f.name, f.note]), data.feel, pick('feel')),
         choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
+        coachChoice(pick('coach')),
         button('Start playing', start, 'main wide'),
         h('p', { class: 'quiet' }, data.player.games < 5 ? 'The computer is still learning your level. The first few games may feel too easy or too hard.' : 'The computer follows your level as you get better.'),
         h('p', { class: 'offline' }, offline.text()),
@@ -216,17 +226,20 @@ export function startApp({ root, workerSource, offline }) {
   // ---------- play ----------
   function playScreen(game) {
     let pos = replay(game.startFen, game.moves), last = pos.ply ? pos.undoMove[pos.ply - 1] : 0, thinking = false, hint = -1, hints = null, asking = false;
+    // note: the coach's view of the player's last move. While `answer` is set, the game waits for the player.
+    let note = null, answer = null, line = null, following = false, turnId = 0;
     const me = {
-      tab: 'play',
+      tab: 'play', close: () => line?.stop(),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
-      view: () => ({
-        pos, last, flip: game.side === 1, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
+      view: () => (line ? { ...line.boardView(), flip: game.side === 1 } : {
+        pos, last, flip: game.side === 1, stamp: note ? { square: moveTo(note.m), verdict: note.review.verdict } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
         marks: hint >= 0 ? hints[hint].squares : [], arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
-      panel: () => [
+      panel: () => (answer ? bigMoment() : [
         h('h2', {}, thinking ? 'The computer is thinking' : pos.inCheck() ? 'You are in check' : turnName(pos, game.side)),
         h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.`),
         materialLine(pos, game.side),
+        coachNote(),
         last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null,
         hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : null,
         h('div', { class: 'row' },
@@ -236,13 +249,64 @@ export function startApp({ root, workerSource, offline }) {
         asking ? h('div', { class: 'ask' }, h('p', {}, 'End this game as a loss?'), h('div', { class: 'row' }, button('Yes, resign', () => finish(0, 'you resigned')), button('Keep playing', () => { asking = false; draw(me); }))) : null,
         h('p', { class: 'quiet' }, game.takebacks ? 'You used help, so this game will not change your level.' : 'After the game, the coach shows you what to fix.'),
         moveList(game),
-      ],
+        coachChoice((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; draw(me); }),
+      ]),
     };
     function lastWords() {
       const before = replay(game.startFen, game.moves.slice(0, -1));
       return describeMove(before, before.findUci(game.moves.at(-1)));
     }
+    function coachNote() {
+      if (!note) return null;
+      const { review, m, base, open: isShown, followed } = note;
+      return h('section', { class: 'note' },
+        h('div', { class: 'row' }, badge(review.verdict), h('span', {}, `You played ${describeMove(base, m)}.`), button(isShown ? 'Hide' : 'Why?', () => { note.open = !isShown; draw(me); }, 'small')),
+        followed ? h('p', {}, h('strong', {}, 'That was the follow-up.')) : following ? h('p', {}, "You're following through. Look for the next step.") : null,
+        isShown ? h('p', {}, h('strong', {}, `${review.why.title}. `), review.why.text) : null);
+    }
+    // The game stops here until the player picks what to do.
+    function bigMoment() {
+      const { review, m, base, revealed } = note, bad = isBad(review);
+      const title = { brilliant: 'Brilliant move!', great: 'Great move!', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
+      return [
+        h('h2', {}, title), h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`),
+        revealed ? reason(review.why) : h('p', {}, bad ? "Can you see what's wrong with it? Look at what your opponent can do now." : 'It only pays off if you follow through. Can you see why it works?'),
+        line?.render(),
+        h('div', { class: 'row' }, bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
+          revealed ? null : button('Show me why', reveal), bad ? button('Play on', () => answer('on')) : null),
+        h('p', { class: 'quiet' }, bad ? 'Taking it back counts as help, so this game would not change your level.' : revealed ? 'You have seen the plan, so this game will not change your level.' : 'Seeing why counts as help, so this game would not change your level.'),
+      ];
+    }
+    async function reveal() {
+      const { review, m, base } = note, bad = isBad(review), id = turnId;
+      note.revealed = true;
+      if (!bad) { game.takebacks++; store.save(); }
+      draw(me);
+      const moves = review.bait ? await followUpLine(base, m, review.bait) : [m, ...review.reply];
+      if (!isOpen(me) || id !== turnId || !answer || moves.length < 2) return;
+      line = new LinePlayer({ start: base.clone(), moves, side: game.side, label: bad ? 'What can happen now' : review.bait ? 'If they take it' : 'How it works', kind: bad ? 'bad' : 'best', onChange: () => draw(me) });
+      line.play();
+    }
+    // Judges the player's last move. Resolves to 'on', 'follow' or 'back' once the game may continue.
+    async function coachMove() {
+      const id = turnId, moves = [...game.moves], base = replay(game.startFen, moves.slice(0, -1)), m = base.findUci(moves.at(-1));
+      const [before, after] = await Promise.all([analyze(game.startFen, moves.slice(0, -1), true), analyze(game.startFen, moves, true)]);
+      if (!isOpen(me) || id !== turnId || store.data.coach === 'off') return 'on';
+      const inBook = game.startFen === START_FEN && findOpening(sansOf(game)).known >= moves.length;
+      const review = reviewMove(base, m, before, after, { inBook }), wasFollowing = following;
+      following = false;
+      note = { review, m, base, open: false, revealed: false, followed: wasFollowing && ['best', 'great', 'brilliant'].includes(review.verdict) };
+      const isBig = isSpecial(review) || ['mistake', 'blunder'].includes(review.verdict) && review.why.tag !== 'subtle';
+      say(`${VERDICTS[review.verdict]}. ${review.why.title}`);
+      if (isBig) sound.play(isBad(review) ? 'wrong' : 'right');
+      if (!isBig || store.data.coach !== 'full') { draw(me); return 'on'; }
+      const choiceMade = await new Promise((resolve) => { answer = resolve; draw(me); });
+      line?.stop(); line = null; answer = null;
+      following = choiceMade === 'follow';
+      return choiceMade;
+    }
     function play(m) {
+      if (pos.turn === game.side) note = null;
       game.moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null;
       analyze(game.startFen, [...game.moves]);
       store.save();
@@ -253,11 +317,16 @@ export function startApp({ root, workerSource, offline }) {
       if (end) return finish(end.winner === null ? 0.5 : end.winner === game.side ? 1 : 0, end.reason);
       if (pos.turn === game.side) { analyze(game.startFen, [...game.moves]); return draw(me); }
       thinking = true; draw(me);
+      const id = ++turnId;
+      const verdict = store.data.coach !== 'off' && game.moves.length ? await coachMove() : 'on';
+      if (!isOpen(me) || id !== turnId) return;
+      if (verdict === 'back') return takeBack();
+      draw(me);
       const [m] = await Promise.all([
         brain.run({ kind: 'play', startFen: game.startFen, moves: [...game.moves], skill: skillForRating(game.opponent) }, true),
         new Promise((done) => setTimeout(done, BOT_PAUSE_MS)),
       ]);
-      if (!isOpen(me)) return;
+      if (!isOpen(me) || id !== turnId) return;
       thinking = false;
       say(`They played ${describeMove(pos, m)}`);
       play(m);
@@ -274,10 +343,11 @@ export function startApp({ root, workerSource, offline }) {
     function takeBack() {
       const count = pos.turn === game.side ? 2 : 1;
       game.moves.splice(-count); game.takebacks++;
-      pos = replay(game.startFen, game.moves); last = 0; hint = -1; hints = null;
+      pos = replay(game.startFen, game.moves); last = 0; hint = -1; hints = null; note = null; following = false; thinking = false;
       store.save(); next();
     }
     function finish(result, why) {
+      turnId++;
       Object.assign(game, { result, reason: why });
       sound.play(result === 1 ? 'win' : result === 0 ? 'lose' : 'draw');
       store.data.current = null;
@@ -480,7 +550,7 @@ export function startApp({ root, workerSource, offline }) {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
         const best = isBad(review) ? review.best[0] : 0;
-        return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, marks: review?.why.squares ?? [], arrows: best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [] };
+        return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, marks: review?.why.squares ?? [], arrows: best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [] };
       },
       panel: () => {
         const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
@@ -511,9 +581,8 @@ export function startApp({ root, workerSource, offline }) {
     function yourMove(base, m, review) {
       const bad = isBad(review), start = () => base.clone(), played = game.moves.slice(0, ply + 1);
       const followUp = async (first, label) => {
-        const next = base.clone(); next.make(m); playOn(next, first);
-        const { pv } = await brain.run({ kind: 'analyze', startFen: next.fen(), moves: [] }, true);
-        if (isOpen(me) && played.length === ply + 1) makeLine(label, 'best', start(), [m, first, ...trimLine(next, pv, game.side)]);
+        const moves = await followUpLine(base, m, first);
+        if (isOpen(me) && played.length === ply + 1) makeLine(label, 'best', start(), moves);
       };
       return h('div', { class: 'stack' },
         h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`), reason(review.why),

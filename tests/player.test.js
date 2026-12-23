@@ -68,6 +68,8 @@ test('bad backups are refused or cleaned', () => {
   assert.throws(() => cleanData([]), /not a Better Chess backup/);
   const data = cleanData({ ...emptyData(), feel: '<img>', player: { rating: 'x' }, games: [{ moves: ['e2e5'], startFen: 'x' }, { startFen: freshGame().startFen, moves: ['e2e5'] }], cards: [{ fen: 'x', move: 'e2e4' }] });
   assert.deepEqual(data, emptyData());
+  assert.equal(cleanData({ ...emptyData(), coach: 'loud' }).coach, 'full');
+  assert.equal(cleanData({ ...emptyData(), coach: 'marks' }).coach, 'marks');
 });
 
 test('a full device drops old games before it gives up', () => {
