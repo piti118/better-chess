@@ -28,3 +28,5 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 `tools/calibrate.js` measures opponent strength by self-play (about 15 minutes). Run it and `tools/make-placement.js` again after changing the engine or `opponent.js`, and copy the calibration figures into `src/player.js`.
 
 Levels use the app's own scale. They have not been compared with chess.com or FIDE ratings.
+
+`tools/make-puzzles.js` makes the daily puzzles from self-play (about a minute): `node tools/make-puzzles.js > src/puzzles.js`. The tests check that each has exactly one right answer.

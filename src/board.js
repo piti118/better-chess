@@ -23,9 +23,10 @@ export class Board {
 
   squareOf(target) { const el = target.closest?.('.sq'); return el ? Number(el.dataset.q) : -1; }
 
-  // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove }
+  // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, onPick }.
+  // danger, free and picks are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
-    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false } = view;
+    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [] } = view;
     this.view = view; this.promo.hidden = true;
     this.legal = canMove ? pos.legalMoves() : [];
     if (!this.legal.some((m) => moveFrom(m) === this.selected)) this.selected = -1;
@@ -49,6 +50,9 @@ export class Board {
       el.classList.toggle('last', last !== 0 && (q === moveFrom(last) || q === moveTo(last)));
       el.classList.toggle('mark', marked.has(q));
       el.classList.toggle('check', q === checked);
+      el.classList.toggle('danger', danger.includes(q));
+      el.classList.toggle('free', free.includes(q));
+      el.classList.toggle('pick', picks.includes(q));
       el.tabIndex = q === (this.focusSquare ?? 4) ? 0 : -1;
     }
     this.drawArrows(arrows);
@@ -100,6 +104,7 @@ export class Board {
   }
 
   tap(q) {
+    if (q >= 0 && this.view.onPick) return this.view.onPick(q);
     if (q < 0 || !this.legal?.length) return;
     if (this.selected >= 0 && this.tryMove(this.selected, q)) return;
     this.selected = q !== this.selected && this.legal.some((m) => moveFrom(m) === q) ? q : -1;

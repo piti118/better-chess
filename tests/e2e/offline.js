@@ -112,7 +112,7 @@ async function coachMoment(page, coach, startFen, from, to) {
     localStorage.setItem('better-chess', JSON.stringify(data));
   }, [startFen, coach]);
   await page.reload();
-  await move(page, from, to);
+  if (from) await move(page, from, to);
 }
 
 // On a phone the board, the text that was just asked for, and the next buttons must all be in view.
@@ -128,6 +128,56 @@ async function checkPhoneFit(page, label, text) {
   assert.ok(actions.bottom <= floor + 1, `${label}: buttons hidden ${JSON.stringify(seen)}`);
   const top = isUpright ? board.bottom : 0;
   assert.ok(seen.text.top >= top - 1 && Math.min(seen.text.bottom, seen.text.top + 48) <= actions.top + 1, `${label}: ${text} hidden ${JSON.stringify(seen)}`);
+}
+
+async function checkDanger(page, checkFit) {
+  // White's queen on g4 can be taken by the knight; Black's rook on a5 is free.
+  const fen = '4k3/8/5n2/r7/6Q1/8/3B4/4K3 w - - 0 1', open = () => coachMoment(page, 'off', fen);
+  const setChecks = (n) => page.evaluate((checks) => { const d = JSON.parse(localStorage.getItem('better-chess')); d.checks = checks; localStorage.setItem('better-chess', JSON.stringify(d)); }, n);
+  await setChecks(0); await open();
+  await tap(page, 'Danger check');
+  await page.getByText('Your queen on g4 can be taken by their knight on f6').waitFor();
+  assert.equal(await page.locator('.sq.danger').count(), 1);
+  assert.equal(await page.locator('.sq.free').count(), 1);
+  await checkFit(page, 'danger check', '.checklist');
+  await page.getByText('You used help').waitFor();
+  // Once they know the button, players look first. Finding everything is not help.
+  await setChecks(5); await open();
+  await tap(page, 'Danger check');
+  await page.getByRole('heading', { name: 'What can be taken?' }).waitFor();
+  await checkFit(page, 'danger check question', '.panel h2');
+  await square(page, 'g4').click(); await square(page, 'a5').click();
+  assert.equal(await page.locator('.sq.pick').count(), 2);
+  await tap(page, 'Check my 2');
+  await page.getByText('Exactly right.').waitFor();
+  assert.equal(await page.getByText('You used help').count(), 0);
+  await open(); await tap(page, 'Danger check'); await tap(page, 'Nothing is free');
+  await page.getByText('You found 0 of 2.').waitFor();
+  await page.getByText('You used help').waitFor();
+}
+
+async function checkDaily(page) {
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); });
+  await page.reload();
+  await tap(page, 'Practice'); await tap(page, "Start today's puzzles");
+  await page.getByRole('heading', { name: 'One piece is free. Take it.' }).waitFor();
+  await checkPhoneFit(page, 'puzzle', '.panel h2');
+  // A wrong move gets a reason and another try.
+  const from = await page.locator('.sq.mine').evaluateAll((all) => all.map((el) => el.dataset.q));
+  for (const q of from) { await page.locator(`.sq[data-q="${q}"]`).click(); const quiet = page.locator('.sq.target:not(:has(svg))').first(); if (await quiet.count()) { await quiet.click(); break; } }
+  await page.getByText("That doesn't take anything").first().waitFor();
+  await checkPhoneFit(page, 'puzzle feedback', '.hint');
+  for (let i = 1; i <= 5; i++) {
+    await tap(page, 'Show me');
+    await page.getByRole('heading', { name: 'Here it is' }).waitFor();
+    await checkPhoneFit(page, 'puzzle answer', '.panel h2');
+    if (i === 1) await shot(page, 'phone-puzzle');
+    await tap(page, i < 5 ? 'Next' : 'Finish');
+  }
+  await page.getByText('You solved 0 of 5 on the first try.').waitFor();
+  const saved = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); return { daily: d.daily, kinds: d.cards.map((c) => c.kind) }; });
+  assert.deepEqual([saved.daily.days, saved.daily.free, saved.daily.mate, saved.kinds.length], [1, 3, 2, 5]);
+  console.log('Danger check and daily puzzles work, and missed puzzles are kept for later');
 }
 
 async function checkPhones(page) {
@@ -150,6 +200,9 @@ async function checkPhones(page) {
     await page.locator('.hint').waitFor();
     await checkPhoneFit(page, label, '.hint');
   }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await checkDanger(page, checkPhoneFit);
+  await checkDaily(page);
   console.log('Phones: board, text and buttons stay in view on six sizes, upright and sideways');
 }
 
@@ -225,8 +278,8 @@ async function checkCoach(page) {
   await tap(later, 'Progress');
   assert.ok(await later.locator('.games li').count() >= 2, 'games are still there after a restart');
   await shot(later, 'phone-5-progress');
-  await tap(later, 'Fix mistakes');
-  await later.getByRole('button', { name: /Practice/ }).first().waitFor();
+  await tap(later, 'Practice');
+  await later.locator('.panel').getByRole('button', { name: /Practice/ }).first().waitFor();
   assert.ok(requests.every((r) => r.startsWith(url)), `asked for something outside the app: ${requests}`);
   assert.deepEqual(problems, []);
   await context.close();

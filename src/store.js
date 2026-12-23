@@ -8,7 +8,7 @@ const DAY = 24 * 60 * 60 * 1000;
 // Days until a solved mistake comes back. It is learned after the last step.
 export const INTERVALS = [1, 3, 7, 21];
 
-export const emptyData = () => ({ version: VERSION, player: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, player: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -36,7 +36,7 @@ const isAnalysis = (a) => isObject(a) && isNumber(a.score, -30000, 30000) && Arr
 function cleanCard(card) {
   if (!isObject(card) || !isText(card.fen, 100) || !isUciList([card.move])) return null;
   try { if (new Position(card.fen).findUci(card.move) === null) return null; } catch { return null; }
-  return { fen: card.fen, move: card.move, tag: isText(card.tag, 20) ? card.tag : 'line', step: isNumber(card.step, 0, INTERVALS.length) ? card.step : 0, due: isNumber(card.due, 0, 1e14) ? card.due : 0 };
+  return { fen: card.fen, move: card.move, tag: isText(card.tag, 20) ? card.tag : 'line', kind: ['mate', 'free'].includes(card.kind) ? card.kind : 'own', step: isNumber(card.step, 0, INTERVALS.length) ? card.step : 0, due: isNumber(card.due, 0, 1e14) ? card.due : 0 };
 }
 
 // Accepts saved data or a backup file. Keeps what is valid and drops the rest.
@@ -49,6 +49,11 @@ export function cleanData(raw) {
   if (FEELS[raw.feel]) data.feel = raw.feel;
   if ([0, 1, 'random'].includes(raw.side)) data.side = raw.side;
   if (['full', 'marks', 'off'].includes(raw.coach)) data.coach = raw.coach;
+  if (Number.isInteger(raw.checks) && isNumber(raw.checks, 0, 1e6)) data.checks = raw.checks;
+  if (isObject(raw.daily)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw.daily.day)) data.daily.day = raw.daily.day;
+    for (const key of ['days', 'free', 'mate']) if (Number.isInteger(raw.daily[key]) && isNumber(raw.daily[key], 0, 1e6)) data.daily[key] = raw.daily[key];
+  }
   if (raw.sound === false) data.sound = false;
   if (Array.isArray(raw.games)) data.games = raw.games.slice(0, MAX_GAMES).map(cleanGame).filter(Boolean);
   if (Array.isArray(raw.cards)) data.cards = raw.cards.slice(0, MAX_CARDS).map(cleanCard).filter(Boolean);
@@ -79,12 +84,17 @@ export class Store {
   backup() { return JSON.stringify(this.data); }
   restore(text) { this.data = cleanData(JSON.parse(text)); return this.save(); }
 
-  addCard(fen, move, tag) {
+  // `kind` is 'own' for the player's own mistakes, which are due at once. A missed puzzle ('mate' or 'free',
+  // with the right move) waits a day.
+  addCard(fen, move, tag, kind = 'own', now = Date.now()) {
     if (this.data.cards.some((c) => c.fen === fen)) return;
-    this.data.cards.unshift({ fen, move, tag, step: 0, due: Date.now() });
+    this.data.cards.unshift({ fen, move, tag, kind, step: 0, due: kind === 'own' ? now : now + DAY });
   }
 
-  dueCards(now = Date.now()) { return this.data.cards.filter((c) => c.step < INTERVALS.length && c.due <= now); }
+  get ownCards() { return this.data.cards.filter((c) => c.kind === 'own'); }
+  isDue(card, now) { return card.step < INTERVALS.length && card.due <= now; }
+  dueCards(now = Date.now()) { return this.ownCards.filter((c) => this.isDue(c, now)); }
+  duePuzzles(now = Date.now()) { return this.data.cards.filter((c) => c.kind !== 'own' && this.isDue(c, now)); }
 
   // Solving a card on the first try moves it on; anything else brings it back tomorrow.
   gradeCard(card, firstTry, now = Date.now()) {

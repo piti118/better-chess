@@ -17,7 +17,7 @@ const colorAt = (pos, s) => pos.board[s] >> 3;
 const nameAt = (pos, s) => NAMES[typeAt(pos, s)];
 const points = (n) => (n === 1 ? '1 point' : `${n} points`);
 const listWords = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const capturedType = (pos, m) => (isEnPassant(m) ? PAWN : typeAt(pos, moveTo(m)));
 
 // "knight takes pawn on e5"
@@ -51,12 +51,17 @@ const capturesOn = (pos, square) => pos.legalMoves().filter((m) => moveTo(m) ===
 export function exchangeGain(pos, square) {
   const target = typeAt(pos, square);
   if (!target || target === KING) return 0;
+  const cheapest = cheapestCapture(pos, square);
+  return cheapest === null ? 0 : Math.max(0, exchangeAfter(pos, cheapest));
+}
+
+function cheapestCapture(pos, square) {
   let cheapest = null;
   for (const m of capturesOn(pos, square)) {
     if (movePromo(m) && movePromo(m) !== QUEEN) continue;
     if (cheapest === null || RISK[typeAt(pos, moveFrom(m))] < RISK[typeAt(pos, moveFrom(cheapest))]) cheapest = m;
   }
-  return cheapest === null ? 0 : Math.max(0, exchangeAfter(pos, cheapest));
+  return cheapest;
 }
 
 // Net points of playing this exact capture, if the other side then answers on the same square as well as it can.
@@ -74,6 +79,20 @@ export function threatenedSquares(pos) {
     .map((square) => ({ square, gain: exchangeGain(pos, square) }))
     .filter(({ gain }) => gain > 0)
     .sort((a, b) => b.gain - a.gain));
+}
+
+// Every piece that can be taken for a gain right now: `mine` belong to the side to move, `theirs` to the opponent.
+export function dangerCheck(pos) {
+  const us = pos.turn, inCheck = pos.inCheck();
+  const list = (side, owner, taker) => ALL_SQUARES.filter((s) => pos.board[s] && colorAt(pos, s) === side && exchangeGain(pos, s) > 0).map((square) => {
+    const m = cheapestCapture(pos, square), by = moveFrom(m);
+    const guarded = withMoves(pos, [m], () => capturesOn(pos, square).length > 0);
+    const text = `${owner} ${nameAt(pos, square)} on ${squareName(square)} can be taken by ${taker} ${nameAt(pos, by)} on ${squareName(by)}${guarded
+      ? '. It is protected, but taking still pays off.' : ', and nothing can take back.'}`;
+    return { square, name: squareName(square), by, gain: exchangeGain(pos, square), guarded, text };
+  }).sort((a, b) => b.gain - a.gain);
+  // In check there is no "if it were their turn": the king comes first.
+  return { inCheck, mine: inCheck ? [] : withPass(pos, () => list(us, 'Your', 'their')), theirs: list(us ^ 1, 'Their', 'your') };
 }
 
 // After `m`, which enemy pieces does the moved piece attack that would really cost something?
@@ -162,6 +181,23 @@ function backRankMate(pos, line) {
     const ahead = [king + up - 1, king + up, king + up + 1].filter((s) => !(s & 0x88));
     return king >> 4 === home && alongRank && ahead.filter((s) => pos.board[s] && colorAt(pos, s) === loser).length >= 2;
   });
+}
+
+// Why a puzzle answer is wrong, from the board alone.
+export function puzzleFeedback(pos, m, kind) {
+  if (kind === 'mate') {
+    return withMoves(pos, [m], () => (pos.inCheck()
+      ? `That is check, but they can answer with ${describeMove(pos, pos.legalMoves()[0])}.`
+      : "That isn't check, so their king is not under attack."));
+  }
+  if (!capturedType(pos, m)) return "That doesn't take anything. Look for a piece that nothing protects.";
+  return exchangeAfter(pos, m) > 0 ? 'That wins something, but there is a better piece to take.' : `That one is protected. They can take your ${nameAt(pos, moveFrom(m))} back.`;
+}
+
+// Why the right answer to a puzzle works.
+export function puzzleReason(pos, m, kind) {
+  if (kind === 'mate') return findIdea(pos, [m], "your opponent's").text;
+  return dangerCheck(pos).theirs.find(({ square }) => square === moveTo(m)).text;
 }
 
 export const HABITS = {
