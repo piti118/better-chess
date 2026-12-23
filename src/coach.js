@@ -519,3 +519,33 @@ export function hintsFor(pos, line) {
     { text: `The move is ${describeMove(pos, m)}.`, squares: mark(moveFrom(m), moveTo(m)), arrow: arrow(m) },
   ];
 }
+
+// Why the game is over, once it is. For checkmate: who attacks the king, and why it cannot get away.
+// `covered` are the empty or enemy squares next to the king that it could not step to.
+export function explainEnd(pos, side) {
+  const { reason } = pos.outcome(), loser = pos.turn, isMe = loser === side;
+  if (reason === 'stalemate') {
+    const isWaste = !isMe && balance(pos, side) >= 5;
+    return { title: 'Stalemate, a draw', covered: [], checkers: [], king: pos.kings[loser],
+      text: `${isMe ? 'You have' : 'They have'} no legal move, but the king is not in check. That makes it a draw.${isWaste ? ' When you are far ahead, check that they still have a move.' : ''}` };
+  }
+  if (reason !== 'checkmate') return { title: 'A draw', text: `Why it ended: ${reason}.`, covered: [], checkers: [], king: pos.kings[loser] };
+  const king = pos.kings[loser], checkers = pos.attackersOf(king, loser ^ 1), [mine, theirs] = isMe ? ['your', 'their'] : ['their', 'your'];
+  const around = pos.attacksFrom(king), own = around.filter((s) => pos.board[s] && colorAt(pos, s) === loser);
+  // Lift the king off the board first: a rook or queen also covers the square straight behind it.
+  const lifted = pos.board[king];
+  pos.board[king] = 0;
+  const guards = (s) => pos.attackersOf(s, loser ^ 1), covered = around.filter((s) => !own.includes(s) && !checkers.includes(s) && guards(s).length);
+  const guard = checkers.length === 1 && around.includes(checkers[0]) ? guards(checkers[0])[0] : undefined;
+  pos.board[king] = lifted;
+  const checker = checkers[0], name = nameAt(pos, checker), text = [];
+  const hasHelpers = countOthers(pos, loser) > 0, isFar = [BISHOP, ROOK, QUEEN].includes(typeAt(pos, checker)) && !around.includes(checker);
+  if (checkers.length > 1) text.push(`${capital(theirs)} ${listWords(checkers.map((s) => `${nameAt(pos, s)} on ${squareName(s)}`))} attack ${mine} king at the same time, so stopping one is not enough.`);
+  else text.push(`${capital(theirs)} ${name} on ${squareName(checker)} attacks ${mine} king.`);
+  if (guard !== undefined) text.push(`The king can't take it, because ${theirs} ${nameAt(pos, guard)} on ${squareName(guard)} protects it.`);
+  if (checkers.length === 1 && hasHelpers) text.push(isFar ? 'Nothing can take it or step in between.' : `Nothing ${guard === undefined ? '' : 'else '}can take it.`);
+  if (covered.length) text.push(`The red ${covered.length === 1 ? 'square is' : 'squares are'} covered${own.length ? `, and ${mine} own pieces are in the way of the rest` : ', so there is nowhere to go'}.`);
+  else if (own.length) text.push(`${capital(mine)} own pieces block every way out.`);
+  return { title: isMe ? 'Checkmate, you lost' : 'Checkmate, you won!', text: text.join(' '), covered, checkers, king };
+}
+const countOthers = (pos, side) => ALL_SQUARES.filter((s) => pos.board[s] && colorAt(pos, s) === side && typeAt(pos, s) !== KING).length;

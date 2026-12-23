@@ -37,12 +37,27 @@ async function launch(options) {
 }
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
 // Scoped to the controls: the board's squares are buttons too, named like "e2, white pawn".
-const tap = (page, name) => page.locator('nav, .panel').getByRole('button', { name }).first().click();
+const tap = (page, name) => page.locator('nav, .panel, dialog[open]').getByRole('button', { name }).first().click();
+// While playing there are no tabs, only a way out. Leaving twice gets from a review to its summary to the tabs.
+async function goToTab(page, name) {
+  const leave = page.getByRole('button', { name: 'Leave' });
+  for (let i = 0; i < 3 && await leave.isVisible(); i++) await leave.click();
+  await tap(page, name);
+}
+const openMore = (page) => tap(page, /^More$/);
+// What the More sheet says. Opens it, reads it and closes it again.
+async function readMore(page) {
+  await openMore(page);
+  const text = await page.locator('dialog[open]').innerText();
+  await tap(page, 'Close');
+  return text;
+}
+const HELPED = /You used help/;
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
 
 async function move(page, from, to) {
-  await page.getByText(/Your move|You are in check/).first().waitFor({ timeout: 20000 })
+  await page.locator('.sq.mine').first().waitFor({ timeout: 20000 })
     .catch(async (e) => { throw new Error(`Not my move. On screen: ${await page.locator('.panel').innerText()}\nSaved: ${await page.evaluate(() => localStorage.getItem('better-chess')?.slice(0, 300))}`, { cause: e }); });
   await square(page, from).click();
   await square(page, to).click();
@@ -72,24 +87,28 @@ async function playAndReview(page, label) {
   await tap(page, 'Start playing');
   await move(page, 'e2', 'e4');
   await move(page, 'd2', 'd3');
-  await page.getByText('Your move').first().waitFor({ timeout: 20000 });
-  await page.locator('.note .badge').waitFor();
-  assert.ok(await page.locator('.stamp').isVisible(), 'the move is marked on the board');
+  await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
+  await page.locator('.stamp').waitFor(); // the move is marked on the board
+  assert.ok(await page.locator('nav').isHidden(), 'no tabs during a game');
   await shot(page, `${label}-2-play`);
   const heard = () => page.evaluate(() => window.notes);
   assert.ok(await heard() >= 3, 'moves make a sound');
-  await page.getByRole('button', { name: 'Sound', exact: true }).click();
+  await openMore(page); await tap(page, 'Turn sound off'); await shot(page, `${label}-2-more`); await tap(page, 'Close');
   const before = await heard();
   await move(page, 'a2', 'a3');
-  await page.getByText('Your move').first().waitFor();
+  await page.locator('.sq.mine').first().waitFor();
   assert.equal(await heard(), before, 'muted means silent');
-  await page.getByRole('button', { name: 'Sound', exact: true }).click();
+  await openMore(page); await tap(page, 'Turn sound on'); await tap(page, 'Close');
   await tap(page, 'Hint');
   await page.locator('.hint').waitFor();
-  await tap(page, 'Resign'); await tap(page, 'Yes, resign');
+  // Leaving keeps the game for later.
+  await page.getByRole('button', { name: 'Leave' }).click();
+  await page.getByRole('heading', { name: 'Your game is waiting' }).waitFor();
+  await tap(page, 'Continue');
+  await openMore(page); await tap(page, 'Resign'); await tap(page, 'Yes, resign');
   await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 25000 });
 
-  await tap(page, 'Progress'); await tap(page, 'Bring in a game');
+  await goToTab(page, 'Progress'); await tap(page, 'Bring in a game');
   await page.locator('#pgn').fill(PGN);
   await tap(page, 'Black'); await tap(page, 'Review this game');
   const started = Date.now();
@@ -108,14 +127,14 @@ async function playAndReview(page, label) {
 }
 
 // Starts from a set position with White to move, plays one move, and leaves the coach to react.
-async function coachMoment(page, coach, startFen, from, to) {
-  await page.evaluate(([fen, setting]) => {
+async function coachMoment(page, coach, startFen, from, to, opponent = 300) {
+  await page.evaluate(([fen, setting, level]) => {
     const data = JSON.parse(localStorage.getItem('better-chess'));
     data.coach = setting;
-    data.current = { id: 'coach', date: 1, startFen: fen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
+    data.current = { id: 'coach', date: 1, startFen: fen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: level, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
     localStorage.setItem('better-chess', JSON.stringify(data));
     Storage.prototype.setItem = () => {}; // a review still running must not save over this before the reload
-  }, [startFen, coach]);
+  }, [startFen, coach, opponent]);
   await page.reload();
   if (from) await move(page, from, to);
 }
@@ -127,12 +146,34 @@ async function checkPhoneFit(page, label, text) {
     const box = (s) => document.querySelector(s)?.getBoundingClientRect().toJSON();
     return { board: box('.board'), text: box(selector), actions: box('.actions'), nav: box('nav'), width: document.documentElement.scrollWidth, height: innerHeight, innerWidth };
   }, text);
-  const { board, actions, nav } = seen, isUpright = seen.innerWidth < seen.height, floor = isUpright ? nav.top : seen.height;
+  const { board, actions, nav } = seen, isUpright = seen.innerWidth < seen.height, floor = nav?.height && isUpright ? nav.top : seen.height;
   assert.ok(seen.width <= seen.innerWidth, `${label}: page scrolls sideways`);
+  assert.ok(!isUpright || seen.height < 660 || board.width === seen.innerWidth, `${label}: board not edge to edge`);
   assert.ok(board.top >= 0 && board.bottom <= seen.height, `${label}: board out of view`);
   assert.ok(actions.bottom <= floor + 1, `${label}: buttons hidden ${JSON.stringify(seen)}`);
   const top = isUpright ? board.bottom : 0;
   assert.ok(seen.text.top >= top - 1 && Math.min(seen.text.bottom, seen.text.top + 48) <= actions.top + 1, `${label}: ${text} hidden ${JSON.stringify(seen)}`);
+}
+
+// Reported by a player: after being checkmated, the last move was never shown.
+// Now the move plays out, the board stays, and the walk-through ends on that same move.
+async function checkMated(page, checkFit) {
+  // The strongest opponent never misses a checkmate in one.
+  await coachMoment(page, 'off', 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2', 'g4', 1655);
+  await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor();
+  assert.ok(await page.locator('.board').isVisible());
+  assert.equal(await page.locator('.sq.check').count(), 1);
+  assert.equal(await page.locator('.arrow.bad').count(), 1);
+  assert.equal(await page.locator('.sq.last').count(), 2);
+  await checkFit(page, 'checkmated', '.why h2');
+  await shot(page, 'phone-mated');
+  await tap(page, 'Go over the game'); await tap(page, 'Walk through the game');
+  await page.locator('#ply').fill('1');
+  await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor();
+  await page.getByText(/^They played /).waitFor();
+  assert.equal(await page.locator('.sq.covered').count(), 1);
+  assert.equal(await page.locator('.arrow.bad').count(), 1);
+  console.log('After checkmate the final board stays up, and the walk-through ends on it');
 }
 
 async function checkDanger(page, checkFit) {
@@ -145,7 +186,7 @@ async function checkDanger(page, checkFit) {
   assert.equal(await page.locator('.sq.danger').count(), 1);
   assert.equal(await page.locator('.sq.free').count(), 1);
   await checkFit(page, 'danger check', '.checklist');
-  await page.getByText('You used help').waitFor();
+  assert.match(await readMore(page), HELPED);
   // Once they know the button, players look first. Finding everything is not help.
   await setChecks(5); await open();
   await tap(page, 'Danger check');
@@ -155,10 +196,10 @@ async function checkDanger(page, checkFit) {
   assert.equal(await page.locator('.sq.pick').count(), 2);
   await tap(page, 'Check my 2');
   await page.getByText('Exactly right.').waitFor();
-  assert.equal(await page.getByText('You used help').count(), 0);
+  assert.doesNotMatch(await readMore(page), HELPED);
   await open(); await tap(page, 'Danger check'); await tap(page, 'Nothing is free');
   await page.getByText('You found 0 of 2.').waitFor();
-  await page.getByText('You used help').waitFor();
+  assert.match(await readMore(page), HELPED);
 }
 
 // Reported by a player: finishing with a checkmate the engine had not picked was called a slip.
@@ -171,9 +212,9 @@ async function checkOtherCheckmate(page) {
     localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
   }, fen);
   await page.reload();
-  await tap(page, 'Practice');
+  await goToTab(page, 'Practice');
   await page.getByText('No mistakes yet').waitFor();
-  await tap(page, 'Progress');
+  await goToTab(page, 'Progress');
   await page.locator('.games button').first().click();
   await tap(page, 'Walk through the game');
   await page.getByText('Checkmate!').first().waitFor();
@@ -185,7 +226,7 @@ async function checkOtherCheckmate(page) {
 async function checkDaily(page) {
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); });
   await page.reload();
-  await tap(page, 'Practice'); await tap(page, "Start today's puzzles");
+  await goToTab(page, 'Practice'); await tap(page, "Start today's puzzles");
   await page.getByRole('heading', { name: 'One piece is free. Take it.' }).waitFor();
   await checkPhoneFit(page, 'puzzle', '.panel h2');
   // A wrong move gets a reason and another try.
@@ -216,7 +257,7 @@ async function checkLeadUp(page) {
     localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
   });
   await page.reload();
-  await tap(page, 'Practice'); await page.locator('.panel').getByRole('button', { name: 'Practice 1' }).click();
+  await goToTab(page, 'Practice'); await page.locator('.panel').getByRole('button', { name: 'Practice 1' }).click();
   await page.getByRole('heading', { name: 'What happened before' }).waitFor();
   await checkPhoneFit(page, 'lead-up', '.panel h2');
   await page.getByText('You played bishop to c4.').waitFor();
@@ -228,6 +269,9 @@ async function checkLeadUp(page) {
   await checkPhoneFit(page, 'try again', '.panel h2');
   console.log('A saved mistake comes with the moves that led to it');
 }
+
+// The computer has answered: the tools for the next move are ready.
+const theyPlayed = (page) => page.locator('.tool:enabled').getByText('Danger check').waitFor();
 
 async function checkPhones(page) {
   for (const [width, height] of [[320, 568], [375, 548], [390, 664], [390, 844], [568, 320], [844, 340]]) {
@@ -241,7 +285,7 @@ async function checkPhones(page) {
     await checkPhoneFit(page, label, '.why h2');
     await tap(page, 'Play on');
     await page.getByRole('button', { name: 'Why?' }).waitFor();
-    await page.locator('.panel').getByText('They played').waitFor();
+    await theyPlayed(page);
     await checkPhoneFit(page, label, '.note .badge');
     await tap(page, 'Why?');
     await checkPhoneFit(page, label, '.note');
@@ -255,17 +299,21 @@ async function checkPhones(page) {
 async function checkCoach(page) {
   const offer = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', fork = '2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1';
   const opening = 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3';
-  const theyPlayed = page.locator('.panel').getByText('They played'), helped = page.getByText('You used help');
+  const theyHaveNot = () => page.evaluate(() => !document.querySelector('.panel').innerText.includes('Your move') && JSON.parse(localStorage.getItem('better-chess')).current.moves.length === 1);
 
   // Follow a queen sacrifice through to checkmate without being told how.
   await coachMoment(page, 'full', offer, 'c4', 'g8');
   await page.getByRole('heading', { name: 'Brilliant move!' }).waitFor();
   await shot(page, 'coach-1-brilliant');
-  assert.equal(await theyPlayed.count(), 0, 'the computer waits for the answer');
+  assert.ok(await theyHaveNot(), 'the computer waits for the answer');
   await tap(page, "I'll follow through");
-  await theyPlayed.waitFor();
-  assert.equal(await helped.count(), 0, 'following through alone is not help');
+  await theyPlayed(page);
+  assert.doesNotMatch(await readMore(page), HELPED, 'following through alone is not help');
   await move(page, 'h6', 'f7');
+  // The final board stays up, with the reason, until the player moves on.
+  await page.getByRole('heading', { name: 'Checkmate, you won!' }).waitFor();
+  assert.match(await page.locator('.why').innerText(), /Your knight on f7 attacks their king/);
+  await tap(page, 'Go over the game');
   await page.getByRole('heading', { name: 'You won' }).waitFor();
 
   // Ask for the reason. That is help.
@@ -276,8 +324,8 @@ async function checkCoach(page) {
   assert.match(await page.locator('.why').innerText(), /attacks the queen on c8 and the king on g8/);
   await shot(page, 'coach-2-why');
   await tap(page, 'Play on');
-  await theyPlayed.waitFor();
-  await helped.waitFor();
+  await theyPlayed(page);
+  assert.match(await readMore(page), HELPED);
 
   // See what is wrong with a blunder, then take it back.
   await coachMoment(page, 'full', opening, 'd1', 'g4');
@@ -286,15 +334,21 @@ async function checkCoach(page) {
   await page.locator('.line .result.shown').waitFor();
   await shot(page, 'coach-3-blunder');
   await tap(page, 'Take it back');
-  await page.getByText('Your move').first().waitFor();
-  assert.equal(await page.locator('.moves li').count(), 0);
+  await page.locator('.sq.mine').first().waitFor();
+  assert.ok(await square(page, 'd1, white queen').isVisible());
+  // An ordinary move passes without a word, but its reason is there for anyone who asks.
+  await move(page, 'b1', 'c3');
+  await theyPlayed(page); await page.locator('.sq.mine').first().waitFor();
+  assert.equal(await page.locator('.note').count(), 0);
+  assert.ok(await page.locator('.stamp').isHidden());
+  assert.match(await readMore(page), /You played knight to c3/);
 
   // Turned down, it marks the blunder and plays on. Turned off, it says nothing.
   await coachMoment(page, 'marks', opening, 'd1', 'g4');
-  await theyPlayed.waitFor();
-  assert.equal(await page.locator('.stamp').innerText(), '??');
+  await theyPlayed(page);
+  assert.equal(await page.locator('.note .badge').innerText(), 'Blunder');
   await coachMoment(page, 'off', opening, 'd1', 'g4');
-  await theyPlayed.waitFor();
+  await theyPlayed(page);
   assert.equal(await page.locator('.note').count(), 0);
   assert.ok(await page.locator('.stamp').isHidden());
   console.log('Coach: stopped at a brilliant move, a great move and a blunder, and stayed quiet when told to');
@@ -307,7 +361,7 @@ async function installedApp() {
   const { context, page, problems, requests } = await launch(PHONE);
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await tap(page, 'Progress');
+  await goToTab(page, 'Progress');
   await page.getByText('Ready for offline').waitFor();
   await page.close();
 
@@ -320,10 +374,10 @@ async function installedApp() {
   await later.goto(url);
   await playAndReview(later, 'phone');
   await later.reload();
-  await tap(later, 'Progress');
+  await goToTab(later, 'Progress');
   assert.ok(await later.locator('.games li').count() >= 2, 'games are still there after a restart');
   await shot(later, 'phone-5-progress');
-  await tap(later, 'Practice');
+  await goToTab(later, 'Practice');
   await later.locator('.panel').getByRole('button', { name: /Practice/ }).first().waitFor();
   assert.ok(requests.every((r) => r.startsWith(url)), `asked for something outside the app: ${requests}`);
   assert.deepEqual(problems, []);
@@ -367,20 +421,20 @@ async function oneFile() {
   await tap(page, 'Try again');
   await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
 
-  await tap(page, 'Progress');
+  await goToTab(page, 'Progress');
   await page.locator('.games button').first().click();
   await tap(page, 'Finish it');
   await page.getByText('You have the better position').waitFor();
-  await page.locator('.standing').waitFor();
+  await page.locator('.panel .standing').waitFor();
   await shot(page, 'desktop-6-finish');
 
   // Back up, wipe, restore.
-  await tap(page, 'Progress');
+  await goToTab(page, 'Progress');
   const [file] = await Promise.all([page.waitForEvent('download'), tap(page, 'Save a backup')]);
   const saved = await file.path(), games = await page.locator('.games li').count();
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await tap(page, 'Progress');
+  await goToTab(page, 'Progress');
   assert.equal(await page.locator('.games li').count(), 0);
   await tap(page, 'Restore a backup');
   await page.locator('#restore').setInputFiles(saved);
@@ -396,24 +450,29 @@ async function oneFile() {
   await shot(page, 'desktop-7-highlight');
   // The moves in between fly by; a tap on the board skips to the stop.
   await tap(page, 'Next highlight');
-  await page.getByText(/^Move \d+, on the way to move \d+$/).waitFor();
+  await page.getByText(/^On the way to move \d+$/).waitFor();
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 6000 });
-  await tap(page, 'Previous'); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
+  await tap(page, /^Back$/);
+  const dot = await page.locator('.marks .dot').first().boundingBox();
+  await page.mouse.click(dot.x + 6, dot.y + 6); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
   await tap(page, 'Next highlight');
-  await page.getByText(/on the way to move/).waitFor();
+  await page.getByText(/On the way to move/).waitFor();
   await square(page, 'e4').click();
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 300 });
   for (let i = 3; i <= marked; i++) { await tap(page, 'Next highlight'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
+  await openMore(page);
   assert.equal(await page.locator('.moves .dot').count(), marked);
-  // Dragging along the chart follows the finger the whole way.
-  const plot = await page.locator('.plot').boundingBox(), seen = new Set();
-  await page.mouse.move(plot.x + plot.width * 0.95, plot.y + 30);
+  await page.locator('dialog .standing').waitFor(); await shot(page, 'desktop-7-more');
+  await tap(page, 'Close');
+  // Dragging along the timeline follows the finger the whole way.
+  const plot = await page.locator('.timeline').boundingBox(), seen = new Set();
+  await page.mouse.move(plot.x + plot.width * 0.95, plot.y + plot.height / 2);
   await page.mouse.down();
-  for (const part of [0.8, 0.6, 0.4, 0.15]) { await page.mouse.move(plot.x + plot.width * part, plot.y + 30); seen.add(await page.locator('.steps strong').innerText()); }
+  for (const part of [0.8, 0.6, 0.4, 0.15]) { await page.mouse.move(plot.x + plot.width * part, plot.y + plot.height / 2); seen.add(await page.locator('.where').innerText()); }
   await page.mouse.up();
-  assert.equal(seen.size, 4, `chart drag stopped: ${[...seen]}`);
+  assert.equal(seen.size, 4, `timeline drag stopped: ${[...seen]}`);
   // A mistake can be tried again on the spot, and then the walk goes on from there.
-  await page.locator('.moves button:has(.dot:not(.great))').first().click();
+  await openMore(page); await page.locator('.moves button:has(.dot:not(.great))').first().click();
   await tap(page, 'Try it yourself');
   await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
   await tap(page, 'Explain it'); await tap(page, 'Back to the game');
@@ -440,4 +499,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkCoach, small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkCoach, small(checkMated), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);

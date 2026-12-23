@@ -20,3 +20,17 @@ export function s(tag, props = {}, ...children) {
 }
 
 export const button = (label, onclick, kind = '') => h('button', { type: 'button', class: `btn ${kind}`, onclick }, label);
+
+const ICONS = {
+  hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.5 1 1.200 1 2.100h5c0-.9.4-1.600 1-2.100A6 6 0 0 0 12 3z',
+  danger: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v4M12 15.500v.01',
+  undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  explain: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.700v.01',
+  replay: 'M4 12a8 8 0 1 0 2.500-5.800L4 8M4 3v5h5',
+  look: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18',
+};
+export const icon = (name) => s('svg', { class: `icon i-${name}`, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[name] }));
+// A quiet button: a small picture with its name under it.
+export const tool = (name, label, onclick, isOff = false) => h('button', { type: 'button', class: `tool ${isOff ? 'off' : ''}`, disabled: Boolean(isOff), onclick }, icon(name), h('span', {}, label));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Position, parsePgn } from '../src/chess.js';
 import { Engine } from '../src/engine.js';
-import { reviewMove, explainStanding, hintsFor, describeMove } from '../src/coach.js';
+import { reviewMove, explainStanding, hintsFor, describeMove, explainEnd } from '../src/coach.js';
 import { OPENINGS } from '../src/openings.js';
 
 const engine = new Engine();
@@ -158,4 +158,17 @@ test('missing a checkmate is pointed out only when the win is no longer forced',
 test('nothing is called a mistake without a reason', () => {
   const played = review('r1bqkb1r/pp2np2/4pnp1/1p1P3P/1P1P4/8/P1P2P1P/R1BQKBNR w KQq - 3 14', 'd6');
   assert.ok(played.why.tag !== 'subtle' || played.verdict === 'okay', played.verdict);
+});
+
+test('a finished game says why it ended, from the side of the player', () => {
+  const end = (fen, side) => { const { title, text, covered } = explainEnd(new Position(fen), side); return [title, text, covered.length]; };
+  assert.deepEqual(end('rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3', 0),
+    ['Checkmate, you lost', 'Their queen on h4 attacks your king. Nothing can take it or step in between. The red square is covered, and your own pieces are in the way of the rest.', 1]);
+  assert.deepEqual(end('r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4', 0),
+    ['Checkmate, you won!', "Your queen on f7 attacks their king. The king can't take it, because your bishop on c4 protects it. Nothing else can take it. The red square is covered, and their own pieces are in the way of the rest.", 1]);
+  assert.match(end('6rk/5Npp/8/8/8/8/8/6K1 b - - 0 1', 0)[1], /Nothing can take it\. Their own pieces block every way out/);
+  // The squares behind the king on the rook's line are covered too, although the king itself is in the way.
+  assert.deepEqual(end('R3k3/8/4K3/8/8/8/8/8 b - - 0 1', 0).slice(1), ['Your rook on a8 attacks their king. The red squares are covered, so there is nowhere to go.', 5]);
+  assert.match(end('k7/2Q5/1K6/8/8/8/8/8 b - - 0 1', 0).join(' '), /^Stalemate, a draw They have no legal move.*far ahead/);
+  assert.deepEqual(end('8/8/8/4k3/8/4K3/8/8 w - - 0 1', 0).slice(0, 2), ['A draw', 'Why it ended: not enough pieces left to checkmate.']);
 });

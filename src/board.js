@@ -23,10 +23,10 @@ export class Board {
 
   squareOf(target) { const el = target.closest?.('.sq'); return el ? Number(el.dataset.q) : -1; }
 
-  // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, onPick }.
-  // danger, free and picks are lists of squares. With onPick, a tap picks a square instead of moving.
+  // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, covered, onPick }.
+  // danger, free, picks and covered are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
-    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [] } = view;
+    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [] } = view;
     this.view = view; this.promo.hidden = true;
     this.legal = canMove ? pos.legalMoves() : [];
     if (!this.legal.some((m) => moveFrom(m) === this.selected)) this.selected = -1;
@@ -53,6 +53,7 @@ export class Board {
       el.classList.toggle('danger', danger.includes(q));
       el.classList.toggle('free', free.includes(q));
       el.classList.toggle('pick', picks.includes(q));
+      el.classList.toggle('covered', covered.includes(q));
       el.tabIndex = q === (this.focusSquare ?? 4) ? 0 : -1;
     }
     this.drawArrows(arrows);

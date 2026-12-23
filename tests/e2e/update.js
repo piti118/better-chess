@@ -85,7 +85,7 @@ async function gameSurvives() {
   site.publish(current, 'a');
   await page.reload();
   await page.waitForFunction(() => document.querySelector('meta[name=version]').content === 'aaaaaaaaaaaa');
-  await page.locator('.moves').getByText('e4', { exact: true }).waitFor();
+  await page.locator('.sq[aria-label="e4, white pawn"]').waitFor();
   assert.deepEqual((await saved(page)).current.moves, before.current.moves);
   assert.deepEqual((await saved(page)).player, before.player);
   await close();
@@ -140,7 +140,7 @@ async function fromOlderRelease(folder) {
   site.publish(current);
   await page.reload();
   await page.waitForFunction(() => document.querySelector('meta[name=version]')?.content, null, { polling: 100 });
-  await page.locator('.moves').getByText('e4', { exact: true }).waitFor();
+  await page.locator('.sq[aria-label="e4, white pawn"]').waitFor();
   assert.deepEqual((await saved(page)).current.moves, before.current.moves);
   site.publish(current, 'a');
   await page.reload();
