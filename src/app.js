@@ -35,7 +35,8 @@ export function startApp({ root, workerSource, offline }) {
 
   const TABS = [['play', 'Play', () => open(store.data.current ? playScreen(store.data.current) : setupScreen())], ['fix', 'Fix mistakes', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
 
-  // A screen is { tab, view(): board settings, panel(): elements, close?() }. Only the open one may draw.
+  // A screen is { tab, view(): board settings, panel(): elements, close?(), plain? }. Only the open one may draw.
+  // `plain` screens don't need the board, so phones leave it out.
   function open(next) {
     screen?.close?.();
     screen = next;
@@ -55,6 +56,7 @@ export function startApp({ root, workerSource, offline }) {
     if (from !== screen) return;
     const due = store.dueCards().length;
     nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
+    root.classList.toggle('plain', Boolean(screen.plain));
     board.set(screen.view());
     const focusText = panel.contains(document.activeElement) ? document.activeElement.textContent : null;
     replaceChanged(panel, [screen.panel()].flat(2).filter(Boolean));
@@ -62,6 +64,16 @@ export function startApp({ root, workerSource, offline }) {
     if (!store.saves) panel.prepend(h('p', { class: 'notice' }, "This device won't let the app save. Your progress will be lost when you close it."));
     // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
     if (focusText) [...panel.querySelectorAll('button')].find((b) => b.textContent === focusText)?.focus({ preventScroll: true });
+  }
+  // The buttons for the next step. They stay in view when the text above them is long.
+  const actions = (...buttons) => h('div', { class: 'row actions' }, buttons);
+  // Scrolls new text to just below the board, which stays put on phones.
+  function bringUp(selector) {
+    const el = panel.querySelector(selector), stage = board.el.parentNode.getBoundingClientRect();
+    if (!el) return;
+    const box = el.getBoundingClientRect(), end = (panel.querySelector('.actions')?.getBoundingClientRect().top ?? innerHeight);
+    const isBeside = stage.right <= panel.getBoundingClientRect().left, start = isBeside ? 0 : stage.bottom;
+    if (box.bottom > end || box.top < start) window.scrollBy({ top: box.top - start - 8 });
   }
   const say = (text) => { live.textContent = text; };
   const isOpen = (candidate) => screen === candidate;
@@ -162,7 +174,7 @@ export function startApp({ root, workerSource, offline }) {
     };
     const pick = (key) => (value) => { data[key] = value; store.save(); draw(); };
     return {
-      tab: 'play',
+      tab: 'play', plain: true,
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
       panel: () => (!data.player ? [
         h('h2', {}, 'How much chess have you played?'),
@@ -175,7 +187,7 @@ export function startApp({ root, workerSource, offline }) {
         choice('How should it feel?', Object.entries(FEELS).map(([k, f]) => [k, f.name, f.note]), data.feel, pick('feel')),
         choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
         coachChoice(pick('coach')),
-        button('Start playing', start, 'main wide'),
+        actions(button('Start playing', start, 'main wide')),
         h('p', { class: 'quiet' }, data.player.games < 5 ? 'The computer is still learning your level. The first few games may feel too easy or too hard.' : 'The computer follows your level as you get better.'),
         h('p', { class: 'offline' }, offline.text()),
       ]),
@@ -203,7 +215,7 @@ export function startApp({ root, workerSource, offline }) {
     const missed = () => test.answered.filter((a) => !a.solved && a.uci).map((a) => ({ startFen: a.position.fen, moves: [], played: a.uci, tag: 'line' }));
     function resultScreen() {
       const solved = test.answered.filter((a) => a.solved).length, items = missed();
-      return { tab: 'play', view: () => ({ pos, flip: pos.turn === 1 }), panel: () => [
+      return { tab: 'play', plain: true, view: () => ({ pos, flip: pos.turn === 1 }), panel: () => [
         h('h2', {}, `You solved ${solved} of ${test.answered.length}`),
         h('p', {}, `Your starting level is ${store.data.player.rating} on this app's own scale, which runs from 0 to ${MAX_RATING}. It is not a chess.com rating.`),
         h('p', {}, 'It is a first guess. Your next few games will settle it.'),
@@ -213,11 +225,11 @@ export function startApp({ root, workerSource, offline }) {
     const me = {
       tab: 'play', view: () => ({ pos, last, flip: pos.turn === 1, canMove: true, onMove: answer }),
       panel: () => [
+        h('h2', {}, `You play ${sideName(pos.turn)}. Find the best move.`),
         h('p', { class: 'quiet' }, `Position ${test.answered.length + 1} of ${PLACEMENT_LENGTH}`),
         h('progress', { max: PLACEMENT_LENGTH, value: test.answered.length, 'aria-label': 'Test progress' }),
-        h('h2', {}, `You play ${sideName(pos.turn)}. Find the best move.`),
         feedback ? h('p', { class: 'hint' }, `Last one: ${feedback.charAt(0).toLowerCase()}${feedback.slice(1)}`) : h('p', {}, 'Take your time. There is no clock, and it is fine not to know.'),
-        h('div', { class: 'row' }, button("I don't know", () => answer(null)), button('Stop the test', () => open(setupScreen()))),
+        actions(button("I don't know", () => answer(null)), button('Stop the test', () => open(setupScreen()))),
       ],
     };
     return me;
@@ -237,16 +249,16 @@ export function startApp({ root, workerSource, offline }) {
       }),
       panel: () => (answer ? bigMoment() : [
         h('h2', {}, thinking ? 'The computer is thinking' : pos.inCheck() ? 'You are in check' : turnName(pos, game.side)),
-        h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.`),
-        materialLine(pos, game.side),
+        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : null,
         coachNote(),
         last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null,
-        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : null,
-        h('div', { class: 'row' },
+        materialLine(pos, game.side),
+        actions(
           button(hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2 ? 'off' : ''),
           button('Take back', takeBack, game.moves.length < 1 + game.side || thinking ? 'off' : ''),
           asking ? null : button('Resign', () => { asking = true; draw(me); })),
         asking ? h('div', { class: 'ask' }, h('p', {}, 'End this game as a loss?'), h('div', { class: 'row' }, button('Yes, resign', () => finish(0, 'you resigned')), button('Keep playing', () => { asking = false; draw(me); }))) : null,
+        h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.`),
         h('p', { class: 'quiet' }, game.takebacks ? 'You used help, so this game will not change your level.' : 'After the game, the coach shows you what to fix.'),
         moveList(game),
         coachChoice((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; draw(me); }),
@@ -260,19 +272,18 @@ export function startApp({ root, workerSource, offline }) {
       if (!note) return null;
       const { review, m, base, open: isShown, followed } = note;
       return h('section', { class: 'note' },
-        h('div', { class: 'row' }, badge(review.verdict), h('span', {}, `You played ${describeMove(base, m)}.`), button(isShown ? 'Hide' : 'Why?', () => { note.open = !isShown; draw(me); }, 'small')),
+        h('div', { class: 'row' }, badge(review.verdict), button(isShown ? 'Hide' : 'Why?', () => { note.open = !isShown; draw(me); bringUp('.note'); }, 'small')),
         followed ? h('p', {}, h('strong', {}, 'That was the follow-up.')) : following ? h('p', {}, "You're following through. Look for the next step.") : null,
-        isShown ? h('p', {}, h('strong', {}, `${review.why.title}. `), review.why.text) : null);
+        isShown ? h('p', {}, `You played ${describeMove(base, m)}. `, h('strong', {}, `${review.why.title}. `), review.why.text) : null);
     }
     // The game stops here until the player picks what to do.
     function bigMoment() {
       const { review, m, base, revealed } = note, bad = isBad(review);
       const title = { brilliant: 'Brilliant move!', great: 'Great move!', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
       return [
-        h('h2', {}, title), h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`),
-        revealed ? reason(review.why) : h('p', {}, bad ? "Can you see what's wrong with it? Look at what your opponent can do now." : 'It only pays off if you follow through. Can you see why it works?'),
+        ...(revealed ? [h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`), reason(review.why)] : [h('h2', {}, title), h('p', {}, `You played ${describeMove(base, m)}. `, bad ? "Can you see what's wrong with it? Look at what your opponent can do now." : 'It only pays off if you follow through. Can you see why it works?')]),
         line?.render(),
-        h('div', { class: 'row' }, bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
+        actions(bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
           revealed ? null : button('Show me why', reveal), bad ? button('Play on', () => answer('on')) : null),
         h('p', { class: 'quiet' }, bad ? 'Taking it back counts as help, so this game would not change your level.' : revealed ? 'You have seen the plan, so this game will not change your level.' : 'Seeing why counts as help, so this game would not change your level.'),
       ];
@@ -281,7 +292,7 @@ export function startApp({ root, workerSource, offline }) {
       const { review, m, base } = note, bad = isBad(review), id = turnId;
       note.revealed = true;
       if (!bad) { game.takebacks++; store.save(); }
-      draw(me);
+      draw(me); bringUp('.badge');
       const moves = review.bait ? await followUpLine(base, m, review.bait) : [m, ...review.reply];
       if (!isOpen(me) || id !== turnId || !answer || moves.length < 2) return;
       line = new LinePlayer({ start: base.clone(), moves, side: game.side, label: bad ? 'What can happen now' : review.bait ? 'If they take it' : 'How it works', kind: bad ? 'bad' : 'best', onChange: () => draw(me) });
@@ -300,7 +311,7 @@ export function startApp({ root, workerSource, offline }) {
       say(`${VERDICTS[review.verdict]}. ${review.why.title}`);
       if (isBig) sound.play(isBad(review) ? 'wrong' : 'right');
       if (!isBig || store.data.coach !== 'full') { draw(me); return 'on'; }
-      const choiceMade = await new Promise((resolve) => { answer = resolve; draw(me); });
+      const choiceMade = await new Promise((resolve) => { answer = resolve; draw(me); bringUp('h2'); });
       line?.stop(); line = null; answer = null;
       following = choiceMade === 'follow';
       return choiceMade;
@@ -338,7 +349,7 @@ export function startApp({ root, workerSource, offline }) {
         hints = hintsFor(pos, pv);
       }
       if (hint < 2) hint++;
-      game.takebacks++; store.save(); draw(me);
+      game.takebacks++; store.save(); draw(me); bringUp('.hint');
     }
     function takeBack() {
       const count = pos.turn === game.side ? 2 : 1;
@@ -379,7 +390,7 @@ export function startApp({ root, workerSource, offline }) {
     let done = 0, moments = null, note = '';
     const total = game.moves.length + 1;
     const me = {
-      tab: 'play', start: work,
+      tab: 'play', plain: true, start: work,
       view: () => ({ pos: replay(game.startFen, game.moves), last: 0, flip: game.side === 1 }),
       panel: () => {
         const title = game.kind === 'import' ? game.title || 'Imported game' : game.result === 1 ? 'You won' : game.result === 0 ? 'You lost' : 'A draw';
@@ -474,24 +485,24 @@ export function startApp({ root, workerSource, offline }) {
         const you = describeMove(base, original);
         if (stage === 'try') {
           return [top, h('h2', {}, 'Find a better move'),
-            h('p', {}, `You played ${you}, shown by the red arrow. What would you play now? Try any move you like, even that one again.`),
-            hint >= 0 && before ? h('p', { class: 'hint' }, hintsFor(base, before.pv)[hint].text) : null,
-            h('div', { class: 'row' }, button(hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); }, !before || hint >= 2 ? 'off' : ''), button('Explain it', explain, before ? '' : 'off'))];
+            hint >= 0 && before ? h('p', { class: 'hint' }, hintsFor(base, before.pv)[hint].text)
+              : h('p', {}, `You played ${you}, shown by the red arrow. What would you play now? Try any move you like, even that one again.`),
+            actions(button(hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); bringUp('.hint'); }, !before || hint >= 2 ? 'off' : ''), button('Explain it', explain, before ? '' : 'off'))];
         }
         if (stage === 'checking') return [top, h('h2', {}, 'Checking your move')];
         if (stage === 'wrong') {
           return [top, h('p', {}, badge(attempt.review.verdict), ` You tried ${describeMove(base, attempt.m)}.`), reason(attempt.review.why), line?.render(),
-            h('div', { class: 'row' }, button('Try again', () => { line?.stop(); line = null; stage = 'try'; draw(me); }, 'main'), button('Explain it', explain))];
+            actions(button('Try again', () => { line?.stop(); line = null; stage = 'try'; draw(me); }, 'main'), button('Explain it', explain))];
         }
         if (stage === 'right') {
           return [top, h('p', {}, badge(attempt.review.verdict), ` You played ${describeMove(base, attempt.m)}.`), reason(attempt.review.why),
-            h('div', { class: 'row' }, button("Why my first move didn't work", explain, 'main'), nextButton())];
+            actions(button("Why my first move didn't work", explain, 'main'), nextButton())];
         }
         return [top, h('p', {}, badge(review.verdict), ` You played ${you}.`), reason(review.why),
           h('div', { class: 'tabs' }, lines.map((l) => button(l.label, () => { line.stop(); line = l; line.index = 0; line.play(); }, l === line ? 'on' : ''))),
           line?.render(),
           HABITS[review.why.tag] ? h('p', { class: 'goal' }, h('strong', {}, 'Next time: '), HABITS[review.why.tag][1]) : null,
-          h('div', { class: 'row' }, nextButton('main'))];
+          actions(nextButton('main'))];
       },
     };
     const nextButton = (kind = '') => (index + 1 < items.length ? button('Next mistake', () => load(index + 1), kind) : button(backLabel, back, kind));
@@ -641,14 +652,14 @@ export function startApp({ root, workerSource, offline }) {
         arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
       panel: () => {
-        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, tries === 1 ? 'You turned a winning position into a win.' : `It took ${tries} tries, and now you know the way.`), h('div', { class: 'row' }, button('Done', back, 'main'), button('Do it again', restart))];
-        if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, `The game ended without a win: ${pos.outcome().reason}.`), h('div', { class: 'row' }, button('Start over', restart, 'main'), button('Leave', back))];
-        if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), reason(slip.why), line?.render(), h('div', { class: 'row' }, button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
-        return [h('h2', {}, 'Finish it'), h('p', {}, 'You have the better position. Win it. If a move throws the lead away, the coach stops you and shows why.'),
+        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, tries === 1 ? 'You turned a winning position into a win.' : `It took ${tries} tries, and now you know the way.`), actions(button('Done', back, 'main'), button('Do it again', restart))];
+        if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, `The game ended without a win: ${pos.outcome().reason}.`), actions(button('Start over', restart, 'main'), button('Leave', back))];
+        if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), reason(slip.why), line?.render(), actions(button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
+        return [h('h2', {}, 'Finish it'), hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : null,
+          h('p', {}, 'You have the better position. Win it. If a move throws the lead away, the coach stops you and shows why.'),
           me.score === undefined ? null : standingBox(pos, side, me.score).el,
           stage === 'thinking' ? h('p', { class: 'quiet' }, 'The computer is thinking') : null,
-          hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : null,
-          h('div', { class: 'row' }, button(hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2 ? 'off' : ''), button('Start over', restart), button('Leave', back))];
+          actions(button(hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2 ? 'off' : ''), button('Start over', restart), button('Leave', back))];
       },
     };
     async function next(skipCheck = false) {
@@ -689,7 +700,7 @@ export function startApp({ root, workerSource, offline }) {
         hints = hintsFor(pos, pv);
       }
       if (hint < 2) hint++;
-      draw(me);
+      draw(me); bringUp('.hint');
     }
     return me;
   }
@@ -700,7 +711,7 @@ export function startApp({ root, workerSource, offline }) {
     const toItem = (c) => ({ startFen: c.fen, moves: [], played: c.move, tag: c.tag });
     const tag = commonTag(cards);
     return {
-      tab: 'fix',
+      tab: 'fix', plain: true,
       view: () => (cards.length ? { pos: new Position((due[0] ?? cards[0]).fen), flip: new Position((due[0] ?? cards[0]).fen).turn === 1 } : { pos: new Position() }),
       panel: () => (cards.length ? [
         h('h2', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : 'Nothing to fix today'),
@@ -718,7 +729,7 @@ export function startApp({ root, workerSource, offline }) {
     let error = '', side = 0;
     const text = h('textarea', { id: 'pgn', rows: 7, spellcheck: 'false', placeholder: '1. e4 e5 2. Nf3 Nc6 ...' });
     return {
-      tab: 'progress', view: () => ({ pos: new Position(), flip: side === 1 }),
+      tab: 'progress', plain: true, view: () => ({ pos: new Position(), flip: side === 1 }),
       panel: () => [h('h2', {}, 'Bring in a game'), h('label', { for: 'pgn' }, 'Paste the moves (PGN) from chess.com, Lichess or anywhere else.'), text,
         choice('Which side were you?', [[0, 'White'], [1, 'Black']], side, (v) => { side = v; draw(); }),
         error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
@@ -755,7 +766,7 @@ export function startApp({ root, workerSource, offline }) {
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     };
     return {
-      tab: 'progress', view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
+      tab: 'progress', plain: true, view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
       panel: () => [
         h('h2', {}, 'Your progress'),
         player?.history.length > 1 ? levelChart(player.history) : h('p', {}, 'Your level line starts after two finished games.'),

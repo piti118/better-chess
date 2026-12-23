@@ -115,6 +115,44 @@ async function coachMoment(page, coach, startFen, from, to) {
   await move(page, from, to);
 }
 
+// On a phone the board, the text that was just asked for, and the next buttons must all be in view.
+async function checkPhoneFit(page, label, text) {
+  await page.waitForTimeout(100);
+  const seen = await page.evaluate((selector) => {
+    const box = (s) => document.querySelector(s)?.getBoundingClientRect().toJSON();
+    return { board: box('.board'), text: box(selector), actions: box('.actions'), nav: box('nav'), width: document.documentElement.scrollWidth, height: innerHeight, innerWidth };
+  }, text);
+  const { board, actions, nav } = seen, isUpright = seen.innerWidth < seen.height, floor = isUpright ? nav.top : seen.height;
+  assert.ok(seen.width <= seen.innerWidth, `${label}: page scrolls sideways`);
+  assert.ok(board.top >= 0 && board.bottom <= seen.height, `${label}: board out of view`);
+  assert.ok(actions.bottom <= floor + 1, `${label}: buttons hidden ${JSON.stringify(seen)}`);
+  const top = isUpright ? board.bottom : 0;
+  assert.ok(seen.text.top >= top - 1 && Math.min(seen.text.bottom, seen.text.top + 48) <= actions.top + 1, `${label}: ${text} hidden ${JSON.stringify(seen)}`);
+}
+
+async function checkPhones(page) {
+  for (const [width, height] of [[320, 568], [375, 548], [390, 664], [390, 844], [568, 320], [844, 340]]) {
+    const label = `${width}x${height}`;
+    await page.setViewportSize({ width, height });
+    await coachMoment(page, 'full', 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3', 'd1', 'g4');
+    await page.getByRole('button', { name: 'Show me why' }).waitFor();
+    await checkPhoneFit(page, label, '.panel h2');
+    await tap(page, 'Show me why');
+    await page.locator('.line .result.shown').waitFor();
+    await checkPhoneFit(page, label, '.why h2');
+    await tap(page, 'Play on');
+    await page.getByRole('button', { name: 'Why?' }).waitFor();
+    await page.locator('.panel').getByText('They played').waitFor();
+    await checkPhoneFit(page, label, '.note .badge');
+    await tap(page, 'Why?');
+    await checkPhoneFit(page, label, '.note');
+    await tap(page, 'Hint');
+    await page.locator('.hint').waitFor();
+    await checkPhoneFit(page, label, '.hint');
+  }
+  console.log('Phones: board, text and buttons stay in view on six sizes, upright and sideways');
+}
+
 async function checkCoach(page) {
   const offer = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', fork = '2q3k1/5ppp/8/3N4/8/8/5PPP/6K1 w - - 0 1';
   const opening = 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3';
@@ -271,6 +309,7 @@ async function checkCoach(page) {
   await shot(page, 'desktop-7-walk');
   await page.setViewportSize(PHONE.viewport);
   await checkCoach(page);
+  await checkPhones(page);
   assert.deepEqual(requests, []);
   assert.deepEqual(problems, []);
   await context.close();
