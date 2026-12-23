@@ -8,7 +8,7 @@ const DAY = 24 * 60 * 60 * 1000;
 // Days until a solved mistake comes back. It is learned after the last step.
 export const INTERVALS = [1, 3, 7, 21];
 
-export const emptyData = () => ({ version: VERSION, player: null, feel: 'challenging', side: 'random', games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, player: null, feel: 'challenging', side: 'random', sound: true, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -48,6 +48,7 @@ export function cleanData(raw) {
   }
   if (FEELS[raw.feel]) data.feel = raw.feel;
   if ([0, 1, 'random'].includes(raw.side)) data.side = raw.side;
+  if (raw.sound === false) data.sound = false;
   if (Array.isArray(raw.games)) data.games = raw.games.slice(0, MAX_GAMES).map(cleanGame).filter(Boolean);
   if (Array.isArray(raw.cards)) data.cards = raw.cards.slice(0, MAX_CARDS).map(cleanCard).filter(Boolean);
   data.current = cleanGame(raw.current);

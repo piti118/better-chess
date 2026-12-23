@@ -51,7 +51,7 @@ export class Board {
     }
     this.drawArrows(arrows);
     this.showTargets();
-    if (last && last !== this.slid && pos.ply !== this.slidPly) this.slide(last);
+    if (last && last !== this.slid && pos.ply !== this.slidPly) { this.slide(last); this.onShown?.(pos); }
     this.slid = last; this.slidPly = pos.ply;
   }
 

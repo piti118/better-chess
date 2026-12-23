@@ -1,6 +1,7 @@
 import { h, s, button } from './dom.js';
 import { Board } from './board.js';
 import { LinePlayer, PASS, playOn } from './line.js';
+import { Sound } from './sound.js';
 import { Brain } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, parseSquare } from './chess.js';
 import { replay } from './engine.js';
@@ -17,13 +18,19 @@ const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 export function startApp({ root, workerSource, offline }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
-  const store = new Store(storage), brain = new Brain(workerSource), board = new Board();
+  const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound);
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
+  board.onShown = (pos) => sound.play(pos.inCheck() ? 'check' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
   navigator.storage?.persist?.().catch(() => {});
 
   // ---------- shell ----------
+  const speaker = s('path', { d: 'M4 9v6h4l5 4V5L8 9z' }), waves = s('path', { class: 'waves', d: 'M16 9q2 3 0 6M18.500 6.500q4 5.500 0 11' }), slash = s('path', { class: 'slash', d: 'M16 9l6 6M22 9l-6 6' });
+  const soundButton = h('button', { type: 'button', class: 'sound', 'aria-label': 'Sound', onclick: () => { store.data.sound = !store.data.sound; store.save(); showSound(); sound.unlock(); sound.play('move'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, speaker, waves, slash));
+  const showSound = () => soundButton.setAttribute('aria-pressed', String(store.data.sound));
+  showSound();
   const panel = h('div', { class: 'panel' }), nav = h('nav', { 'aria-label': 'Main' });
   const live = h('p', { class: 'sr', 'aria-live': 'polite' });
-  root.replaceChildren(h('header', {}, h('h1', {}, 'Better Chess'), nav), h('main', {}, h('div', { class: 'stage' }, board.el), panel), live);
+  root.replaceChildren(h('header', {}, h('h1', {}, 'Better Chess'), nav, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), live);
   let screen = null;
 
   const TABS = [['play', 'Play', () => open(store.data.current ? playScreen(store.data.current) : setupScreen())], ['fix', 'Fix mistakes', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
@@ -172,6 +179,7 @@ export function startApp({ root, workerSource, offline }) {
     const answer = (m) => {
       const solved = test.answer(m === null ? null : moveToUci(m));
       feedback = m === null ? 'Skipped.' : solved ? 'Yes, that was the move.' : 'Not the best one.';
+      if (m !== null) sound.play(solved ? 'right' : 'wrong');
       say(feedback);
       if (test.done) return finish();
       pos = new Position(test.current.fen); last = 0; draw(me);
@@ -271,6 +279,7 @@ export function startApp({ root, workerSource, offline }) {
     }
     function finish(result, why) {
       Object.assign(game, { result, reason: why });
+      sound.play(result === 1 ? 'win' : result === 0 ? 'lose' : 'draw');
       store.data.current = null;
       if (game.moves.length >= 2) store.data.games.unshift(game);
       store.save();
@@ -432,6 +441,7 @@ export function startApp({ root, workerSource, offline }) {
       if (!isOpen(me) || at !== index) return;
       attempt.review = reviewMove(base, m, start, after);
       const solved = m !== original && moveLoss(start.score, -after.score) < GOOD_ENOUGH && attempt.review.why.tag !== 'missedmate';
+      sound.play(solved ? 'right' : 'wrong');
       if (solved) { stage = 'right'; grade(clean); }
       else { stage = 'wrong'; clean = false; line = lineFor(attempt.review, m); line?.play(); }
       say(attempt.review.why.title);
@@ -574,7 +584,7 @@ export function startApp({ root, workerSource, offline }) {
     };
     async function next(skipCheck = false) {
       const end = pos.outcome();
-      if (end) { stage = end.winner === side ? 'won' : 'over'; return draw(me); }
+      if (end) { stage = end.winner === side ? 'won' : 'over'; sound.play(stage === 'won' ? 'win' : 'lose'); return draw(me); }
       draw(me);
       if (pos.turn === side) {
         const at = moves.length, { score } = await analyze(startFen, [...moves], true);
@@ -588,7 +598,7 @@ export function startApp({ root, workerSource, offline }) {
         if (!isOpen(me)) return;
         if (moveLoss(before.score, -after.score) >= 10) {
           const base = replay(startFen, now.slice(0, -1)), m = base.findUci(now.at(-1));
-          slip = reviewMove(base, m, before, after); stage = 'slip';
+          slip = reviewMove(base, m, before, after); stage = 'slip'; sound.play('wrong');
           line = new LinePlayer({ start: base, moves: [m, ...slip.reply], side, label: 'After your move', kind: 'bad', onChange: () => draw(me) });
           line.play();
           return;
@@ -666,6 +676,7 @@ export function startApp({ root, workerSource, offline }) {
         if (!picked) return;
         if (picked.size > 6e6) throw new Error('That file is too big to be a backup.');
         store.restore(await picked.text());
+        showSound();
         open(Object.assign(progressScreen(), {})); say('Backup restored');
       } catch (e) { message = e instanceof SyntaxError ? 'That file is not a Better Chess backup.' : e.message; draw(); }
     } });

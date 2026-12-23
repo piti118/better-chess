@@ -17,6 +17,12 @@ const DESKTOP = { viewport: { width: 1200, height: 820 }, deviceScaleFactor: 2 }
 
 async function launch(options) {
   const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'chess-')), options);
+  // Count what reaches the speakers, since a test cannot listen.
+  await context.addInitScript(() => {
+    window.notes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.notes++; return start.apply(this, args); };
+  });
   const page = context.pages()[0], problems = [], requests = [];
   context.on('page', (p) => watch(p));
   const watch = (p) => {
@@ -66,6 +72,14 @@ async function playAndReview(page, label) {
   await move(page, 'd2', 'd3');
   await page.getByText('Your move').first().waitFor({ timeout: 20000 });
   await shot(page, `${label}-2-play`);
+  const heard = () => page.evaluate(() => window.notes);
+  assert.ok(await heard() >= 3, 'moves make a sound');
+  await page.getByRole('button', { name: 'Sound', exact: true }).click();
+  const before = await heard();
+  await move(page, 'a2', 'a3');
+  await page.getByText('Your move').first().waitFor();
+  assert.equal(await heard(), before, 'muted means silent');
+  await page.getByRole('button', { name: 'Sound', exact: true }).click();
   await tap(page, 'Hint');
   await page.locator('.hint').waitFor();
   await tap(page, 'Resign'); await tap(page, 'Yes, resign');

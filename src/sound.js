@@ -1,0 +1,68 @@
+// Sound effects made on the spot with Web Audio: no files to load, so they work offline.
+const MIN_GAP = 0.07; // seconds; keeps fast scrubbing from turning into noise
+
+// Each note: [start in seconds, frequency, length, loudness, wave].
+const TUNES = {
+  check: [[0, 660, 0.12, 0.16, 'triangle'], [0.09, 880, 0.16, 0.16, 'triangle']],
+  right: [[0, 523, 0.14, 0.15, 'triangle'], [0.1, 784, 0.24, 0.15, 'triangle']],
+  wrong: [[0, 247, 0.16, 0.16, 'triangle'], [0.12, 196, 0.26, 0.16, 'triangle']],
+  win: [[0, 523, 0.16, 0.15, 'triangle'], [0.12, 659, 0.16, 0.15, 'triangle'], [0.24, 784, 0.16, 0.15, 'triangle'], [0.36, 1047, 0.5, 0.17, 'triangle']],
+  lose: [[0, 392, 0.22, 0.14, 'triangle'], [0.18, 330, 0.22, 0.14, 'triangle'], [0.36, 262, 0.5, 0.14, 'triangle']],
+  draw: [[0, 440, 0.2, 0.14, 'triangle'], [0.16, 440, 0.34, 0.14, 'triangle']],
+};
+// Wooden knocks: [start, pitch of the body, loudness].
+const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]] };
+
+export class Sound {
+  constructor(isOn) { this.isOn = isOn; this.context = null; this.last = -1; }
+
+  // Browsers allow sound only after a tap or key press, so call this from one.
+  unlock() {
+    if (!this.isOn()) return;
+    try {
+      this.context ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)();
+      if (this.context.state !== 'running') this.context.resume().catch(() => {});
+    } catch { this.context = null; } // no audio on this device: stay silent
+  }
+
+  play(name) {
+    const { context } = this;
+    if (!context || context.state !== 'running' || !this.isOn()) return;
+    const now = context.currentTime;
+    if (name in KNOCKS && now - this.last < MIN_GAP) return;
+    this.last = now;
+    for (const [at, pitch, loud] of KNOCKS[name] ?? []) this.knock(now + at, pitch, loud);
+    for (const [at, pitch, length, loud, wave] of TUNES[name] ?? []) this.tone(now + at, pitch, length, loud, wave);
+  }
+
+  tone(start, pitch, length, loud, wave, endPitch = pitch) {
+    const { context } = this, voice = context.createOscillator(), level = context.createGain();
+    voice.type = wave;
+    voice.frequency.setValueAtTime(pitch, start);
+    voice.frequency.exponentialRampToValueAtTime(endPitch, start + length);
+    level.gain.setValueAtTime(0.0001, start);
+    level.gain.exponentialRampToValueAtTime(loud, start + 0.006);
+    level.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    voice.connect(level).connect(context.destination);
+    voice.start(start); voice.stop(start + length + 0.02);
+  }
+
+  // A short burst of soft noise for the tap, and a falling tone for the wooden body.
+  knock(start, pitch, loud) {
+    const { context } = this;
+    this.noise ??= this.makeNoise();
+    const tap = context.createBufferSource(), filter = context.createBiquadFilter(), level = context.createGain();
+    tap.buffer = this.noise;
+    filter.type = 'bandpass'; filter.frequency.value = pitch * 9; filter.Q.value = 0.9;
+    level.gain.value = loud;
+    tap.connect(filter).connect(level).connect(context.destination);
+    tap.start(start);
+    this.tone(start, pitch, 0.09, loud * 0.7, 'sine', pitch * 0.6);
+  }
+
+  makeNoise() {
+    const { context } = this, length = Math.floor(context.sampleRate * 0.04), buffer = context.createBuffer(1, length, context.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4;
+    return buffer;
+  }
+}
