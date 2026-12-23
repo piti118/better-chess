@@ -37,7 +37,8 @@ export function startApp({ root, workerSource, offline }) {
 
   const TABS = [['play', 'Play', () => open(store.data.current ? playScreen(store.data.current) : setupScreen())], ['fix', 'Practice', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
 
-  // A screen is { tab, view(): board settings, panel(): elements, close?(), plain? }. Only the open one may draw.
+  // A screen is { tab, view(): board settings, panel(): elements, close?(), plain?, idle?() }. Only the open one may draw.
+  // `idle` says that reopening the app now would lose nothing.
   // `plain` screens don't need the board, so phones leave it out.
   function open(next) {
     screen?.close?.();
@@ -62,7 +63,7 @@ export function startApp({ root, workerSource, offline }) {
     board.set(screen.view());
     const focusText = panel.contains(document.activeElement) ? document.activeElement.textContent : null;
     replaceChanged(panel, [screen.panel()].flat(2).filter(Boolean));
-    if (offline.update) panel.prepend(h('p', { class: 'notice' }, 'A new version is ready. ', button('Update now', offline.update, 'small')));
+    if (offline.update) panel.prepend(h('p', { class: 'notice' }, 'A new version is ready. Your progress is saved. ', button('Update now', offline.update, 'small')));
     if (!store.saves) panel.prepend(h('p', { class: 'notice' }, "This device won't let the app save. Your progress will be lost when you close it."));
     // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
     if (focusText) [...panel.querySelectorAll('button')].find((b) => b.textContent === focusText)?.focus({ preventScroll: true });
@@ -176,7 +177,7 @@ export function startApp({ root, workerSource, offline }) {
     };
     const pick = (key) => (value) => { data[key] = value; store.save(); draw(); };
     return {
-      tab: 'play', plain: true,
+      tab: 'play', plain: true, idle: () => true,
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
       panel: () => (!data.player ? [
         h('h2', {}, 'How much chess have you played?'),
@@ -246,7 +247,7 @@ export function startApp({ root, workerSource, offline }) {
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
     let check = null;
     const me = {
-      tab: 'play', close: () => line?.stop(),
+      tab: 'play', close: () => line?.stop(), idle: () => pos.turn === game.side && !answer && !check && hint < 0 && !asking,
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
         pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note ? { square: moveTo(note.m), verdict: note.review.verdict } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
@@ -761,7 +762,7 @@ export function startApp({ root, workerSource, offline }) {
     const cards = store.ownCards, due = store.dueCards(), learned = cards.filter((c) => c.step >= 4).length, tag = commonTag(cards), { days } = store.data.daily;
     const practice = (list) => () => open(trainScreen(list.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done' }));
     return {
-      tab: 'fix', plain: true,
+      tab: 'fix', plain: true, idle: () => true,
       view: () => ({ pos: new Position() }),
       panel: () => [
         h('h2', {}, `Daily ${DAILY_SIZE}`),
@@ -872,6 +873,7 @@ export function startApp({ root, workerSource, offline }) {
           h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = 'Restoring replaces what is on this device. Choose the file to go ahead.', draw()))),
           message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file),
         h('p', { class: 'offline' }, offline.text()),
+        offline.version ? h('p', { class: 'offline' }, `Version ${offline.version.slice(0, 6)}`) : null,
       ],
     };
   }
@@ -883,6 +885,7 @@ export function startApp({ root, workerSource, offline }) {
       h('p', { class: 'quiet' }, "This is the app's own scale. It is not a chess.com rating."));
   }
 
+  offline.isIdle = () => screen?.idle?.() === true;
   offline.onChange(() => { if (['play', 'progress'].includes(screen?.tab)) draw(); });
   TABS[0][2]();
 }

@@ -35,11 +35,13 @@ const page = (head) => read('index.html').replace('<!--PWA-->', () => head).repl
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'pwa'), { recursive: true });
 writeFileSync(join(dist, 'better-chess.html'), page(''));
-writeFileSync(join(dist, 'pwa', 'index.html'), page('<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-180.png">'));
+writeFileSync(join(dist, 'pwa', 'index.html'), page('<meta name="version" content="__VERSION__">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-180.png">'));
 cpSync(join(root, 'static'), join(dist, 'pwa'), { recursive: true });
 
 const files = readdirSync(join(dist, 'pwa')).sort(), hash = createHash('sha256');
 for (const file of files) hash.update(file).update(readFileSync(join(dist, 'pwa', file)));
-const worker = read('sw.js').replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')]));
+const version = hash.update(read('sw.js')).digest('hex').slice(0, 12), index = join(dist, 'pwa', 'index.html');
+writeFileSync(index, readFileSync(index, 'utf8').replace('content="__VERSION__"', `content="${version}"`));
+const worker = read('sw.js').replaceAll('__VERSION__', version).replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')]));
 writeFileSync(join(dist, 'pwa', 'sw.js'), worker);
 console.log(`Built ${basename(dist)}/better-chess.html and ${basename(dist)}/pwa/ (${files.length + 1} files)`);

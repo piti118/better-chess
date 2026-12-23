@@ -42,7 +42,8 @@ const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
 
 async function move(page, from, to) {
-  await page.getByText(/Your move|You are in check/).first().waitFor({ timeout: 20000 });
+  await page.getByText(/Your move|You are in check/).first().waitFor({ timeout: 20000 })
+    .catch(async (e) => { throw new Error(`Not my move. On screen: ${await page.locator('.panel').innerText()}\nSaved: ${await page.evaluate(() => localStorage.getItem('better-chess')?.slice(0, 300))}`, { cause: e }); });
   await square(page, from).click();
   await square(page, to).click();
 }
@@ -110,6 +111,7 @@ async function coachMoment(page, coach, startFen, from, to) {
     data.coach = setting;
     data.current = { id: 'coach', date: 1, startFen: fen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
     localStorage.setItem('better-chess', JSON.stringify(data));
+    Storage.prototype.setItem = () => {}; // a review still running must not save over this before the reload
   }, [startFen, coach]);
   await page.reload();
   if (from) await move(page, from, to);

@@ -2,7 +2,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:var(--sky);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
+body{background:var(--sky);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif}
 h1,h2,h3,p,ol,ul{margin:0;padding:0}h1{font-size:20px;font-weight:800;letter-spacing:-.01em}h2{font-size:26px;line-height:1.12;font-weight:800;text-wrap:balance}h3{font-size:17px;line-height:1.25}
 button,textarea,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
