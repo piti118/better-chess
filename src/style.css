@@ -55,10 +55,16 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .moves{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px;font-size:14px;max-height:190px;overflow:auto}
 .moves li{display:grid;grid-template-columns:32px 1fr 1fr;align-items:center}.moves b{color:var(--soft);font-weight:400}
 .moves button{border:0;background:none;text-align:left;padding:6px;border-radius:7px}.moves [aria-current]{background:var(--key);color:var(--on-key)}
-.moves .blunder:not([aria-current]),.moves .mistake:not([aria-current]){color:var(--red);font-weight:700}
 .chart{position:relative;display:grid;gap:4px;font-size:14px;color:var(--soft)}.chart svg{width:100%;height:64px;display:block;background:light-dark(#e6f3fb,#0f2434);border-radius:8px}
 .chart polygon{fill:var(--blue);opacity:.55}.chart line{stroke:var(--soft);stroke-width:1;vector-effect:non-scaling-stroke}.chart .now{stroke:var(--red);stroke-width:3}.chart polyline{fill:none;stroke:var(--blue);stroke-width:3;vector-effect:non-scaling-stroke}
-.chart input{width:100%;margin:0;min-height:32px;accent-color:var(--key)}.level span{font-size:17px;font-weight:700;color:var(--ink)}
+.plot{position:relative}.plot svg{border-radius:8px 8px 0 0}.plot:focus-within{outline:3px solid var(--blue);outline-offset:2px;border-radius:8px}
+.chart input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:pan-y}
+.marks{position:relative;height:22px;background:light-dark(#d3e8f5,#0a1a27);border-radius:0 0 8px 8px}.marks .dot{position:absolute;top:4px;margin:0 0 0 -7px}.marks .on{outline:3px solid var(--ink);outline-offset:1px}
+.dot{display:inline-block;flex:none;width:14px;height:14px;border-radius:50%;background:light-dark(#d8401d,#ff8463)}.dot.great{border-radius:2px;transform:rotate(45deg) scale(.82);background:light-dark(#0b62a8,#7cc4f5)}
+.key{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.key span{flex:1}.key .great{margin-left:8px}
+.jump{display:grid;gap:10px}.jump p{display:flex;align-items:center;gap:8px}.jump .btn{flex:1}
+.moves .dot{width:9px;height:9px;margin-left:5px}.games.highlights{width:100%;max-height:none}.games.highlights button{justify-content:start}.games.highlights strong{white-space:normal;flex:1}.games.highlights span{white-space:nowrap}
+.level span{font-size:17px;font-weight:700;color:var(--ink)}
 .games{list-style:none;display:grid;gap:4px;max-height:320px;overflow:auto}.games button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;background:light-dark(#e6f3fb,#21465f);border-radius:10px;min-height:44px;padding:8px 12px;text-align:left;align-items:center}.games span{color:var(--soft);font-size:14px;text-align:right}.games strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px;background:transparent;font:14px/1.5 ui-monospace,monospace}
 progress{width:100%;height:12px;accent-color:var(--blue)}

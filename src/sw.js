@@ -14,6 +14,8 @@ self.addEventListener('activate', (event) => {
     .then(() => self.clients.claim()));
 });
 
+self.addEventListener('message', ({ data }) => { if (data === 'use-new-version') self.skipWaiting(); });
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;

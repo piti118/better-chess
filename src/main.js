@@ -2,7 +2,7 @@ import { startApp } from './app.js';
 
 // Says plainly whether the app will open without internet, based on what is really stored.
 const offline = {
-  state: 'checking', listeners: [],
+  state: 'checking', update: null, listeners: [],
   text() {
     return {
       file: 'Works without internet. This whole app is one file on your device.',
@@ -16,12 +16,27 @@ const offline = {
   set(state) { this.state = state; this.listeners.forEach((f) => f()); },
 };
 
+// A new version waits until the player agrees, so it never replaces the app in the middle of a game.
+function watchForUpdate(registration) {
+  const offer = () => {
+    const { waiting } = registration;
+    if (!waiting || !navigator.serviceWorker.controller) return;
+    offline.update = () => {
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+      waiting.postMessage('use-new-version');
+    };
+    offline.set(offline.state);
+  };
+  offer();
+  registration.addEventListener('updatefound', () => registration.installing.addEventListener('statechange', offer));
+}
+
 async function prepareOffline() {
   if (location.protocol === 'file:' || location.protocol === 'content:') return offline.set('file');
   if (!('serviceWorker' in navigator)) return offline.set('failed');
   offline.set('saving');
   try {
-    await navigator.serviceWorker.register('sw.js');
+    watchForUpdate(await navigator.serviceWorker.register('sw.js'));
     await navigator.serviceWorker.ready; // resolves only after every file was stored
     offline.set('ready');
   } catch { offline.set('failed'); }

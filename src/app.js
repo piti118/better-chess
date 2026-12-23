@@ -11,6 +11,7 @@ import { Placement, PLACEMENT_LENGTH } from './placement.js';
 import { Store, freshGame } from './store.js';
 
 const GOOD_ENOUGH = 5.5; // winning chances (out of 100) a retry may give away and still count as solved
+const BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 
 export function startApp({ root, workerSource, offline }) {
@@ -36,13 +37,21 @@ export function startApp({ root, workerSource, offline }) {
     panel.scrollTop = 0; window.scrollTo(0, 0);
   }
 
+  // Swaps in the new elements but leaves one that is in both lists attached, so a drag on it carries on.
+  function replaceChanged(parent, next) {
+    const kept = new Set(next);
+    for (const node of [...parent.childNodes]) if (!kept.has(node)) node.remove();
+    next.forEach((node, i) => { if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] ?? null); });
+  }
+
   function draw(from = screen) {
     if (from !== screen) return;
     const due = store.dueCards().length;
     nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
     board.set(screen.view());
     const focusText = panel.contains(document.activeElement) ? document.activeElement.textContent : null;
-    panel.replaceChildren(...[screen.panel()].flat(2).filter(Boolean));
+    replaceChanged(panel, [screen.panel()].flat(2).filter(Boolean));
+    if (offline.update) panel.prepend(h('p', { class: 'notice' }, 'A new version is ready. ', button('Update now', offline.update, 'small')));
     if (!store.saves) panel.prepend(h('p', { class: 'notice' }, "This device won't let the app save. Your progress will be lost when you close it."));
     // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
     if (focusText) [...panel.querySelectorAll('button')].find((b) => b.textContent === focusText)?.focus({ preventScroll: true });
@@ -92,6 +101,23 @@ export function startApp({ root, workerSource, offline }) {
     return bad.sort((a, b) => b.review.loss - a.review.loss).slice(0, BIG_MISTAKES).sort((a, b) => a.ply - b.ply)
       .map(({ ply, review }) => ({ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: Math.floor(ply / 2) + 1 }));
   }
+
+  // The moves worth going back to: the biggest mistakes, and the times the player punished one of theirs.
+  function highlightsOf(game) {
+    const { reviews } = reviewsOf(game), bad = [], great = [];
+    reviews.forEach((review, ply) => {
+      if (isBad(review)) { if (review.why.tag !== 'subtle') bad.push({ ply, kind: 'bad', review }); return; }
+      const theyLost = ply > 0 ? moveLoss(game.scores[ply - 1].score, -game.scores[ply].score) : 0;
+      if (ply === game.moves.length - 1 && game.result === 1 && game.reason === 'checkmate' || theyLost >= BIG_CHANCE && review.why.strong) great.push({ ply, kind: 'great', review, theyLost });
+    });
+    bad.sort((a, b) => b.review.loss - a.review.loss);
+    great.sort((a, b) => b.theyLost - a.theyLost);
+    return [...bad.slice(0, MAX_BAD), ...great.slice(0, MAX_GREAT)].sort((a, b) => a.ply - b.ply);
+  }
+  const isBad = (review) => ['slip', 'mistake', 'blunder'].includes(review?.verdict);
+  const KINDS = { bad: 'Your mistake', great: 'Well played' };
+  const moveNumber = (game, ply) => { const first = new Position(game.startFen); return first.full + Math.floor((ply + first.turn) / 2); };
+  const dot = (kind) => h('i', { class: `dot ${kind}`, 'aria-hidden': 'true' });
 
   // ---------- small shared pieces ----------
   const badge = (verdict) => h('span', { class: `badge ${verdict}` }, VERDICTS[verdict]);
@@ -258,11 +284,12 @@ export function startApp({ root, workerSource, offline }) {
     return h('p', { class: 'material' }, lead === 0 ? 'Pieces are level.' : `${lead > 0 ? 'You are' : 'They are'} ${Math.abs(lead)} ${Math.abs(lead) === 1 ? 'point' : 'points'} ahead in pieces.`);
   }
 
-  function moveList(game, current = -1, pick = null, reviews = null) {
+  function moveList(game, current = -1, pick = null, highlights = []) {
+    const kindAt = new Map(highlights.map((x) => [x.ply, x.kind]));
     const sans = sansOf(game), first = new Position(game.startFen), offset = first.turn, rows = [];
     for (let i = -offset; i < sans.length; i += 2) {
       const cell = (ply) => (ply < 0 ? h('span', {}, '…') : ply >= sans.length ? null : pick
-        ? h('button', { type: 'button', class: reviews?.[ply] ? reviews[ply].verdict : '', 'aria-current': ply === current ? 'step' : null, onclick: () => pick(ply) }, sans[ply]) : h('span', {}, sans[ply]));
+        ? h('button', { type: 'button', 'aria-current': ply === current ? 'step' : null, onclick: () => pick(ply) }, sans[ply], kindAt.has(ply) ? [dot(kindAt.get(ply)), h('span', { class: 'sr' }, KINDS[kindAt.get(ply)])] : null) : h('span', {}, sans[ply]));
       rows.push(h('li', {}, h('b', {}, `${first.full + (i + offset) / 2}.`), cell(i), cell(i + 1)));
     }
     return h('ol', { class: 'moves', 'aria-label': 'Moves' }, rows);
@@ -287,6 +314,7 @@ export function startApp({ root, workerSource, offline }) {
           moments.length ? button(moments.length === 1 ? 'Fix your mistake' : `Fix your ${moments.length} biggest mistakes`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the game' })), 'main wide') : null,
           main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
           finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `At move ${Math.floor(finishFrom.length / 2) + 1} you had a winning position. Play on from there and bring it home.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)) })))) : null,
+          highlightList(game),
           h('div', { class: 'row' }, button('Walk through the game', () => open(reviewScreen(game))), button('New game', () => open(setupScreen()))),
         ];
       },
@@ -308,6 +336,12 @@ export function startApp({ root, workerSource, offline }) {
       store.save(); draw(me);
     }
     return me;
+  }
+
+  function highlightList(game) {
+    const items = highlightsOf(game);
+    return items.length ? h('section', { class: 'habit' }, h('h3', {}, 'Highlights'), h('ul', { class: 'games highlights' }, items.map(({ ply, kind, review }) =>
+      h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply)) }, dot(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`)))))) : null;
   }
 
   function updateLevel(game) {
@@ -423,17 +457,19 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- walk through a whole game ----------
-  function reviewScreen(game, startPly = 0) {
-    let ply = startPly, line = null;
+  function reviewScreen(game, startPly) {
+    const highlights = highlightsOf(game);
+    let ply = startPly ?? highlights[0]?.ply ?? 0, line = null;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
     const goTo = (p) => { line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
+    const graph = chart(game, highlights, goTo);
     const makeLine = (label, kind, start, moves) => { line?.stop(); line = new LinePlayer({ start, moves, side: game.side, label, kind, onChange: () => draw(me) }); line.play(); };
     const me = {
       tab: 'play', close: () => line?.stop(),
       view: () => {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
-        const best = review && ['slip', 'mistake', 'blunder'].includes(review.verdict) ? review.best[0] : 0;
+        const best = isBad(review) ? review.best[0] : 0;
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, marks: review?.why.squares ?? [], arrows: best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [] };
       },
       panel: () => {
@@ -443,20 +479,27 @@ export function startApp({ root, workerSource, offline }) {
         const { standing, el } = standingBox(after, game.side, score), over = after.outcome();
         const canFinish = !over && !standing.fragile && ['winning', 'ahead'].includes(standing.state);
         return [
-          h('div', { class: 'row steps' }, button('Back', () => goTo(ply - 1), ply ? '' : 'off'), h('strong', {}, `Move ${base.full}, ${sideName(base.turn)}`), button('Next', () => goTo(ply + 1), ply < last ? '' : 'off')),
-          chart(game, ply, goTo),
+          highlights.length ? highlightNav() : null,
+          graph.show(ply),
+          h('div', { class: 'row steps' }, button('Back', () => goTo(ply - 1), `small ${ply ? '' : 'off'}`), h('strong', {}, `Move ${base.full}, ${sideName(base.turn)}`), button('Next', () => goTo(ply + 1), `small ${ply < last ? '' : 'off'}`)),
           review ? yourMove(base, m, review) : theirMove(base, m, after),
           line?.render(),
           over ? null : el,
           canFinish ? button('Finish it from here', () => open(finishScreen({ startFen: game.startFen, moves: game.moves.slice(0, ply + 1), side: game.side, back: () => open(reviewScreen(game, ply)) }))) : null,
           opening ? h('p', { class: 'quiet' }, `Opening: ${opening}`) : null,
-          moveList(game, ply, goTo, reviews),
+          moveList(game, ply, goTo, highlights),
           button('Back to the summary', () => open(summaryScreen(game))),
         ];
       },
     };
+    function highlightNav() {
+      const at = highlights.findIndex((x) => x.ply === ply), before = highlights.findLast((x) => x.ply < ply), after = highlights.find((x) => x.ply > ply);
+      return h('section', { class: 'jump' },
+        h('p', {}, at >= 0 ? [dot(highlights[at].kind), h('strong', {}, `Highlight ${at + 1} of ${highlights.length}`), ` ${KINDS[highlights[at].kind]}`] : `${highlights.length} ${highlights.length === 1 ? 'highlight' : 'highlights'} in this game`),
+        h('div', { class: 'row' }, button('Previous', () => goTo(before.ply), before ? '' : 'off'), button('Next highlight', () => goTo(after.ply), after ? 'main' : 'off')));
+    }
     function yourMove(base, m, review) {
-      const bad = ['slip', 'mistake', 'blunder'].includes(review.verdict), start = () => base.clone(), played = game.moves.slice(0, ply + 1);
+      const bad = isBad(review), start = () => base.clone(), played = game.moves.slice(0, ply + 1);
       const followUp = async (first, label) => {
         const next = base.clone(); next.make(m); playOn(next, first);
         const { pv } = await brain.run({ kind: 'analyze', startFen: next.fen(), moves: [] }, true);
@@ -483,14 +526,29 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // Winning chances over the game, from the player's side.
-  function chart(game, ply, goTo) {
-    const first = new Position(game.startFen).turn, n = game.moves.length;
+  // Highlights are marked under it. Drag or tap anywhere on it; letting go near a mark lands on that move.
+  function chart(game, highlights, goTo) {
+    const first = new Position(game.startFen).turn, n = game.moves.length, snap = Math.max(1, Math.round(n * 0.03));
     const chances = game.scores.map(({ score }, i) => winChance((first + i) % 2 === game.side ? score : -score));
-    const x = (i) => (i / n) * 600, y = (c) => 100 - c;
-    const points = chances.map((c, i) => `${x(i).toFixed(1)},${y(c).toFixed(1)}`).join(' ');
-    return h('div', { class: 'chart' }, h('span', {}, 'Your chances'),
-      s('svg', { viewBox: '0 0 600 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('polygon', { points: `0,100 ${points} 600,100` }), s('line', { x1: 0, x2: 600, y1: 50, y2: 50 }), s('line', { class: 'now', x1: x(ply + 1), x2: x(ply + 1), y1: 0, y2: 100 })),
-      h('input', { type: 'range', id: 'ply', min: 0, max: n - 1, value: ply, 'aria-label': 'Move', oninput: (e) => goTo(Number(e.target.value)) }));
+    const x = (i) => (i / n) * 600;
+    const points = chances.map((c, i) => `${x(i).toFixed(1)},${(100 - c).toFixed(1)}`).join(' ');
+    const now = s('line', { class: 'now', y1: 0, y2: 100 });
+    const marks = highlights.map(({ ply, kind }) => { const mark = dot(kind); mark.style.left = `${((ply + 1) / n) * 100}%`; return mark; });
+    const land = () => {
+      const value = Number(slider.value), near = [...highlights].sort((a, b) => Math.abs(a.ply - value) - Math.abs(b.ply - value))[0];
+      if (near && near.ply !== value && Math.abs(near.ply - value) <= snap) goTo(near.ply);
+    };
+    const slider = h('input', { type: 'range', id: 'ply', min: 0, max: n - 1, 'aria-label': 'Move', oninput: () => goTo(Number(slider.value)), onpointerup: land });
+    const el = h('div', { class: 'chart' }, h('p', { class: 'key' }, h('span', {}, 'Your chances'), highlights.length ? [dot('bad'), KINDS.bad, dot('great'), KINDS.great] : null),
+      h('div', { class: 'plot' }, s('svg', { viewBox: '0 0 600 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('polygon', { points: `0,100 ${points} 600,100` }), s('line', { x1: 0, x2: 600, y1: 50, y2: 50 }), now),
+        h('div', { class: 'marks', 'aria-hidden': 'true' }, marks), slider));
+    return { show(ply) {
+      now.setAttribute('x1', x(ply + 1)); now.setAttribute('x2', x(ply + 1));
+      slider.value = ply;
+      slider.setAttribute('aria-valuetext', `Move ${moveNumber(game, ply)}`);
+      marks.forEach((mark, i) => mark.classList.toggle('on', highlights[i].ply === ply));
+      return el;
+    } };
   }
 
   // ---------- finish a winning position ----------

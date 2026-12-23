@@ -176,6 +176,20 @@ async function playAndReview(page, label) {
 
   await page.locator('.games button').first().click();
   await tap(page, 'Walk through the game');
+  // It opens on the first highlight, and "Next highlight" visits every marked move.
+  await page.getByText('Highlight 1 of').waitFor();
+  const marked = await page.locator('.marks .dot').count();
+  assert.ok(marked >= 3);
+  await shot(page, 'desktop-7-highlight');
+  for (let i = 2; i <= marked; i++) { await tap(page, 'Next highlight'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
+  assert.equal(await page.locator('.moves .dot').count(), marked);
+  // Dragging along the chart follows the finger the whole way.
+  const plot = await page.locator('.plot').boundingBox(), seen = new Set();
+  await page.mouse.move(plot.x + plot.width * 0.95, plot.y + 30);
+  await page.mouse.down();
+  for (const part of [0.8, 0.6, 0.4, 0.15]) { await page.mouse.move(plot.x + plot.width * part, plot.y + 30); seen.add(await page.locator('.steps strong').innerText()); }
+  await page.mouse.up();
+  assert.equal(seen.size, 4, `chart drag stopped: ${[...seen]}`);
   await page.locator('#ply').fill('10');
   await shot(page, 'desktop-7-walk');
   assert.deepEqual(requests, []);
