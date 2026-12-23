@@ -1,6 +1,7 @@
 import { h, s, button } from './dom.js';
 import { Board } from './board.js';
 import { LinePlayer, PASS, playOn } from './line.js';
+import { Forward } from './forward.js';
 import { Sound } from './sound.js';
 import { Brain } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, parseSquare } from './chess.js';
@@ -14,6 +15,7 @@ import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './
 
 const BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
+const LEAD_MOVES = 5; // how many moves before a mistake are played back as a reminder
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
 export function startApp({ root, workerSource, offline }) {
@@ -21,7 +23,8 @@ export function startApp({ root, workerSource, offline }) {
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound);
   for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
-  board.onShown = (pos) => sound.play(pos.inCheck() ? 'check' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
+  let isQuiet = false; // while moves fly by, a knock for each would only rattle
+  board.onShown = (pos) => isQuiet || sound.play(pos.inCheck() ? 'check' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
   navigator.storage?.persist?.().catch(() => {});
 
   // ---------- shell ----------
@@ -448,13 +451,14 @@ export function startApp({ root, workerSource, offline }) {
         const main = commonTag(moments), finishFrom = lostLead(game);
         return [...head,
           note ? h('p', {}, note) : null,
-          moments.length ? h('p', {}, `You had ${countBad(game)} to learn from. ${moments.length === 1 ? 'Start with this one' : `Start with the ${moments.length} biggest`}: you get to try again before the coach explains.`)
+          moments.length ? h('p', {}, `You had ${countBad(game)} to learn from. Walk through the game: it plays back quickly, slows down at the big moments, and you can try those again.`)
             : h('p', {}, reviewsOf(game).reviews.filter(Boolean).length < 8 ? 'That was too short to find a good lesson.' : 'No big mistakes that a clear lesson could fix. Well played.'),
-          moments.length ? button(moments.length === 1 ? 'Fix your mistake' : `Fix your ${moments.length} biggest mistakes`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the game' })), 'main wide') : null,
+          button('Walk through the game', () => open(reviewScreen(game)), 'main wide'),
+          button('New game', () => open(setupScreen()), 'wide'),
+          highlightList(game),
           main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
           finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `At move ${Math.floor(finishFrom.length / 2) + 1} you had a winning position. Play on from there and bring it home.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)) })))) : null,
-          highlightList(game),
-          h('div', { class: 'row' }, button('Walk through the game', () => open(reviewScreen(game))), button('New game', () => open(setupScreen()))),
+          moments.length ? button(`Practice just the ${moments.length === 1 ? 'mistake' : `${moments.length} mistakes`}`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the game' }))) : null,
         ];
       },
     };
@@ -480,7 +484,7 @@ export function startApp({ root, workerSource, offline }) {
   function highlightList(game) {
     const items = highlightsOf(game);
     return items.length ? h('section', { class: 'habit' }, h('h3', {}, 'Highlights'), h('ul', { class: 'games highlights' }, items.map(({ ply, kind, review }) =>
-      h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply)) }, dot(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`)))))) : null;
+      h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply, { withLead: true })) }, dot(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`)))))) : null;
   }
 
   function updateLevel(game) {
@@ -514,11 +518,17 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- try a mistake again ----------
-  function trainScreen(items, { back, backLabel, offset = 0, onGrade = null }) {
+  function trainScreen(items, { back, backLabel, offset = 0, onGrade = null, withLead = true }) {
+    let leadPly = 0, forward = null;
+    const leadText = h('p', {}), skipLead = actions(button('Skip', () => forward?.finish(), 'main')); // kept while moves play, so a tap is never lost
     let index = 0, item, base, original, before, review, attempt, stage, hint, clean, line, lines;
     const me = {
-      tab: 'fix', start: () => load(0), close: () => line?.stop(),
+      tab: 'fix', start: () => load(0), close: () => { forward?.stop(); line?.stop(); },
       view: () => {
+        if (stage === 'lead') {
+          const pos = replay(item.startFen, item.moves.slice(0, leadPly));
+          return { pos, last: leadPly ? pos.undoMove[pos.ply - 1] : 0, flip: base.turn === 1, onPick: () => forward?.finish() };
+        }
         if (line) return { ...line.boardView(), flip: base.turn === 1 };
         const shown = base.clone(), afterRight = stage === 'right' && attempt;
         if (afterRight) shown.make(attempt.m);
@@ -532,11 +542,12 @@ export function startApp({ root, workerSource, offline }) {
       panel: () => {
         const top = h('p', { class: 'quiet' }, `${offset + index + 1} of ${offset + items.length}${item.number ? `, from move ${item.number}` : ''}`);
         const you = describeMove(base, original);
+        if (stage === 'lead') return [top, h('h2', {}, 'What happened before'), leadText, skipLead];
         if (stage === 'try') {
           return [top, h('h2', {}, 'Find a better move'),
             hint >= 0 && before ? h('p', { class: 'hint' }, hintsFor(base, before.pv)[hint].text)
               : h('p', {}, `You played ${you}, shown by the red arrow. What would you play now? Try any move you like, even that one again.`),
-            actions(button(hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); bringUp('.hint'); }, !before || hint >= 2 ? 'off' : ''), button('Explain it', explain, before ? '' : 'off'))];
+            actions(button(hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); bringUp('.hint'); }, !before || hint >= 2 ? 'off' : ''), button('Explain it', explain, before ? '' : 'off'), withLead && item.moves.length ? button('Replay', playLead) : null)];
         }
         if (stage === 'fine') return [top, h('h2', {}, 'This one was fine after all'), h('p', {}, `The coach was wrong to mark ${you} as a mistake. It is off your list.`), actions(nextButton('main'))];
         if (stage === 'checking') return [top, h('h2', {}, 'Checking your move')];
@@ -556,11 +567,22 @@ export function startApp({ root, workerSource, offline }) {
       },
     };
     const nextButton = (kind = '') => (index + 1 < items.length ? button('Next mistake', () => load(index + 1), kind) : button(backLabel, back, kind));
+    // Plays the moves that led up to the mistake, so it is clear what was going on.
+    function playLead() {
+      forward?.stop();
+      const end = item.moves.length, show = () => {
+        const pos = replay(item.startFen, item.moves.slice(0, Math.max(0, leadPly - 1)));
+        leadText.textContent = leadPly ? `${pos.turn === base.turn ? 'You' : 'They'} played ${describeMove(pos, pos.findUci(item.moves[leadPly - 1]))}.` : 'From the start of the game.';
+        draw(me);
+      };
+      stage = 'lead'; hint = -1; leadPly = Math.max(0, end - LEAD_MOVES); show();
+      forward = new Forward({ from: leadPly, to: end, slowMoves: LEAD_MOVES, hold: 900, onStep: (at) => { leadPly = at; show(); }, onDone: () => { forward = null; stage = 'try'; draw(me); } });
+    }
     async function load(i) {
-      line?.stop();
+      forward?.stop(); line?.stop();
       index = i; item = items[i]; line = null; lines = []; stage = 'try'; hint = -1; clean = true; before = null; attempt = null;
       base = replay(item.startFen, item.moves); original = base.findUci(item.played);
-      draw(me);
+      if (withLead && item.moves.length) playLead(); else draw(me);
       const [a, b] = await Promise.all([analyze(item.startFen, item.moves, true), analyze(item.startFen, [...item.moves, item.played], true)]);
       if (index !== i || !isOpen(me)) return;
       before = a; review = reviewMove(base, original, a, b);
@@ -568,7 +590,7 @@ export function startApp({ root, workerSource, offline }) {
       if (!isBad(review)) {
         const card = cardOf();
         if (card) store.removeCard(card);
-        item.scored = true; onGrade?.(true); stage = 'fine';
+        forward?.stop(); item.scored = true; onGrade?.(true); stage = 'fine';
       }
       draw(me);
     }
@@ -606,22 +628,39 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- walk through a whole game ----------
-  function reviewScreen(game, startPly) {
-    const highlights = highlightsOf(game);
-    let ply = startPly ?? highlights[0]?.ply ?? 0, line = null;
+  // Without `startPly` it plays from the first move to the first highlight. `withLead` plays the moves just before.
+  function reviewScreen(game, startPly, { withLead = false } = {}) {
+    const highlights = highlightsOf(game), firstStop = startPly ?? highlights[0]?.ply ?? 0;
+    let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
-    const goTo = (p) => { line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
+    const goTo = (p) => { forward?.stop(); forward = null; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
     const graph = chart(game, highlights, goTo);
+    // These stay the same elements while the moves fly by, so a tap on them is never lost.
+    const forwardTitle = h('strong', {}), skip = button('Skip ahead', () => forward?.finish(), 'main');
+    const forwardNote = h('section', { class: 'jump' }, h('p', {}, forwardTitle), h('div', { class: 'row' }, skip));
+    function runTo(target) {
+      goTo(ply);
+      if (target <= ply) return;
+      forward = new Forward({ from: ply, to: target,
+        onStep: (at, isFast) => { ply = at; isQuiet = isFast; draw(me); isQuiet = false; },
+        onDone: () => { forward = null; draw(me); } });
+      draw(me);
+    }
     const makeLine = (label, kind, start, moves) => { line?.stop(); line = new LinePlayer({ start, moves, side: game.side, label, kind, onChange: () => draw(me) }); line.play(); };
     const me = {
-      tab: 'play', close: () => line?.stop(),
+      tab: 'play', close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop),
       view: () => {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
+        if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: () => forward?.finish() };
         const best = isBad(review) ? review.best[0] : 0;
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, marks: review?.why.squares ?? [], arrows: best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [] };
       },
       panel: () => {
+        if (forward) {
+          forwardTitle.textContent = `Move ${moveNumber(game, ply)}, on the way to move ${moveNumber(game, forward.to)}`;
+          return [forwardNote, graph.show(ply), h('p', { class: 'quiet' }, 'Tap the board to skip ahead.')];
+        }
         const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
         const after = base.clone(); after.make(m);
         const score = after.turn === game.side ? game.scores[ply + 1].score : -game.scores[ply + 1].score;
@@ -645,7 +684,7 @@ export function startApp({ root, workerSource, offline }) {
       const at = highlights.findIndex((x) => x.ply === ply), before = highlights.findLast((x) => x.ply < ply), after = highlights.find((x) => x.ply > ply);
       return h('section', { class: 'jump' },
         h('p', {}, at >= 0 ? [dot(highlights[at].kind), h('strong', {}, `Highlight ${at + 1} of ${highlights.length}`), ` ${KINDS[highlights[at].kind]}`] : `${highlights.length} ${highlights.length === 1 ? 'highlight' : 'highlights'} in this game`),
-        h('div', { class: 'row' }, button('Previous', () => goTo(before.ply), before ? '' : 'off'), button('Next highlight', () => goTo(after.ply), after ? 'main' : 'off')));
+        h('div', { class: 'row' }, button('Previous', () => goTo(before.ply), before ? '' : 'off'), after || ply === last ? button('Next highlight', () => runTo(after.ply), after ? 'main' : 'off') : button('Play to the end', () => runTo(last))));
     }
     function yourMove(base, m, review) {
       const bad = isBad(review), start = () => base.clone(), played = game.moves.slice(0, ply + 1);
@@ -656,9 +695,9 @@ export function startApp({ root, workerSource, offline }) {
       return h('div', { class: 'stack' },
         h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`), reason(review.why),
         h('div', { class: 'row' },
+          bad ? button('Try it yourself', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to the game', withLead: false })), 'main') : null,
           bad && review.reply.length ? button('Show what goes wrong', () => makeLine('After your move', 'bad', start(), [m, ...review.reply])) : null,
           bad && review.best.length ? button('Show the better move', () => makeLine('The better move', 'best', start(), review.best)) : null,
-          bad ? button('Try it yourself', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to the game' }))) : null,
           !bad && review.reply.length && review.why.strong ? button('Show how it works', () => makeLine('What happens next', 'best', start(), [m, ...review.reply])) : null,
           review.bait ? button('What if they take it?', () => followUp(review.bait, 'If they take it')) : null,
           review.threat ? button('What if they ignore it?', () => followUp(PASS, 'If they ignore it')) : null));
@@ -764,7 +803,17 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- mistakes to practice ----------
-  const toItem = (c) => ({ startFen: c.fen, moves: [], played: c.move, tag: c.tag });
+  // A saved mistake is one position. If its game is still here, the moves that led to it come along.
+  function toItem({ fen, move, tag }) {
+    for (const game of store.data.games) {
+      const pos = new Position(game.startFen);
+      for (let ply = 0; ply < game.moves.length; ply++) {
+        if (game.moves[ply] === move && pos.fen() === fen) return { startFen: game.startFen, moves: game.moves.slice(0, ply), played: move, tag, number: pos.full };
+        pos.make(pos.findUci(game.moves[ply]));
+      }
+    }
+    return { startFen: fen, moves: [], played: move, tag };
+  }
   function mistakesScreen() {
     const cards = store.ownCards, due = store.dueCards(), learned = cards.filter((c) => c.step >= 4).length, tag = commonTag(cards), { days } = store.data.daily;
     const practice = (list) => () => open(trainScreen(list.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done' }));

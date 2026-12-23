@@ -93,11 +93,14 @@ async function playAndReview(page, label) {
   await page.locator('#pgn').fill(PGN);
   await tap(page, 'Black'); await tap(page, 'Review this game');
   const started = Date.now();
-  await page.getByRole('button', { name: /Fix your 3 biggest/ }).waitFor({ timeout: 60000 });
+  await page.getByRole('button', { name: 'Practice just the 3 mistakes' }).waitFor({ timeout: 60000 });
   console.log(`${label}: a 14-move game was reviewed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   assert.equal(await page.locator('h2 b').count(), 0, 'names from a game are shown as plain text');
   await shot(page, `${label}-3-summary`);
-  await tap(page, 'Fix your 3 biggest');
+  await tap(page, 'Practice just the 3 mistakes');
+  // The moves before the mistake are played back first.
+  await page.getByRole('heading', { name: 'What happened before' }).waitFor();
+  await page.locator('.panel').getByText(/^(You|They) played /).waitFor();
   await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
   await shot(page, `${label}-4-try`);
   await noSidewaysScroll(page);
@@ -203,6 +206,29 @@ async function checkDaily(page) {
   console.log('Danger check and daily puzzles work, and missed puzzles are kept for later');
 }
 
+// A saved mistake is replayed with the moves before it, as long as its game is still on the device.
+async function checkLeadUp(page) {
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('better-chess')), moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5', 'f3e5', 'c6e5'];
+    d.current = null; d.daily.day = '';
+    d.games = [{ id: 'lead', date: 1, startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves, side: 0, kind: 'play', feel: 'easy', opponent: 300, title: '', result: 0, reason: 'you resigned', takebacks: 0, counted: true, scores: null }];
+    d.cards = [{ fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5', move: 'f3e5', tag: 'badtrade', kind: 'own', step: 0, due: 0 }];
+    localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
+  });
+  await page.reload();
+  await tap(page, 'Practice'); await page.locator('.panel').getByRole('button', { name: 'Practice 1' }).click();
+  await page.getByRole('heading', { name: 'What happened before' }).waitFor();
+  await checkPhoneFit(page, 'lead-up', '.panel h2');
+  await page.getByText('You played bishop to c4.').waitFor();
+  await shot(page, 'phone-lead');
+  await page.getByText('They played bishop to c5.').waitFor();
+  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
+  await tap(page, 'Replay'); await tap(page, 'Skip');
+  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
+  await checkPhoneFit(page, 'try again', '.panel h2');
+  console.log('A saved mistake comes with the moves that led to it');
+}
+
 async function checkPhones(page) {
   for (const [width, height] of [[320, 568], [375, 548], [390, 664], [390, 844], [568, 320], [844, 340]]) {
     const label = `${width}x${height}`;
@@ -223,10 +249,6 @@ async function checkPhones(page) {
     await page.locator('.hint').waitFor();
     await checkPhoneFit(page, label, '.hint');
   }
-  await page.setViewportSize({ width: 320, height: 568 });
-  await checkDanger(page, checkPhoneFit);
-  await checkOtherCheckmate(page);
-  await checkDaily(page);
   console.log('Phones: board, text and buttons stay in view on six sizes, upright and sideways');
 }
 
@@ -278,8 +300,7 @@ async function checkCoach(page) {
   console.log('Coach: stopped at a brilliant move, a great move and a blunder, and stayed quiet when told to');
 }
 
-// The installed web app.
-{
+async function installedApp() {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const url = `http://localhost:${server.address().port}/`;
@@ -311,7 +332,7 @@ async function checkCoach(page) {
 }
 
 // The one-file version, opened from disk with the network off from the start.
-{
+async function oneFile() {
   const { context, page, problems, requests } = await launch(DESKTOP);
   await context.setOffline(true);
   await page.goto(pathToFileURL(join(root, 'dist', 'better-chess.html')).href);
@@ -373,7 +394,16 @@ async function checkCoach(page) {
   const marked = await page.locator('.marks .dot').count();
   assert.ok(marked >= 3);
   await shot(page, 'desktop-7-highlight');
-  for (let i = 2; i <= marked; i++) { await tap(page, 'Next highlight'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
+  // The moves in between fly by; a tap on the board skips to the stop.
+  await tap(page, 'Next highlight');
+  await page.getByText(/^Move \d+, on the way to move \d+$/).waitFor();
+  await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 6000 });
+  await tap(page, 'Previous'); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
+  await tap(page, 'Next highlight');
+  await page.getByText(/on the way to move/).waitFor();
+  await square(page, 'e4').click();
+  await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 300 });
+  for (let i = 3; i <= marked; i++) { await tap(page, 'Next highlight'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
   assert.equal(await page.locator('.moves .dot').count(), marked);
   // Dragging along the chart follows the finger the whole way.
   const plot = await page.locator('.plot').boundingBox(), seen = new Set();
@@ -382,13 +412,32 @@ async function checkCoach(page) {
   for (const part of [0.8, 0.6, 0.4, 0.15]) { await page.mouse.move(plot.x + plot.width * part, plot.y + 30); seen.add(await page.locator('.steps strong').innerText()); }
   await page.mouse.up();
   assert.equal(seen.size, 4, `chart drag stopped: ${[...seen]}`);
+  // A mistake can be tried again on the spot, and then the walk goes on from there.
+  await page.locator('.moves button:has(.dot:not(.great))').first().click();
+  await tap(page, 'Try it yourself');
+  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
+  await tap(page, 'Explain it'); await tap(page, 'Back to the game');
+  await page.getByText(/^Highlight \d of/).waitFor();
   await page.locator('#ply').fill('10');
   await shot(page, 'desktop-7-walk');
-  await page.setViewportSize(PHONE.viewport);
-  await checkCoach(page);
-  await checkPhones(page);
   assert.deepEqual(requests, []);
   assert.deepEqual(problems, []);
   await context.close();
   console.log('One file: opened from disk, played, reviewed and explained with the network off and no requests made');
 }
+
+// Features that each start from a set position, in a browser of their own.
+async function feature(...checks) {
+  const { context, page, problems, requests } = await launch({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await context.setOffline(true);
+  await page.goto(pathToFileURL(join(root, 'dist', 'better-chess.html')).href);
+  await tap(page, 'I know the rules');
+  for (const check of checks) await check(page);
+  assert.deepEqual([problems, requests], [[], []]);
+  await context.close();
+}
+const small = (check) => async (page) => { await page.setViewportSize({ width: 320, height: 568 }); await check(page, checkPhoneFit); };
+
+// Two at a time: more would slow the engine down enough to hit the time limits.
+await Promise.all([installedApp(), oneFile()]);
+await Promise.all([feature(checkCoach, small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
