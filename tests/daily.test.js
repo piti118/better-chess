@@ -79,3 +79,10 @@ test('own mistakes join the daily set, and it never runs out', () => {
   Object.assign(store.data.daily, { free: FREE_PUZZLES.length * 3 + 1, mate: MATE_PUZZLES.length - 1 });
   assert.ok(planDaily(store, NOW).puzzles.every((p) => p.fen && p.answer));
 });
+
+test('a checkmate saved as a mistake by an early release is cleared, other mistakes stay', () => {
+  const store = newStore();
+  store.addCard('2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1', 'g6g8', 'missedmate', 'own', NOW);
+  store.addCard('2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1'.replace('w - - 0', 'w - - 1'), 'a2a3', 'missedmate', 'own', NOW);
+  assert.deepEqual(cleanData(JSON.parse(store.backup())).cards.map((c) => c.move), ['a2a3']);
+});

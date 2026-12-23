@@ -158,6 +158,27 @@ async function checkDanger(page, checkFit) {
   await page.getByText('You used help').waitFor();
 }
 
+// Reported by a player: finishing with a checkmate the engine had not picked was called a slip.
+async function checkOtherCheckmate(page) {
+  const fen = '2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1';
+  await page.evaluate((f) => {
+    const d = JSON.parse(localStorage.getItem('better-chess'));
+    d.current = null; d.cards = [{ fen: f, move: 'g6g8', tag: 'missedmate', kind: 'own', step: 0, due: 0 }];
+    d.games = [{ id: 'mate', date: 1, startFen: f, moves: ['g6g8'], side: 0, kind: 'play', feel: 'easy', opponent: 300, title: '', result: 1, reason: 'checkmate', takebacks: 0, counted: true, scores: null }];
+    localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
+  }, fen);
+  await page.reload();
+  await tap(page, 'Practice');
+  await page.getByText('No mistakes yet').waitFor();
+  await tap(page, 'Progress');
+  await page.locator('.games button').first().click();
+  await tap(page, 'Walk through the game');
+  await page.getByText('Checkmate!').first().waitFor();
+  assert.equal(await page.locator('.badge').first().innerText(), 'Best move');
+  assert.equal(await page.getByText('You missed checkmate').count(), 0);
+  console.log('Any checkmate counts as the best move');
+}
+
 async function checkDaily(page) {
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); });
   await page.reload();
@@ -204,6 +225,7 @@ async function checkPhones(page) {
   }
   await page.setViewportSize({ width: 320, height: 568 });
   await checkDanger(page, checkPhoneFit);
+  await checkOtherCheckmate(page);
   await checkDaily(page);
   console.log('Phones: board, text and buttons stay in view on six sizes, upright and sideways');
 }

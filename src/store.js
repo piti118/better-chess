@@ -35,8 +35,15 @@ const isAnalysis = (a) => isObject(a) && isNumber(a.score, -30000, 30000) && Arr
 
 function cleanCard(card) {
   if (!isObject(card) || !isText(card.fen, 100) || !isUciList([card.move])) return null;
-  try { if (new Position(card.fen).findUci(card.move) === null) return null; } catch { return null; }
-  return { fen: card.fen, move: card.move, tag: isText(card.tag, 20) ? card.tag : 'line', kind: ['mate', 'free'].includes(card.kind) ? card.kind : 'own', step: isNumber(card.step, 0, INTERVALS.length) ? card.step : 0, due: isNumber(card.due, 0, 1e14) ? card.due : 0 };
+  const kind = ['mate', 'free'].includes(card.kind) ? card.kind : 'own';
+  try {
+    const pos = new Position(card.fen), m = pos.findUci(card.move);
+    if (m === null) return null;
+    pos.make(m);
+    // Early releases could save a checkmate as a mistake.
+    if (kind === 'own' && pos.outcome()?.reason === 'checkmate') return null;
+  } catch { return null; }
+  return { fen: card.fen, move: card.move, tag: isText(card.tag, 20) ? card.tag : 'line', kind, step: isNumber(card.step, 0, INTERVALS.length) ? card.step : 0, due: isNumber(card.due, 0, 1e14) ? card.due : 0 };
 }
 
 // Accepts saved data or a backup file. Keeps what is valid and drops the rest.
@@ -90,6 +97,8 @@ export class Store {
     if (this.data.cards.some((c) => c.fen === fen)) return;
     this.data.cards.unshift({ fen, move, tag, kind, step: 0, due: kind === 'own' ? now : now + DAY });
   }
+
+  removeCard(card) { this.data.cards = this.data.cards.filter((c) => c !== card); this.save(); }
 
   get ownCards() { return this.data.cards.filter((c) => c.kind === 'own'); }
   isDue(card, now) { return card.step < INTERVALS.length && card.due <= now; }

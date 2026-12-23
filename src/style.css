@@ -54,7 +54,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .badge.blunder,.badge.mistake{background:light-dark(#c93a1b,#ff8463);color:light-dark(#fff,#14293b)}.badge.slip{background:#ffd666;color:#14293b}.badge.best{background:light-dark(#0b62a8,#7cc4f5);color:light-dark(#fff,#14293b)}
 .badge.great{background:light-dark(#0b62a8,#7cc4f5);color:light-dark(#fff,#14293b)}.badge.brilliant{background:light-dark(#0a7a78,#5fe0d3);color:light-dark(#fff,#14293b)}
 .stamp{position:absolute;transform:translate(-50%,-50%);min-width:26px;height:26px;padding:0 4px;border-radius:13px;display:grid;place-items:center;font-size:15px;line-height:1;font-weight:800;color:#fff;background:#0b62a8;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:3}.stamp[hidden]{display:none}
-.stamp.brilliant{background:#0a7a78}.stamp.good,.stamp.book{background:#47606f}.stamp.slip{background:#ffd666;color:#14293b}.stamp.mistake,.stamp.blunder{background:#c93a1b}
+.stamp.brilliant{background:#0a7a78}.stamp.good,.stamp.okay,.stamp.book{background:#47606f}.stamp.slip{background:#ffd666;color:#14293b}.stamp.mistake,.stamp.blunder{background:#c93a1b}
 .note{display:grid;gap:8px;background:light-dark(#e6f3fb,#21465f);border-radius:12px;padding:10px 12px}.note .row{flex-wrap:nowrap;justify-content:space-between}
 .why{display:grid;gap:6px}.why h2{font-size:22px}
 .line{border-left:0;border-radius:14px;padding:14px;display:grid;gap:10px;background:light-dark(#e6f3fb,#21465f)}.line.bad{background:light-dark(#ffe9e2,#4d2a22)}

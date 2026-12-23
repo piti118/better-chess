@@ -12,7 +12,6 @@ import { Placement, PLACEMENT_LENGTH } from './placement.js';
 import { Store, freshGame } from './store.js';
 import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
 
-const GOOD_ENOUGH = 5.5; // winning chances (out of 100) a retry may give away and still count as solved
 const BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
@@ -539,6 +538,7 @@ export function startApp({ root, workerSource, offline }) {
               : h('p', {}, `You played ${you}, shown by the red arrow. What would you play now? Try any move you like, even that one again.`),
             actions(button(hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); bringUp('.hint'); }, !before || hint >= 2 ? 'off' : ''), button('Explain it', explain, before ? '' : 'off'))];
         }
+        if (stage === 'fine') return [top, h('h2', {}, 'This one was fine after all'), h('p', {}, `The coach was wrong to mark ${you} as a mistake. It is off your list.`), actions(nextButton('main'))];
         if (stage === 'checking') return [top, h('h2', {}, 'Checking your move')];
         if (stage === 'wrong') {
           return [top, h('p', {}, badge(attempt.review.verdict), ` You tried ${describeMove(base, attempt.m)}.`), reason(attempt.review.why), line?.render(),
@@ -564,6 +564,12 @@ export function startApp({ root, workerSource, offline }) {
       const [a, b] = await Promise.all([analyze(item.startFen, item.moves, true), analyze(item.startFen, [...item.moves, item.played], true)]);
       if (index !== i || !isOpen(me)) return;
       before = a; review = reviewMove(base, original, a, b);
+      // The coach has learned since this was saved: it no longer counts as a mistake.
+      if (!isBad(review)) {
+        const card = cardOf();
+        if (card) store.removeCard(card);
+        item.scored = true; onGrade?.(true); stage = 'fine';
+      }
       draw(me);
     }
     async function tryMove(m) {
@@ -571,7 +577,7 @@ export function startApp({ root, workerSource, offline }) {
       const at = index, start = await analyze(item.startFen, item.moves, true), after = await analyze(item.startFen, [...item.moves, moveToUci(m)], true);
       if (!isOpen(me) || at !== index) return;
       attempt.review = reviewMove(base, m, start, after);
-      const solved = m !== original && moveLoss(start.score, -after.score) < GOOD_ENOUGH && attempt.review.why.tag !== 'missedmate';
+      const solved = m !== original && !isBad(attempt.review);
       sound.play(solved ? 'right' : 'wrong');
       if (solved) { stage = 'right'; grade(clean); }
       else { stage = 'wrong'; clean = false; line = lineFor(attempt.review, m); line?.play(); }
@@ -590,9 +596,10 @@ export function startApp({ root, workerSource, offline }) {
       line?.play();
       draw(me);
     }
+    const cardOf = () => store.data.cards.find((c) => c.fen === base.fen() && c.move === item.played);
     function grade(firstTry) {
       if (!item.scored) { item.scored = true; onGrade?.(firstTry); }
-      const card = store.data.cards.find((c) => c.fen === base.fen() && c.move === item.played);
+      const card = cardOf();
       if (card && !item.graded) { item.graded = true; store.gradeCard(card, firstTry); }
     }
     return me;

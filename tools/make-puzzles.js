@@ -8,7 +8,7 @@ import { Engine, MATE } from '../src/engine.js';
 import { chooseMove } from '../src/opponent.js';
 import { dangerCheck } from '../src/coach.js';
 
-const EACH = 200, CLEAR_LEAD = 200, NODES = 30000;
+const EACH = 200, CLEAR_LEAD = 150, NODES = 30000, CHECK_NODES = 60000;
 
 function seededRandom(seed) {
   let x = seed * 7919 + 1;
@@ -31,8 +31,10 @@ function puzzleFrom(engine, pos) {
   const captures = moves.filter((m) => moveToUci(m).slice(2, 4) === theirs[0].name);
   // One way to take it, it really is the best move by far, and it is not part of something deeper.
   if (captures.length !== 1 || pv[0] !== captures[0] || score > MATE / 2) return null;
-  const others = moves.filter((m) => m !== captures[0]).map((m) => { pos.make(m); const s = -engine.search(pos, { nodes: 1500 }).score; pos.undo(); return s; });
-  if (Math.max(...others) > score - CLEAR_LEAD) return null;
+  const scoreOf = (m, nodes) => { pos.make(m); const s = -engine.search(pos, { nodes }).score; pos.undo(); return s; };
+  const others = moves.filter((m) => m !== captures[0]).map((m) => ({ m, quick: scoreOf(m, 5000) })).sort((a, b) => b.quick - a.quick).slice(0, 5);
+  const right = scoreOf(captures[0], CHECK_NODES);
+  if (others.some(({ m }) => scoreOf(m, CHECK_NODES) > right - CLEAR_LEAD)) return null;
   return { kind: 'free', fen: pos.fen(), answer: moveToUci(captures[0]) };
 }
 

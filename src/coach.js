@@ -4,7 +4,7 @@ import {
   ALL_SQUARES, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
   moveFrom, moveTo, movePromo, isCastle, isEnPassant, squareName,
 } from './chess.js';
-import { mateIn } from './engine.js';
+import { MATE, mateIn } from './engine.js';
 import { moveLoss, winChance } from './player.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
@@ -402,7 +402,7 @@ function explainGood(pos, m, line, before) {
 }
 
 export const VERDICTS = {
-  brilliant: 'Brilliant', great: 'Great move', best: 'Best move', good: 'Good move', slip: 'Small slip', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
+  brilliant: 'Brilliant', great: 'Great move', best: 'Best move', good: 'Good move', okay: 'Okay move', slip: 'Small slip', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
 };
 
 // Losing a whole piece is worth a lesson even when the game is already decided.
@@ -431,7 +431,8 @@ function verdictFor(loss, isBest, missedQuickMate, bigSwing) {
 // Returns everything the screen needs, with moves as integers.
 export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   const scoreBefore = before.score, scoreAfter = -after.score;
-  const isBest = before.pv[0] === m;
+  // Checkmate ends the game, so no other move can be better, whichever one the engine had in mind.
+  const isBest = before.pv[0] === m || scoreAfter === MATE;
   const loss = isBest ? 0 : moveLoss(scoreBefore, scoreAfter);
   const mate = mateIn(scoreBefore);
   let verdict = verdictFor(loss, isBest, mate > 0 && mate <= 2 && !(mateIn(scoreAfter) > 0), clamp(scoreBefore) - clamp(scoreAfter) >= PIECE_SWING);
@@ -448,8 +449,8 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
       Object.assign(why, { title: `You offered your ${piece}`, text: `They can take your ${piece} on ${squareName(moveTo(m))}, but it doesn't help them.${tactic}`, squares: mark(moveTo(m)), strong: true });
     } else if (TACTICS.includes(why.idea) && why.prey !== NAMES[PAWN] && reply.length > 1) verdict = 'great';
   }
-  // A small gap without a reason a beginner could use is not worth flagging.
-  if (verdict === 'slip' && why.tag === 'subtle') verdict = 'good';
+  // Without a reason a beginner could use there is nothing to learn, and the engine may simply be wrong.
+  if (isBad && why.tag === 'subtle') verdict = 'okay';
   if (!isBad && !why.strong && why.safe === false) why.text = 'The engine sees no real harm in it. There was no big chance here to miss.';
   const tests = isBad ? {} : withMoves(pos, [m], () => ({
     // The opponent can take the piece that just moved: worth showing why that is fine.

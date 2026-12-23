@@ -19,7 +19,7 @@ export const POSITIONS = [
   {"fen":"r1bqkb1r/p1p1p1pp/1pn5/P3P3/3p2p1/7P/1PPPP1B1/RNBQ1KR1 w kq - 0 12","answers":["g2c6"],"odds":[13,39,49,62,78,86,88,89,95,99,100]},
   {"fen":"2b3nr/1p3k2/3b1p1p/2n3p1/r3P1P1/2N5/PPPK3P/1RBQ3R b - - 0 18","answers":["a4d4"],"odds":[12,31,45,54,74,74,85,93,97,99,100]},
   {"fen":"rq3b1r/1bp1k1pp/3p1p1n/P3pP2/B1QPP3/P1p2N2/2P3PP/R4RK1 w - - 10 19","answers":["c4e6"],"odds":[1,9,25,55,75,84,91,97,97,99,100]},
-  {"fen":"r1bqk2r/ppp2ppp/5n2/4pnQ1/1b3P2/2NpPNPP/PP1B4/R3KB1R b KQkq - 6 12","answers":["h7h6"],"odds":[3,10,24,54,69,85,87,94,95,99,100]},
+  {"fen":"r1bqk2r/ppp2ppp/5n2/4pnQ1/1b3P2/2NpPNPP/PP1B4/R3KB1R b KQkq - 6 12","answers":["h7h6","b4c3"],"odds":[3,10,24,54,69,85,87,94,95,99,100]},
   {"fen":"r1bqk2r/2pnnpp1/p3p3/1p1P4/6Pp/BP2PQ2/P2P1P1P/R2K1BNR w kq - 0 10","answers":["d5e6"],"odds":[6,7,22,52,71,82,90,92,97,100,100]},
   {"fen":"r1bqk1nr/1pp4p/2np1ppB/p7/P2p4/5N1P/1PPQPPPR/RN2KB2 w Qkq - 0 9","answers":["h6g7"],"odds":[5,9,28,51,73,77,93,93,97,99,100]},
   {"fen":"r1bqk2r/pppp1ppp/n2b1n2/1B2P3/P7/4P3/1PP2PPP/RNBQK1NR b KQkq - 0 5","answers":["d6e5"],"odds":[10,19,43,49,73,86,85,97,100,100,100]},
@@ -29,7 +29,6 @@ export const POSITIONS = [
   {"fen":"4kbr1/1p3pp1/rn1q3p/p1p1p3/8/3QPPP1/PP4BP/R1B1K2R w - - 3 19","answers":["d3h7"],"odds":[2,4,23,40,55,67,75,88,94,98,100]},
   {"fen":"r1b1kr2/1p1p1pp1/pp1bpqn1/7p/1P2P3/P4NPB/2PBKP1P/R2Q3R w - - 1 15","answers":["d2g5"],"odds":[3,5,14,27,58,70,87,93,97,100,100]},
   {"fen":"rn2kbnr/pb1p1ppp/1p2p3/2p3q1/P2PP3/2NB4/1PP1NPPP/R1BQK2R b KQkq - 3 6","answers":["g5g2"],"odds":[9,17,21,33,53,63,78,76,91,100,100]},
-  {"fen":"1rq2bnr/1pp1p2p/p5k1/1P6/8/1QNP3p/P3PP1P/R3KR2 w - - 2 19","answers":["f1g1"],"odds":[5,7,13,25,47,61,76,87,97,100,100]},
-  {"fen":"r2qk2r/p2bbppp/3p4/1pP5/4Q3/5Np1/PPPK1PPP/R4B1R w kq - 0 15","answers":["c5d6"],"odds":[7,7,17,27,38,69,87,94,97,99,100]},
+  {"fen":"r2qk2r/p2bbppp/3p4/1pP5/4Q3/5Np1/PPPK1PPP/R4B1R w kq - 0 15","answers":["c5d6","c5c6"],"odds":[7,7,17,27,38,69,87,94,97,99,100]},
   {"fen":"1rb1kb1r/p1p1ppp1/1p1pq3/3n2Bp/P2nPP2/3P3P/1PPNB1P1/R2QK2R b KQk - 2 12","answers":["d5e3"],"odds":[4,5,8,12,37,58,87,93,98,99,100]},
 ];

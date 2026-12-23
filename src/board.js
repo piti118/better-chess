@@ -3,7 +3,7 @@ import { pieceSvg } from './pieces.js';
 import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
-const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', book: '✓', slip: '?!', mistake: '?', blunder: '??' };
+const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', okay: '–', book: '✓', slip: '?!', mistake: '?', blunder: '??' };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class Board {

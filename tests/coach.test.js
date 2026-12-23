@@ -137,3 +137,25 @@ test('chasing a single pawn is not a great move', () => {
   const played = review('2kr3r/1p3ppp/p3pnb1/2P5/BRp3Pq/4PP2/P1P4P/2BQ1K1R w - - 0 17', 'Qe2');
   assert.notEqual(played.verdict, 'great');
 });
+
+test('any move that gives checkmate is the best move, even when the engine had another one in mind', () => {
+  const fen = '2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1', pos = new Position(fen);
+  const mates = pos.legalMoves().filter((m) => { pos.make(m); const over = pos.outcome()?.reason === 'checkmate'; pos.undo(); return over; });
+  assert.ok(mates.length >= 2, 'the position has more than one checkmate');
+  for (const m of mates) {
+    const { verdict, loss, why } = review(fen, pos.san(m));
+    assert.deepEqual([verdict, loss, why.title], ['best', 0, 'Checkmate!'], pos.san(m));
+  }
+});
+
+test('missing a checkmate is pointed out only when the win is no longer forced', () => {
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
+  assert.equal(review(fen, 'Rd8#').verdict, 'best');
+  assert.equal(review(fen, 'h3').why.tag, 'missedmate');
+  assert.notEqual(review('2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1', 'a3').why.tag, 'missedmate', 'mate comes a move later');
+});
+
+test('nothing is called a mistake without a reason', () => {
+  const played = review('r1bqkb1r/pp2np2/4pnp1/1p1P3P/1P1P4/8/P1P2P1P/R1BQKBNR w KQq - 3 14', 'd6');
+  assert.ok(played.why.tag !== 'subtle' || played.verdict === 'okay', played.verdict);
+});
