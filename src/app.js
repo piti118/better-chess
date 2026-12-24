@@ -479,7 +479,7 @@ export function startApp({ root, workerSource, offline }) {
         const main = commonTag(moments), finishFrom = lostLead(game);
         return [...head,
           note ? h('p', {}, note) : null,
-          moments.length ? h('p', {}, `You had ${countBad(game)} to learn from. Walk through the game: it plays back quickly, slows down at the big moments, and you can try those again.`)
+          moments.length ? h('p', {}, `You had ${countBad(game)} to learn from. Walk through the game: it plays the moves back, slows down at the big moments, and you can try those again.`)
             : h('p', {}, reviewsOf(game).reviews.filter(Boolean).length < 8 ? 'That was too short to find a good lesson.' : 'No big mistakes that a clear lesson could fix. Well played.'),
           button('Walk through the game', () => open(reviewScreen(game)), 'main wide'),
           button('New game', () => open(setupScreen()), 'wide'),

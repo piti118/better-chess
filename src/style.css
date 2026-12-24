@@ -5,9 +5,10 @@ html,body{height:100%;margin:0}
 body{background:var(--sky);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif}
 h1,h2,h3,p,ol,ul{margin:0;padding:0}h1{font-size:20px;font-weight:800;letter-spacing:-.01em}h2{font-size:26px;line-height:1.12;font-weight:800;text-wrap:balance}h3{font-size:17px;line-height:1.25}
 button,textarea,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
-:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:var(--ring-gap,2px)}
+.games,.moves{--ring-gap:-3px} /* these scroll, which would cut off a ring drawn outside */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#app{min-height:100%;display:flex;flex-direction:column;max-width:1180px;margin:auto;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+#app{min-height:100%;display:flex;flex-direction:column;max-width:max(1180px,calc(100vh + 360px));margin:auto;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}
 nav{display:flex;gap:4px}
 nav button{border:0;background:none;min-height:44px;padding:0 14px;border-radius:22px;font-weight:700;white-space:nowrap}
@@ -78,17 +79,19 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 /* While playing: a way out, the board, what matters now, and a row of tools. Nothing else, and the board never moves. */
 .leave{border:0;background:none;width:44px;height:44px;padding:10px;margin-left:-10px;border-radius:22px;color:var(--soft)}.where{color:var(--soft);font-size:15px;font-weight:600;flex:1}
 .icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.i-more{stroke-width:4}
-.tool{flex:1 1 0;border:0;background:none;min-height:56px;padding:6px 2px;border-radius:12px;display:grid;gap:3px;justify-items:center;align-content:center;color:var(--soft);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}.tool.off{opacity:.4;cursor:default}
+.tool{flex:1 1 auto;border:0;background:none;min-height:56px;padding:6px 2px;border-radius:12px;display:grid;gap:3px;justify-items:center;align-content:center;color:var(--soft);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}.tool.off{opacity:.4;cursor:default}
 #app:not(.focus) :is(.leave,.where){display:none}
 .focus :is(h1,nav,.sound){display:none}
-#app.focus{height:100vh;height:100dvh;min-height:0}.focus header{padding:4px 0}.focus main{flex:1;min-height:0}
-.focus .panel{align-self:stretch;background:none;padding:0;height:0;min-height:100%;overflow:auto;display:flex;flex-direction:column}
+#app.focus{height:100vh;height:100dvh;min-height:0}.focus header{padding:4px 0}/* As tall as the board, so the tools sit level with its lower edge however big the window is. */
+.focus main{flex:0 1 auto;min-height:min(600px,calc(100vh - 60px))}
+/* It scrolls, so whatever touches its edge is cut off: square corners, and room for the ring around a button. */
+.focus .panel{align-self:stretch;background:none;border-radius:0;padding:6px 8px 0;height:0;min-height:100%;overflow:auto;display:flex;flex-direction:column}
 .focus .actions{margin:auto 0 0;bottom:0;background:var(--sky);padding:8px 0}
 .focus h2{font-size:21px}.focus h2.turn{font-size:19px;font-weight:700}
 .looks{gap:6px;width:100%}.looks .btn{flex:1 1 auto;padding:8px 6px;font-size:14px;white-space:nowrap}
 .sheet{width:min(100%,460px);max-height:min(86vh,760px);max-height:min(86dvh,760px);border:0;border-radius:20px;padding:0;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}.sheet::backdrop{background:#06121ca0}
 .extras{display:grid;gap:18px;padding:20px 20px 4px}.extras section{display:grid;gap:8px}.extras .standing{border:0;padding:0}.extras .why h2{font-size:19px}.done{position:sticky;bottom:0;background:var(--card);padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
-@media(max-width:800px) and (max-aspect-ratio:1/1){
+@media(max-width:1000px) and (max-aspect-ratio:1/1){
   html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   #app:not(.focus){padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   header{padding:0 0 2px}h1{font-size:16px}
@@ -98,17 +101,17 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
   .actions{bottom:calc(58px + env(safe-area-inset-bottom))}.actions .btn{flex:1 1 auto;padding:8px 7px}
   .choice strong{font-size:14px}h2{font-size:23px}.panel{padding:14px 16px;gap:12px}
   #app.focus{padding-left:0;padding-right:0}.focus header{padding:0 16px}
-  .focus main{grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,calc(100vh - 230px));width:min(100%,calc(100dvh - 230px))}.grid{border-radius:0}
+  .focus main{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,calc(100vh - 230px));width:min(100%,calc(100dvh - 230px))}.grid{border-radius:0}
   .focus .panel{height:auto;min-height:0;padding:14px 16px 0;gap:10px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
   .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}
 }
-@media(max-width:800px) and (max-aspect-ratio:1/1) and (max-height:600px){
+@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:600px){
   h2,.why h2,.focus h2{font-size:18px}.panel{padding:10px 14px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.timeline{padding:10px 8px}
 }
 @media(max-width:350px){nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
 /* A phone held sideways: board and text side by side, with as much board as fits. */
 @media(max-height:500px) and (min-aspect-ratio:1/1){
-  header,.focus header{padding:0}main{grid-template-columns:minmax(0,1fr) minmax(280px,1fr);gap:16px}.focus main{padding-bottom:4px}
+  header,.focus header{padding:0}main{grid-template-columns:minmax(0,1fr) minmax(280px,1fr);gap:16px}.focus main{flex:1;min-height:0;padding-bottom:4px}
   .board{width:min(100%,calc(100vh - 52px));width:min(100%,calc(100dvh - 52px))}
   h2,.focus h2{font-size:20px}.panel{padding:14px 16px;gap:12px}.focus .panel{gap:8px}
 }

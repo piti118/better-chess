@@ -11,6 +11,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     npm test         # rules, engine, coach, level and placement tests
     npm run serve    # try the web app at http://localhost:8080
     node tests/e2e/offline.js   # full offline check in Chromium (needs Playwright)
+    node tests/e2e/layout.js    # looks for anything cut off, on every screen at desktop and phone sizes
 
 ## How it fits together
 
