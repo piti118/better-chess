@@ -46,7 +46,7 @@ test('every free-piece puzzle has one free piece, and wrong moves get a true rea
     const pos = new Position(fen), { theirs } = dangerCheck(pos), right = pos.findUci(answer);
     assert.equal(theirs.length, 1, fen);
     assert.equal(theirs[0].name, answer.slice(2, 4));
-    assert.match(puzzleReason(pos, right, 'free'), /nothing can take back/);
+    assert.match(puzzleReason(pos, right, 'free'), /nothing can take back|can't take the/);
     for (const m of pos.legalMoves()) {
       if (m === right || !puzzleFeedback(pos, m, 'free').includes('take your')) continue;
       pos.make(m);

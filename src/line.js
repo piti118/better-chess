@@ -10,8 +10,9 @@ export function playOn(pos, m) { if (m === PASS) pos.makeNull(); else pos.make(m
 
 export class LinePlayer {
   // `start` is a position that this object may keep. `side` is the player's color.
-  constructor({ start, moves, side, label, kind, onChange }) {
-    Object.assign(this, { start, moves, side, label, kind, onChange, index: 0 });
+  // `note` is a sentence to show with the line, and `history` a position that remembers the game up to `start`.
+  constructor({ start, moves, side, label, kind, note, history, onChange }) {
+    Object.assign(this, { start, moves, side, label, kind, note, history, onChange, index: 0 });
     this.words = [];
     const pos = start;
     for (const m of moves) {
@@ -32,10 +33,12 @@ export class LinePlayer {
   }
 
   boardView() {
-    const next = this.moves[this.index];
+    const next = this.moves[this.index], pos = this.position(), last = this.index ? this.moves[this.index - 1] : 0, king = pos.kings[pos.turn];
+    // A check that comes from another piece than the one that moved is easy to miss, so draw it.
+    const opened = last ? pos.attackersOf(king, pos.turn ^ 1).filter((s) => s !== moveTo(last)) : [];
     return {
-      pos: this.position(), last: this.index ? this.moves[this.index - 1] : 0,
-      arrows: next ? [{ from: moveFrom(next), to: moveTo(next), kind: this.kind }] : [],
+      pos, last, history: this.history,
+      arrows: [...opened.map((from) => ({ from, to: king, kind: 'check' })), ...(next ? [{ from: moveFrom(next), to: moveTo(next), kind: this.kind }] : [])],
     };
   }
 
@@ -60,7 +63,7 @@ export class LinePlayer {
   render() {
     const done = this.index >= this.moves.length;
     return h('section', { class: `line ${this.kind}` },
-      h('h3', {}, this.label),
+      h('h3', {}, this.label), this.note ? h('p', {}, this.note) : null,
       h('ol', {}, this.words.map((text, i) => h('li', {}, h('button', { type: 'button', class: i < this.index ? 'done' : '', 'aria-current': i === this.index - 1 ? 'step' : null, onclick: () => this.go(i + 1) }, text)))),
       h('p', { class: `result ${done ? 'shown' : ''}` }, done ? this.result() : `Step ${this.index} of ${this.moves.length}`),
       h('div', { class: 'row' },

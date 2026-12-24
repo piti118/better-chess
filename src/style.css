@@ -61,7 +61,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .line{border-left:0;border-radius:14px;padding:14px;display:grid;gap:10px;background:light-dark(#e6f3fb,#21465f)}.line.bad{background:light-dark(#ffe9e2,#4d2a22)}
 .line ol{list-style:none;display:grid;gap:2px}.line li button{border:0;background:none;text-align:left;width:100%;padding:5px 8px;border-radius:8px;color:var(--soft)}
 .line li .done{color:var(--ink)}.line li [aria-current]{background:var(--card);font-weight:700}.result{font-size:14px;color:var(--soft)}.result.shown{font-size:17px;font-weight:800;color:var(--ink)}
-.standing{display:grid;gap:6px;border-top:2px solid var(--line);padding-top:14px}.bar{height:12px;border-radius:6px;background:light-dark(#c9d9e4,#0f2434);overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}
+.standing{display:grid;gap:6px;border-top:2px solid var(--line);padding-top:14px}
 .habit{border-top:2px solid var(--line);padding-top:14px;display:grid;gap:8px;justify-items:start}
 .moves{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px;font-size:14px;max-height:190px;overflow:auto}
 .moves li{display:grid;grid-template-columns:32px 1fr 1fr;align-items:center}.moves b{color:var(--soft);font-weight:400}
@@ -77,7 +77,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px;background:transparent;font:14px/1.5 ui-monospace,monospace}
 progress{width:100%;height:12px;accent-color:var(--blue)}
 /* While playing: a way out, the board, what matters now, and a row of tools. Nothing else, and the board never moves. */
-.leave{border:0;background:none;width:44px;height:44px;padding:10px;margin-left:-10px;border-radius:22px;color:var(--soft)}.where{color:var(--soft);font-size:15px;font-weight:600;flex:1}
+.leave{border:0;background:none;width:44px;height:44px;padding:10px;margin-left:-10px;border-radius:22px;color:var(--soft)}.where{color:var(--soft);font-size:15px;font-weight:600;flex:0 0 auto;max-width:62%}
 .icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.i-more{stroke-width:4}
 .tool{flex:1 1 auto;border:0;background:none;min-height:56px;padding:6px 2px;border-radius:12px;display:grid;gap:3px;justify-items:center;align-content:center;color:var(--soft);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}.tool.off{opacity:.4;cursor:default}
 #app:not(.focus) :is(.leave,.where){display:none}
@@ -88,6 +88,13 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 .focus .panel{align-self:stretch;background:none;border-radius:0;padding:6px 8px 0;height:0;min-height:100%;overflow:auto;display:flex;flex-direction:column}
 .focus .actions{margin:auto 0 0;bottom:0;background:var(--sky);padding:8px 0}
 .focus h2{font-size:21px}.focus h2.turn{font-size:19px;font-weight:700}
+.has-more .actions::before{content:"";position:absolute;inset:auto 0 100%;height:22px;background:linear-gradient(#0000,var(--sky));pointer-events:none}
+.read-more{display:none;position:absolute;right:0;bottom:calc(100% + 2px);width:36px;height:30px;border:0;border-radius:15px;background:var(--key);color:var(--on-key);padding:3px 6px}.has-more .read-more{display:block}
+.arrow.check{stroke:#ff5a36;opacity:.75}.arrow.check .head{fill:#ff5a36}
+/* Pieces taken: theirs above, yours below. It squeezes together rather than push the header wider. */
+header{position:relative}.tally{border:0;background:none;min-height:44px;padding:2px 0 2px 8px;margin-left:auto;display:grid;align-content:center;justify-items:end;flex:0 1 auto;color:var(--soft)}.tally[hidden]{display:none}
+.tally{gap:2px}.tally .row{flex-wrap:nowrap;justify-content:end;gap:0;height:20px;max-width:100%}.tally .set{display:flex;min-width:0;background:light-dark(#d5e4ee,#8299a9);border-radius:6px;padding:1px 9px 1px 5px}.tally i{flex:0 1 13px;min-width:2px;height:18px}.tally .again{flex-basis:8px}.tally svg{width:18px;height:18px;padding:0;margin-left:-2px}.tally b{font-size:13px;margin-left:7px;flex:none}
+.tally-note{position:absolute;right:0;top:calc(100% - 2px);z-index:9;width:min(320px,100%);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;box-shadow:0 6px 20px #0006}.focus header .tally-note{right:0}
 .looks{gap:6px;width:100%}.looks .btn{flex:1 1 auto;padding:8px 6px;font-size:14px;white-space:nowrap}
 .sheet{width:min(100%,460px);max-height:min(86vh,760px);max-height:min(86dvh,760px);border:0;border-radius:20px;padding:0;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}.sheet::backdrop{background:#06121ca0}
 .extras{display:grid;gap:18px;padding:20px 20px 4px}.extras section{display:grid;gap:8px}.extras .standing{border:0;padding:0}.extras .why h2{font-size:19px}.done{position:sticky;bottom:0;background:var(--card);padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
@@ -113,7 +120,7 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
   .choice strong{font-size:14px}h2{font-size:23px}.panel{padding:14px 16px;gap:12px}
   #app.focus{padding-left:0;padding-right:0}.focus header{padding:0 16px}
   .focus main{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,calc(100vh - 230px));width:min(100%,calc(100dvh - 230px))}.grid{border-radius:0}
-  .focus .panel{height:auto;min-height:0;padding:14px 16px 0;gap:10px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}.focus .timeline{padding:9px 8px}.focus .tool{min-height:50px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
   .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}
 }
 @media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:600px){

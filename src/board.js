@@ -83,7 +83,7 @@ export class Board {
     const [x, y] = this.center(stamp.square);
     this.stamp.className = `stamp ${stamp.verdict}`;
     this.stamp.textContent = STAMPS[stamp.verdict];
-    this.stamp.style.left = `${Math.min(x + 40, 772) / 8}%`; this.stamp.style.top = `${Math.max(y - 40, 28) / 8}%`;
+    this.stamp.style.left = `${Math.min(x + 40, 750) / 8}%`; this.stamp.style.top = `${Math.max(y - 40, 28) / 8}%`;
   }
 
   drawArrows(arrows) {

@@ -14,6 +14,8 @@ const PGN = readFileSync(join(here, 'offline.js'), 'utf8').match(/^const PGN = '
 const SIZES = [[1440, 900], [1024, 700], [1280, 640], [1512, 860], [1920, 1080], [2560, 1300], [1100, 1000], [820, 1100], [390, 700], [320, 568]];
 const SHOT_SIZES = ['1440x900', '1024x700', '2560x1300'];
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+// Reported by a player: this reason did not fit on the phone, and its last line was cut off behind the buttons.
+const LONG_REASON = 'rnb1kbnr/pppp3p/5qP1/4p2Q/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 5';
 const QUEEN_OUT = 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3';
 
 // Runs in the page. Returns a line of text for everything that is cut off.
@@ -116,6 +118,29 @@ async function playing(fen, coach = 'full') {
 }
 
 const journeys = [
+  async () => {
+    const page = await newPage();
+    await tap(page, 'I know the rules');
+    await page.evaluate((startFen) => {
+      const d = JSON.parse(localStorage.getItem('better-chess'));
+      d.games = [{ id: 'g', date: 1, startFen, moves: ['g6h7', 'e8d8', 'h7g8q', 'f6f2', 'e1f2'], side: 0, kind: 'play', feel: 'easy', opponent: 300, title: '', result: 0, reason: 'you resigned', takebacks: 0, counted: true, scores: null }];
+      localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
+    }, LONG_REASON);
+    await page.reload();
+    await tap(page, 'Progress'); await page.locator('.games button').first().click(); await tap(page, 'Walk through the game');
+    await page.getByRole('heading', { name: 'You missed a discovered check' }).waitFor();
+    assert.equal(await page.locator('.arrow.check').count(), 1);
+    await look(page, 'long reason');
+    await page.setViewportSize({ width: 430, height: 745 });
+    const arrow = page.getByRole('button', { name: 'Read the rest' });
+    for (let i = 0; i < 6 && await arrow.isVisible(); i++) { await arrow.click(); await page.waitForTimeout(400); }
+    const [text, bar] = await page.evaluate(() => [document.querySelector('.why').getBoundingClientRect().bottom, document.querySelector('.actions').getBoundingClientRect().top]);
+    assert.ok(text <= bar + 1, `the last line is ${text - bar} px behind the buttons`);
+    await page.locator('#ply').fill('4');
+    assert.match(await page.locator('.tally').getAttribute('aria-label'), /You took a queen, a knight and a pawn\. They took a pawn\. \+22/);
+    await page.locator('.tally').click(); await look(page, 'pieces taken');
+    await page.mouse.click(10, 400); assert.ok(await page.locator('.tally-note').isHidden());
+  },
   async () => {
     const page = await newPage();
     await look(page, 'welcome');

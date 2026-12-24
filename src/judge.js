@@ -1,7 +1,7 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { whyNotTake, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
 
 export const isBad = (judgement) => ['slip', 'mistake', 'blunder'].includes(judgement?.verdict);
@@ -22,6 +22,8 @@ function endOf(pos, line, side) {
 function isProven(pos, m, { why, best, reply }) {
   const side = pos.turn, good = endOf(pos, best, side), bad = endOf(pos, [m, ...reply], side);
   if (!best.length || best[0] === m || !good.isLegal || !bad.isLegal) return false;
+  // "But they can just take it!" A suggestion that leaves this open is not explained.
+  if (why.side === 'best' && why.taking?.kind === 'unclear') return false;
   if (why.tag === 'missedmate') return good.wins;
   if (why.tag === 'mated' || why.tag === 'backrank') return bad.loses;
   if (why.tag === 'quiet') return true; // compares two moves on the board now, and promises nothing
@@ -35,7 +37,7 @@ const unclear = (pos, best) => ({ tag: 'unclear', title: 'Nothing clear to learn
 // `before` and `after` are engine results for the positions around the move.
 export function judgeMove(pos, m, before, after, options) {
   const review = reviewMove(pos, m, before, after, options), { best, reply, why } = review;
-  const better = best.length && best[0] !== m ? [{ label: 'Better move', title: 'The better move', kind: 'best', moves: best }] : [];
+  const better = best.length && best[0] !== m ? [{ label: 'Better move', title: 'The better move', kind: 'best', moves: best, note: whyNotTake(pos, best[0])?.text }] : [];
   const played = (label, title, kind) => ({ label, title, kind, moves: [m, ...reply] });
   if (isBad(review) && !isProven(pos, m, review)) Object.assign(review, { verdict: 'okay', why: better.length ? unclear(pos, best) : { ...why, tag: 'unclear' } });
   // A reason that costs nothing you can see is never more than a small slip.
@@ -43,8 +45,12 @@ export function judgeMove(pos, m, before, after, options) {
   if (isBad(review)) review.proofs = why.side === 'reply' ? [played('What goes wrong', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
   else if (review.verdict === 'okay') review.proofs = better;
   else review.proofs = why.strong && reply.length ? [played('How it works', 'How it works', 'best')] : [];
-  // Praise for a plan needs the plan.
-  if (isSpecial(review) && !review.proofs.length) review.verdict = 'best';
+  // Praise for a plan needs the plan, and an answer to "but they can just take it".
+  if (isSpecial(review) && (!review.proofs.length || review.why.taking?.kind === 'unclear')) review.verdict = 'best';
+  // When taking loses to something else, that can be played out too: from the move itself, or from the better one.
+  const { taking, text } = review.why;
+  if (taking?.kind === 'tactic' && !taking.isReply) review.proofs.push({ label: 'If they take it', title: 'If they take it', kind: 'best', moves: [taking.move, ...taking.line] });
+  for (const proof of review.proofs) if (proof.note && text.includes(proof.note)) proof.note = null; // said already
   return Object.assign(review, { m, base: pos.clone(), before });
 }
 
@@ -60,9 +66,10 @@ export async function judgeWithCare(pos, moves, look, options) {
 export function judgeChance(pos, { pv }) {
   const side = pos.turn, moves = trimLine(pos, pv, side), end = endOf(pos, moves, side);
   if (!moves.length || !end.isLegal || !(end.won || end.wins)) return null;
-  const idea = findIdea(pos, moves, "your opponent's");
+  const idea = findIdea(pos, moves, "your opponent's"), taking = idea?.isCovered ? null : whyNotTake(pos, moves[0]);
+  if (taking?.kind === 'unclear') return null;
   return {
-    why: { title: end.wins ? 'You can force checkmate here' : `You can win ${end.won} here`, text: idea ? `You can answer with ${describeMove(pos, moves[0])}. ${idea.text}` : tellLine(pos, moves, side) },
+    why: { title: end.wins ? 'You can force checkmate here' : `You can win ${end.won} here`, text: `${idea ? `You can answer with ${describeMove(pos, moves[0])}. ${idea.text}` : tellLine(pos, moves, side)}${taking ? ` ${taking.text}` : ''}`, line: idea?.line },
     proofs: [{ label: 'Your chance', title: 'Your chance', kind: 'best', moves }],
   };
 }

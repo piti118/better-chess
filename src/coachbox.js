@@ -29,8 +29,8 @@ export function coachLine(judgement, { did, title = judgement.why.title, isOpen,
     isOpen ? [proofButtons(judgement, options), h('p', {}, `${did} `, title === why.title ? '' : `${why.title}. `, why.text)] : null);
 }
 
-export const playProof = ({ title, kind, moves }, { start, side, onChange }) => {
-  const line = new LinePlayer({ start: start.clone(), moves, side, label: title, kind, onChange });
+export const playProof = ({ title, kind, moves, note }, { start, side, history = start, onChange }) => {
+  const line = new LinePlayer({ start: start.clone(), moves, side, label: title, kind, note, history, onChange });
   line.play();
   return line;
 };

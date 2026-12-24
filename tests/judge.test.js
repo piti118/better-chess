@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { Position, moveToUci } from '../src/chess.js';
+import { Position, moveToUci, moveTo } from '../src/chess.js';
 import { Engine } from '../src/engine.js';
+import { whyNotTake } from '../src/coach.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, isBad, isSpecial } from '../src/judge.js';
 
 let state = 11;
@@ -32,6 +33,15 @@ function checkJudgement(j, pos, side) {
     if (j.why.tag === 'quiet') assert.equal(j.verdict, 'slip');
   }
   if (isSpecial(j)) assert.ok(first);
+  // "But they can just take it!" is answered whenever a piece looks able to take the move the coach is praising or suggesting.
+  const subject = isBad(j) ? j.why.side === 'best' && j.best[0] : isSpecial(j) && j.m, taking = subject ? whyNotTake(pos, subject) : null;
+  if (taking) {
+    assert.ok(j.why.isCovered || text.includes(taking.text.slice(0, 30)), `"${text}" leaves a question open: ${taking.text}`);
+    assert.notEqual(taking.kind, 'unclear');
+    const after = pos.clone(), captures = (after.make(subject), after.legalMoves().filter((x) => moveTo(x) === moveTo(subject)));
+    if (taking.kind === 'illegal') assert.equal(captures.length, 0, `${taking.text}, yet it is possible`);
+    if (taking.kind === 'trade') assert.ok(captures.length);
+  }
   j.proofs.forEach((proof, i) => checkProof(proof, pos, side, i === 0 && isBad(j) && j.why.tag !== 'quiet'));
 }
 
@@ -86,6 +96,30 @@ test('a criticism needs a second, longer look that agrees', async () => {
   assert.ok(!isBad(await judgeWithCare(pos, ['b1c3'], honest)));
   assert.deepEqual(looks, [false, false], 'a good move costs no extra time');
   assert.equal(moveToUci(pos.findUci('b1c3')), 'b1c3');
+});
+
+// Reported by a player: "You missed a fork" suggested a pawn move that looked like it just loses the pawn.
+test('a discovered check is named first, with why the pawn cannot be taken', async () => {
+  const pos = new Position('rnb1kbnr/pppp3p/5qP1/4p2Q/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 1'), engine = new Engine();
+  const look = (moves, isLong) => { const at = pos.clone(); for (const m of moves) at.make(at.findUci(m)); return engine.search(at, { nodes: isLong ? 450000 : 150000 }); };
+  const missed = await judgeWithCare(pos, ['g6h7'], look), found = await judgeWithCare(pos, ['g6g7'], look);
+  assert.equal(missed.why.title, 'You missed a discovered check');
+  for (const { why } of [missed, found]) {
+    assert.match(why.text, /your queen on h5 attacks their king\. They must answer that first, so they can't take the pawn\. If they answer with .*your pawn takes rook on h8/);
+    assert.deepEqual(why.line, ['h5', 'e8']);
+  }
+});
+
+test('says why a piece that looks loose cannot be taken', () => {
+  const ask = (fen, uci) => { const pos = new Position(fen); return whyNotTake(pos, pos.findUci(uci)); };
+  assert.equal(ask('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', 'e2e4'), null, 'nothing could take it');
+  assert.match(ask('4k3/3n4/8/8/B7/8/8/2R1K3 w - - 0 1', 'c1c5').text, /knight on d7 can't take the rook on c5, because that would open the line from your bishop on a4 to their king/);
+  assert.match(ask('4k3/7Q/8/8/2B5/8/8/4K3 w - - 0 1', 'h7f7').text, /king can't take the queen on f7, because your bishop on c4 protects it/);
+
+  assert.match(ask('4k3/8/8/2q5/8/2P2N2/8/4K3 w - - 0 1', 'f3d4').text, /If their queen takes the knight on d4, your pawn on c3 takes back, and they lose a queen for a knight/);
+  const offer = ask('5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', 'c4g8');
+  assert.equal(offer.kind, 'tactic');
+  assert.match(offer.text, /you answer with knight to f7, which is checkmate/);
 });
 
 // Keeps the gate the only way through. Without this, one new screen could bring the old bugs back.
