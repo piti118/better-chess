@@ -26,6 +26,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/placement.js` | Placement test |
 | `src/store.js` | Saved progress, backup and restore |
 | `src/app.js`, `src/board.js`, `src/line.js` | Screens |
+| `src/drama.js` | The checkmate scene and small accents, as a layer over the board that can be removed at any moment |
 | `src/sw.js` | Stores the whole app for offline use as one unit |
 
 `tools/calibrate.js` measures opponent strength by self-play (about 15 minutes). Run it and `tools/make-placement.js` again after changing the engine or `opponent.js`, and copy the calibration figures into `src/player.js`.

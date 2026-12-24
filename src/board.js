@@ -1,10 +1,10 @@
 import { h, s } from './dom.js';
 import { pieceSvg } from './pieces.js';
+import { reducedMotion } from './drama.js';
 import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', okay: '–', book: '✓', slip: '?!', mistake: '?', blunder: '??' };
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class Board {
   constructor() {
@@ -24,9 +24,10 @@ export class Board {
   squareOf(target) { const el = target.closest?.('.sq'); return el ? Number(el.dataset.q) : -1; }
 
   // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, covered, onPick }.
+  // mate: { won, checkers, king, covered } once the game has ended in checkmate; the king lies down.
   // danger, free, picks and covered are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
-    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [] } = view;
+    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [], mate = null } = view;
     this.view = view; this.promo.hidden = true;
     this.legal = canMove ? pos.legalMoves() : [];
     if (!this.legal.some((m) => moveFrom(m) === this.selected)) this.selected = -1;
@@ -54,13 +55,17 @@ export class Board {
       el.classList.toggle('free', free.includes(q));
       el.classList.toggle('pick', picks.includes(q));
       el.classList.toggle('covered', covered.includes(q));
+      el.classList.toggle('fallen', q === mate?.king);
       el.tabIndex = q === (this.focusSquare ?? 4) ? 0 : -1;
     }
     this.drawArrows(arrows);
     this.drawStamp(view.stamp);
     this.showTargets();
-    if (last && last !== this.slid && pos.ply !== this.slidPly) { this.slide(last); this.onShown?.(pos); }
-    this.slid = last; this.slidPly = pos.ply;
+    const isNew = last && last !== this.slid && pos.ply !== this.slidPly;
+    if (mate && !this.isMate) { this.onMate?.(last, mate, this.dropped); this.dropped = false; }
+    else if (isNew && !mate) { this.slide(last); this.onShown?.(pos, last); }
+    if (!mate && this.isMate) this.onMate?.(0, null);
+    this.isMate = Boolean(mate); this.slid = last; this.slidPly = pos.ply;
   }
 
   center(q) {
@@ -71,7 +76,10 @@ export class Board {
   // The coach's mark on the square a piece moved to, like !! or ??.
   drawStamp(stamp) {
     this.stamp.hidden = !stamp;
-    if (!stamp) return;
+    if (!stamp) { this.stamped = ''; return; }
+    const key = `${stamp.verdict}${stamp.square}`;
+    if (key !== this.stamped && stamp.verdict === 'brilliant') this.onBrilliant?.(stamp.square);
+    this.stamped = key;
     const [x, y] = this.center(stamp.square);
     this.stamp.className = `stamp ${stamp.verdict}`;
     this.stamp.textContent = STAMPS[stamp.verdict];

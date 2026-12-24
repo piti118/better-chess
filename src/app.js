@@ -3,8 +3,9 @@ import { Board } from './board.js';
 import { PASS, playOn } from './line.js';
 import { Forward } from './forward.js';
 import { Sound } from './sound.js';
+import { MateScene, accent, reducedMotion } from './drama.js';
 import { Brain, CARE_NODES } from './brain.js';
-import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, parseSquare } from './chess.js';
+import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, isBad, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof } from './coachbox.js';
@@ -25,7 +26,22 @@ export function startApp({ root, workerSource, offline }) {
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound);
   for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
-  board.onShown = (pos) => sound.play(pos.inCheck() ? 'check' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
+  board.onShown = (pos, m) => {
+    const isPromotion = movePromo(m) > 0;
+    sound.play(pos.inCheck() ? 'check' : isPromotion ? 'promotion' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
+    if (isPromotion) accent(board, 'promotion', moveTo(m));
+    if (pos.inCheck()) accent(board, pos.outcome() ? 'slam' : 'check', pos.kings[pos.turn]);
+  };
+  board.onBrilliant = (square) => accent(board, 'brilliant', square);
+  // The words wait until the scene is over; `mate` is null when the board has moved on.
+  let scene = null;
+  board.onMate = (m, mate, wasDropped) => {
+    scene?.stop();
+    if (!mate) return;
+    if (!m || reducedMotion()) return sound.play(mate.won ? 'win' : 'lose');
+    root.classList.add('staging');
+    scene = new MateScene({ board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); } });
+  };
   navigator.storage?.persist?.().catch(() => {});
 
   // ---------- shell ----------
@@ -159,8 +175,8 @@ export function startApp({ root, workerSource, offline }) {
   const coachChoice = (pick) => choice('Coach while you play', [['full', 'Talks', 'Speaks up at big moments'], ['marks', 'Marks only', 'Marks every move, never stops'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick);
   // Shows a finished game on the board: what attacks the king, and the squares it could not go to.
   function endMarks(pos, side) {
-    const { covered, checkers, king } = explainEnd(pos, side);
-    return { covered, arrows: checkers.map((from) => ({ from, to: king, kind: pos.turn === side ? 'bad' : 'best' })) };
+    const { covered, checkers, king } = explainEnd(pos, side), won = pos.turn !== side;
+    return { covered, mate: checkers.length ? { won, checkers, king, covered } : null, arrows: checkers.map((from) => ({ from, to: king, kind: pos.turn === side ? 'bad' : 'best' })) };
   }
   // What happens if they take the offered piece, or ignore the threat. The engine works out the rest.
   async function followUpLine(base, m, first) {
@@ -439,7 +455,7 @@ export function startApp({ root, workerSource, offline }) {
     function finish(result, why) {
       turnId++;
       Object.assign(game, { result, reason: why });
-      sound.play(result === 1 ? 'win' : result === 0 ? 'lose' : 'draw');
+      if (pos.outcome()?.reason !== 'checkmate') sound.play(result === 1 ? 'win' : result === 0 ? 'lose' : 'draw'); // a checkmate has its own scene
       store.data.current = null;
       if (game.moves.length >= 2) store.data.games.unshift(game);
       store.save();
@@ -683,9 +699,9 @@ export function startApp({ root, workerSource, offline }) {
       view: () => {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
+        if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
         if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: () => forward?.finish() };
         const best = isBad(review) ? review.best[0] : 0;
-        if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, marks: review?.why.squares ?? [], arrows: best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [] };
       },
       panel: () => {
@@ -789,7 +805,7 @@ export function startApp({ root, workerSource, offline }) {
     };
     async function next(skipCheck = false) {
       const end = pos.outcome();
-      if (end) { stage = end.winner === side ? 'won' : 'over'; sound.play(stage === 'won' ? 'win' : 'lose'); return draw(me); }
+      if (end) { stage = end.winner === side ? 'won' : 'over'; if (end.reason !== 'checkmate') sound.play('lose'); return draw(me); }
       draw(me);
       if (pos.turn === side) {
         const at = moves.length, seen = await analyze(startFen, [...moves], true);

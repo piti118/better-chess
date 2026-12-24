@@ -1,17 +1,25 @@
 // Sound effects made on the spot with Web Audio: no files to load, so they work offline.
 const MIN_GAP = 0.07; // seconds; keeps fast scrubbing from turning into noise
 
-// Each note: [start in seconds, frequency, length, loudness, wave].
+// Each note: [start in seconds, frequency, length, loudness, wave, frequency it slides to].
 const TUNES = {
   check: [[0, 660, 0.12, 0.16, 'triangle'], [0.09, 880, 0.16, 0.16, 'triangle']],
   right: [[0, 523, 0.14, 0.15, 'triangle'], [0.1, 784, 0.24, 0.15, 'triangle']],
   wrong: [[0, 247, 0.16, 0.16, 'triangle'], [0.12, 196, 0.26, 0.16, 'triangle']],
   win: [[0, 523, 0.16, 0.15, 'triangle'], [0.12, 659, 0.16, 0.15, 'triangle'], [0.24, 784, 0.16, 0.15, 'triangle'], [0.36, 1047, 0.5, 0.17, 'triangle']],
   lose: [[0, 392, 0.22, 0.14, 'triangle'], [0.18, 330, 0.22, 0.14, 'triangle'], [0.36, 262, 0.5, 0.14, 'triangle']],
+  // The checkmate scene, one sound for each step.
+  beam: [[0, 220, 0.26, 0.12, 'sawtooth', 1320]],
+  shut: [[0, 420, 0.07, 0.12, 'square', 210]],
+  slam: [[0, 120, 0.42, 0.5, 'sine', 38]],
+  fall: [[0, 160, 0.2, 0.3, 'sine', 60]],
+  triumph: [[0, 523, 0.7, 0.13, 'triangle'], [0, 659, 0.7, 0.11, 'triangle'], [0, 784, 0.7, 0.11, 'triangle'], [0.22, 1047, 0.9, 0.16, 'triangle'], [0.22, 1319, 0.9, 0.09, 'triangle']],
+  defeat: [[0, 147, 1.1, 0.2, 'triangle'], [0, 175, 1.1, 0.14, 'triangle'], [0, 220, 1.1, 0.12, 'triangle'], [0.3, 73, 1, 0.25, 'sine']],
+  promotion: [[0, 523, 0.1, 0.13, 'triangle'], [0.07, 784, 0.1, 0.13, 'triangle'], [0.14, 1047, 0.3, 0.15, 'triangle']],
   draw: [[0, 440, 0.2, 0.14, 'triangle'], [0.16, 440, 0.34, 0.14, 'triangle']],
 };
 // Wooden knocks: [start, pitch of the body, loudness].
-const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]] };
+const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]], slam: [[0, 110, 1], [0.03, 80, 0.9]], fall: [[0, 150, 0.7], [0.12, 130, 0.35]] };
 
 export class Sound {
   constructor(isOn) { this.isOn = isOn; this.context = null; this.last = -1; }
@@ -32,7 +40,7 @@ export class Sound {
     if (name in KNOCKS && now - this.last < MIN_GAP) return;
     this.last = now;
     for (const [at, pitch, loud] of KNOCKS[name] ?? []) this.knock(now + at, pitch, loud);
-    for (const [at, pitch, length, loud, wave] of TUNES[name] ?? []) this.tone(now + at, pitch, length, loud, wave);
+    for (const [at, pitch, length, loud, wave, endPitch] of TUNES[name] ?? []) this.tone(now + at, pitch, length, loud, wave, endPitch);
   }
 
   tone(start, pitch, length, loud, wave, endPitch = pitch) {

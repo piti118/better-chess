@@ -25,15 +25,16 @@ function findClipped() {
     const list = [];
     for (let a = el; a && a !== document.documentElement; a = a.parentElement) {
       const s = getComputedStyle(a);
-      if (a !== document.body && s.overflowX !== 'visible') list.push({ a, r: a.getBoundingClientRect(), radius: parseFloat(s.borderTopLeftRadius) || 0 });
+      if (a !== document.body && s.overflowX !== 'visible') list.push({ a, cutsDown: s.overflowY !== 'visible', r: a.getBoundingClientRect(), radius: parseFloat(s.borderTopLeftRadius) || 0 });
       if (s.position === 'fixed') break;
     }
     return list;
   };
   const check = (rect, el, what) => {
-    for (const { a, r, radius } of cutters(el)) {
+    for (const { a, cutsDown, r, radius } of cutters(el)) {
       if (rect.bottom <= r.top || rect.top >= r.bottom) continue; // scrolled away, which is fine
       if (rect.left < r.left - 0.5 || rect.right > r.left + a.clientLeft + a.clientWidth + 0.5) found.add(`${what} is cut at the side by ${name(a)}`);
+      if (!cutsDown) continue;
       if (!a.scrollTop && rect.top < r.top - 0.5) found.add(`${what} is cut at the top by ${name(a)}`);
       if (a.scrollTop + a.clientHeight >= a.scrollHeight - 1 && rect.bottom > r.bottom + 0.5) found.add(`${what} is cut at the bottom by ${name(a)}`);
       for (const [x, y, sx, sy] of [[rect.left, rect.top, 1, 1], [rect.right, rect.top, -1, 1], [rect.left, rect.bottom, 1, -1], [rect.right, rect.bottom, -1, -1]]) {

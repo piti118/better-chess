@@ -160,7 +160,13 @@ async function checkPhoneFit(page, label, text) {
 async function checkMated(page, checkFit) {
   // The strongest opponent never misses a checkmate in one.
   await coachMoment(page, 'off', 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2', 'g4', { opponent: 1655 });
+  // The scene plays first, then makes way for the reason. It is over within a few seconds.
+  await page.locator('.drama .word').waitFor(); const began = Date.now(); await shot(page, 'phone-mate-scene');
+  assert.ok(await page.getByRole('heading', { name: 'Checkmate, you lost' }).isHidden());
   await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor();
+  assert.ok(Date.now() - began < 2500);
+  assert.equal(await page.locator('.scene, .staged, .staging, .lit, .flying').count(), 0, 'the scene leaves nothing behind');
+  assert.equal(await page.locator('.fallen').count(), 1);
   assert.ok(await page.locator('.board').isVisible());
   assert.equal(await page.locator('.sq.check').count(), 1);
   assert.equal(await page.locator('.arrow.bad').count(), 1);
@@ -168,8 +174,21 @@ async function checkMated(page, checkFit) {
   await checkFit(page, 'checkmated', '.why h2');
   await shot(page, 'phone-mated');
   await tap(page, 'Go over the game'); await tap(page, 'Walk through the game');
+  // The walk-through ends on the same scene. A tap skips it, and presses nothing that was hidden under it.
   await page.locator('#ply').fill('1');
-  await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor();
+  await page.locator('.scene').waitFor();
+  const under = await page.locator('.panel .btn.main').boundingBox();
+  await page.mouse.click(under.x + under.width / 2, under.y + under.height / 2);
+  assert.equal(await page.locator('.scene, .staged, .staging, .lit').count(), 0, 'a tap skips the scene');
+  await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor({ timeout: 500 });
+  // Going back in the middle of it is fine, and so is less motion.
+  await page.locator('#ply').fill('0'); await page.locator('#ply').fill('1'); await page.locator('.scene').waitFor(); await page.locator('#ply').evaluate((el) => { el.value = '0'; el.dispatchEvent(new Event('input')); });
+  assert.equal(await page.locator('.scene, .staged, .fallen').count(), 0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('#ply').fill('1');
+  await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor({ timeout: 500 });
+  assert.equal(await page.locator('.drama').count(), 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByText(/^They played /).waitFor();
   assert.equal(await page.locator('.sq.covered').count(), 1);
   assert.equal(await page.locator('.arrow.bad').count(), 1);
@@ -199,6 +218,15 @@ async function checkShowMe(page, checkFit) {
   await page.locator('.line h3').waitFor(); await tap(page, 'Back to the game');
   await move(page, 'a7', 'a6');
   console.log('A better move can be played out on the board, even after the computer has answered');
+}
+
+// Small accents for a promotion and a check, gone again within a second.
+async function checkAccents(page) {
+  await coachMoment(page, 'off', '7k/P7/8/8/8/8/8/K7 w - - 0 1', 'a7', 'a8');
+  await page.locator('.promo').getByRole('button', { name: 'queen' }).click();
+  await page.locator('.ring.promotion').waitFor({ state: 'attached' });
+  await page.waitForFunction(() => !document.querySelector('.drama')); // the new queen also gives check, so there are two
+  await page.locator('.sq.mine').first().waitFor();
 }
 
 async function checkDanger(page, checkFit) {
@@ -328,6 +356,7 @@ async function checkCoach(page) {
 
   // Follow a queen sacrifice through to checkmate without being told how.
   await coachMoment(page, 'full', offer, 'c4', 'g8');
+  await page.locator('.ring.brilliant').waitFor({ state: 'attached' });
   await page.getByRole('heading', { name: 'Brilliant move!' }).waitFor();
   await shot(page, 'coach-1-brilliant');
   assert.ok(await theyHaveNot(), 'the computer waits for the answer');
@@ -534,4 +563,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkCoach, small(checkMated), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkCoach, small(checkMated), checkAccents, small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
