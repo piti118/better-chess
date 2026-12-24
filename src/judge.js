@@ -79,3 +79,25 @@ export function judgeStanding(pos, side, { score, pv }) {
   const standing = explainStanding(pos, side, pos.turn === side ? score : -score), isMate = mateIn(score) !== 0 && pv.length > 0;
   return { ...standing, proofs: isMate ? [{ label: 'The checkmate', title: 'The way to checkmate', kind: standing.state === 'winning' ? 'best' : 'bad', moves: pv }] : [] };
 }
+
+// A few words for a move that swung the game, or null when nothing on the board shows what it was about.
+// `judgement` is what this file said about the move: a criticism of yours, or your chance after one of theirs.
+// `moves` are the moves that were really played from `pos` on. It only says "lost" when that really happened.
+export function judgeSwing(pos, moves, side, judgement) {
+  const isMine = pos.turn === side, after = pos.clone();
+  after.make(moves[0]);
+  if (after.inCheck() && !after.legalMoves().length) return isMine ? 'You checkmated them here' : 'They checkmated you here';
+  if (!judgement?.proofs.length || isMine && !isBad(judgement)) return null;
+  const loser = pos.turn, winner = loser ^ 1, moments = [moves.slice(0, 3), moves.slice(0, 5)].map((played) => endOf(pos, played, winner));
+  const lost = moments.every(({ won }) => won) ? moments[0].won : null;
+  if (!isMine) {
+    const end = endOf(after, judgement.proofs[0].moves, side);
+    return end.wins ? 'They let you force checkmate here' : lost ? `They lost ${lost} here` : `Here you could win ${end.won}`;
+  }
+  const { why: { tag, side: from }, best, reply } = judgement;
+  if (tag === 'missedmate') return 'You missed a checkmate here';
+  if (tag === 'quiet' || tag === 'unclear') return null;
+  if (from === 'best') { const end = endOf(pos, best, side); return end.wins ? 'You missed a checkmate here' : `Here you could win ${end.won}`; }
+  const bad = endOf(pos, [moves[0], ...reply], side);
+  return bad.loses ? 'This let them force checkmate' : lost ? `You lost ${lost} here` : `This could cost you ${bad.lost}`;
+}

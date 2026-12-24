@@ -528,6 +528,16 @@ async function oneFile() {
   const marked = await page.locator('.marks .dot').count();
   assert.ok(marked >= 3);
   await shot(page, 'desktop-7-highlight');
+  // The graph: a line with something to see, words under it for every move, and the turning points behind More.
+  assert.ok((await page.locator('.marks polyline').getAttribute('points')).split(' ').length >= 27);
+  const words = new Set();
+  for (let ply = 0; ply < 27; ply++) { await page.locator('#ply').fill(String(ply)); words.add(await page.locator('.swing').textContent()); }
+  console.log(`Graph said: ${[...words].join(' | ')}`);
+  assert.ok([...words].some((text) => /here|This/.test(text)), 'no swing was named');
+  await openMore(page); const swing = page.locator('dialog .games.highlights button').first(), label = await swing.locator('strong').innerText();
+  await swing.click(); assert.equal(await page.locator('.swing').textContent(), label);
+  await page.locator('#ply').fill('0'); await tap(page, 'Next highlight'); await tap(page, 'Skip ahead');
+  await page.getByText('Highlight 1 of').waitFor();
   // The moves in between play one by one, each named; a tap on the board skips to the stop.
   await tap(page, 'Next highlight');
   await page.getByText(/^On the way to move \d+$/).waitFor();

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { Position, moveToUci, moveTo } from '../src/chess.js';
 import { Engine } from '../src/engine.js';
 import { whyNotTake } from '../src/coach.js';
-import { judgeMove, judgeWithCare, judgeChance, judgeStanding, isBad, isSpecial } from '../src/judge.js';
+import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isSpecial } from '../src/judge.js';
 
 let state = 11;
 const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
@@ -120,6 +120,34 @@ test('says why a piece that looks loose cannot be taken', () => {
   const offer = ask('5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', 'c4g8');
   assert.equal(offer.kind, 'tactic');
   assert.match(offer.text, /you answer with knight to f7, which is checkmate/);
+});
+
+// The words on the graph are facts about the game: "lost" only when it was really lost, in both directions.
+test('a swing on the graph only says what happened or what can be played out', () => {
+  const engine = new Engine(), look = (pos) => { const end = pos.outcome(); return end ? { score: end.winner === null ? 0 : -30000, pv: [] } : engine.search(pos, { nodes: 4000 }); }, seen = {};
+  for (let game = 0; game < 14; game++) {
+    const side = game % 2, pos = new Position(), steps = [];
+    for (let i = 0; i < 60 && !pos.outcome(); i++) {
+      const before = look(pos), m = random() < 0.7 ? before.pv[0] : pick(pos.legalMoves()), start = pos.clone();
+      pos.make(m);
+      steps.push({ start, m, j: start.turn === side ? judgeMove(start, m, before, look(pos)) : pos.outcome() ? null : judgeChance(pos, look(pos)) });
+    }
+    steps.forEach(({ start, j }, i) => {
+      const moves = steps.slice(i, i + 5).map(({ m }) => m), text = judgeSwing(start, moves, side, j);
+      if (!text) return;
+      assert.doesNotMatch(text, /undefined|null|NaN/);
+      const kind = text.match(/^(You lost|They lost|You checkmated|They checkmated|This could cost you|Here you could win|You missed a checkmate|They let you force|This let them force)/)?.[1];
+      assert.ok(kind, text); seen[kind] = (seen[kind] ?? 0) + 1;
+      if (/lost$/.test(kind)) {
+        const loser = kind === 'You lost' ? side : side ^ 1, at = start.clone();
+        assert.equal(start.turn, loser);
+        for (const m of moves.slice(0, 3)) at.make(m);
+        assert.ok(lead(at, loser) < lead(start, loser), `${text}, but nothing was lost`);
+      }
+    });
+  }
+  if (process.env.SHOW) console.log(seen);
+  for (const kind of ['You lost', 'They lost', 'This could cost you', 'Here you could win']) assert.ok(seen[kind], `never saw "${kind}"`);
 });
 
 // Keeps the gate the only way through. Without this, one new screen could bring the old bugs back.

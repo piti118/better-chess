@@ -4,21 +4,22 @@ import { PASS, playOn } from './line.js';
 import { Forward } from './forward.js';
 import { Sound } from './sound.js';
 import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
+import { gameGraph, chancesOf } from './graph.js';
 import { CapturedRow } from './captured.js';
 import { MateScene, accent, reducedMotion } from './drama.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
-import { judgeMove, judgeWithCare, judgeChance, judgeStanding, isBad, isSpecial } from './judge.js';
+import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, capital, HABITS, VERDICTS } from './coach.js';
 import { findOpening } from './openings.js';
-import { FEELS, STARTS, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, winChance, moveLoss, MAX_RATING } from './player.js';
+import { FEELS, STARTS, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
 import { Store, freshGame } from './store.js';
 import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
 
-const BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
+const BIG_SWING = 15, BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 const LEAD_MOVES = 5; // how many moves before a mistake are played back as a reminder
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
@@ -194,6 +195,22 @@ export function startApp({ root, workerSource, offline }) {
     bad.sort((a, b) => b.review.loss - a.review.loss);
     great.sort((a, b) => isSpecial(b.review) - isSpecial(a.review) || b.theyLost - a.theyLost);
     return [...bad.slice(0, MAX_BAD), ...great.slice(0, MAX_GREAT)].sort((a, b) => a.ply - b.ply);
+  }
+  const chancesFor = (game) => chancesOf(game.scores, new Position(game.startFen).turn, game.side);
+  // The moves that swung the game, with what they were about. A swing without a reason on the board gets no words.
+  function swingsOf(game) {
+    const { reviews } = reviewsOf(game), chances = chancesFor(game), pos = new Position(game.startFen), end = replay(game.startFen, game.moves), swings = [];
+    game.moves.forEach((uci, ply) => {
+      const m = pos.findUci(uci), isLast = ply === game.moves.length - 1;
+      if (isLast || ply > 0 && Math.abs(chances[ply] - chances[ply - 1]) >= BIG_SWING) {
+        const after = pos.clone(); after.make(m);
+        const judgement = reviews[ply] ?? (after.outcome() ? null : judgeChance(after, game.scores[ply + 1]));
+        const label = judgeSwing(pos, [...end.undoMove.slice(pos.ply, Math.min(pos.ply + 5, end.ply))], game.side, judgement);
+        if (label) swings.push({ ply, label });
+      }
+      pos.make(m);
+    });
+    return swings;
   }
   const KINDS = { bad: 'Your mistake', great: 'Well played' };
   const moveNumber = (game, ply) => { const first = new Position(game.startFen); return first.full + Math.floor((ply + first.turn) / 2); };
@@ -720,7 +737,7 @@ export function startApp({ root, workerSource, offline }) {
     let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
     const goTo = (p) => { forward?.stop(); forward = null; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
-    const track = timeline(game, highlights, goTo);
+    const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), dot, moveNumber: (at) => moveNumber(game, at), goTo });
     // These stay the same elements while the moves play, so a tap on them is never lost.
     const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {}), skip = actions(button('Skip ahead', () => forward?.finish(), 'main'));
     function runTo(target) {
@@ -768,7 +785,7 @@ export function startApp({ root, workerSource, offline }) {
         return [
           over ? null : el,
           canFinish ? button('Finish it from here', () => open(finishScreen({ startFen: game.startFen, moves: game.moves.slice(0, ply + 1), side: game.side, back: () => open(reviewScreen(game, ply)) }))) : null,
-          chart(game, ply),
+          swings.length ? h('div', { class: 'stack' }, h('h3', {}, 'What decided the game'), h('ul', { class: 'games highlights' }, swings.map(({ ply: at, label }) => h('li', {}, h('button', { type: 'button', onclick: () => { sheet.close(); goTo(at); } }, h('strong', {}, label), h('span', {}, `Move ${moveNumber(game, at)}`)))))) : null,
           moveList(game, ply, (at) => { sheet.close(); goTo(at); }, highlights),
           opening ? h('p', { class: 'quiet' }, `Opening: ${opening}`) : null,
           h('div', { class: 'row' }, soundChoice(), button('Back to the summary', me.leave)),
@@ -793,34 +810,6 @@ export function startApp({ root, workerSource, offline }) {
       return chance ? coachBox(chance, { did, onShow: showFrom(after), shown: line?.label }) : h('p', {}, did);
     }
     return me;
-  }
-
-  // The whole game as one line, with a mark for each highlight. Drag or tap anywhere on it; letting go near a mark lands on that move.
-  function timeline(game, highlights, goTo) {
-    const n = game.moves.length, snap = Math.max(1, Math.round(n * 0.03)), left = (ply) => `${n > 1 ? (ply / (n - 1)) * 100 : 0}%`;
-    const now = h('i', { class: 'at' });
-    const marks = highlights.map(({ ply, kind }) => { const mark = dot(kind); mark.style.left = left(ply); return mark; });
-    const land = () => {
-      const value = Number(slider.value), near = [...highlights].sort((a, b) => Math.abs(a.ply - value) - Math.abs(b.ply - value))[0];
-      if (near && near.ply !== value && Math.abs(near.ply - value) <= snap) goTo(near.ply);
-    };
-    const slider = h('input', { type: 'range', id: 'ply', min: 0, max: n - 1, 'aria-label': 'Move', oninput: () => goTo(Number(slider.value)), onpointerup: land });
-    const el = h('div', { class: 'timeline' }, h('div', { class: 'marks', 'aria-hidden': 'true' }, now, marks), slider);
-    return { show(ply) {
-      now.style.left = left(ply);
-      slider.value = ply;
-      slider.setAttribute('aria-valuetext', `Move ${moveNumber(game, ply)}`);
-      marks.forEach((mark, i) => mark.classList.toggle('on', highlights[i].ply === ply));
-      return el;
-    } };
-  }
-
-  // Winning chances over the game, from the player's side.
-  function chart(game, ply) {
-    const first = new Position(game.startFen).turn, n = game.moves.length, x = (i) => ((i / n) * 600).toFixed(1);
-    const points = game.scores.map(({ score }, i) => `${x(i)},${(100 - winChance((first + i) % 2 === game.side ? score : -score)).toFixed(1)}`).join(' ');
-    return h('div', { class: 'chart' }, h('span', {}, 'How the game went. High: you were winning. Low: they were winning.'), s('svg', { viewBox: '0 0 600 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-      s('polygon', { points: `0,100 ${points} 600,100` }), s('line', { x1: 0, x2: 600, y1: 50, y2: 50 }), s('line', { class: 'now', x1: x(ply + 1), x2: x(ply + 1), y1: 0, y2: 100 })));
   }
 
   // ---------- finish a winning position ----------

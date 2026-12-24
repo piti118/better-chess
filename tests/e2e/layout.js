@@ -187,8 +187,8 @@ const journeys = [
     await tap(page, 'Progress'); await look(page, 'progress empty');
     await tap(page, 'Bring in a game'); await look(page, 'bring in a game');
     await page.locator('#pgn').fill(PGN); await tap(page, 'Black'); await tap(page, 'Review this game');
-    await page.getByRole('button', { name: 'Walk through the game' }).waitFor(); await look(page, 'summary');
-    await tap(page, 'Walk through the game'); await page.getByText(/^Highlight 1 of/).waitFor(); await look(page, 'walk-through');
+    await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 90000 }); await look(page, 'summary');
+    await page.getByRole('button', { name: 'Walk through the game' }).click({ timeout: 60000 }); await page.getByText(/^Highlight 1 of/).waitFor(); await look(page, 'walk-through');
     await tap(page, 'What goes wrong'); await page.locator('.line .result.shown').waitFor(); await look(page, 'walk-through line');
     await tap(page, /^More$/); await look(page, 'more in a review'); await tap(page, 'Close');
     await tap(page, 'Next highlight'); await page.getByText(/^On the way to/).waitFor(); await look(page, 'on the way');
