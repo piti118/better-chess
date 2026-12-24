@@ -25,7 +25,7 @@ function cleanGame(game) {
     kind: game.kind === 'import' ? 'import' : 'play', feel: FEELS[game.feel] ? game.feel : null,
     opponent: isNumber(game.opponent, 0, MAX_RATING) ? game.opponent : null, title: text(game.title),
     result: [0, 0.5, 1].includes(game.result) ? game.result : null, reason: text(game.reason),
-    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, counted: game.counted === true,
+    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, counted: game.counted === true, isChecked: game.isChecked === true,
     // Engine results are recomputed rather than trusted when they do not fit the game.
     scores: Array.isArray(game.scores) && game.scores.length === game.moves.length + 1 && game.scores.every(isAnalysis) ? game.scores : null,
   };
@@ -113,4 +113,4 @@ export class Store {
   }
 }
 
-export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null, ...fields });
+export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, counted: false, isChecked: false, scores: null, ...fields });

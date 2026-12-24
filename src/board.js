@@ -92,7 +92,7 @@ export class Board {
     const svg = this.squares.get(moveTo(m)).firstElementChild;
     if (!svg || reducedMotion() || this.dropped) { this.dropped = false; return; }
     const [x1, y1] = this.center(moveFrom(m)), [x2, y2] = this.center(moveTo(m));
-    svg.animate([{ transform: `translate(${x1 - x2}%, ${y1 - y2}%)` }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
+    svg.animate([{ transform: `translate(${x1 - x2}%, ${y1 - y2}%)` }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
   }
 
   showTargets() {

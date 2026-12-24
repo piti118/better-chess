@@ -18,8 +18,11 @@ function bundle(entry) {
     const body = code.replace(/^import [^;]*?from '\.\/[\w.-]+';\n/gm, '').replace(/^export /gm, '');
     if (/^\s*(import|export) /m.test(body)) throw new Error(`${file}: unsupported import or export`);
     // Files are wrapped so private names cannot clash; only exported names are shared.
-    const exported = [...code.matchAll(/^export (?:const|let|function|class) (\w+)/gm)].map((m) => m[1]);
+    const exported = [...code.matchAll(/^export (?:const|let|(?:async )?function|class) (\w+)/gm)].map((m) => m[1]);
     const extra = [...code.matchAll(/^export const (.*);$/gm)].flatMap(([, line]) => [...line.matchAll(/(?:^|, )([A-Z][A-Z_]*) = /g)].map((m) => m[1]));
+    for (const [, list, from] of code.matchAll(/^import \{([^}]*)\} from '\.\/([\w.-]+)';$/gm)) {
+      for (const name of list.split(',').map((x) => x.trim()).filter(Boolean)) if (names.get(name) !== from) throw new Error(`${file} imports ${name}, but ${from} does not export it`);
+    }
     const all = [...new Set([...exported, ...extra])];
     for (const name of all) { if (names.has(name)) throw new Error(`${name} is exported by ${file} and ${names.get(name)}`); names.set(name, file); }
     parts.push(all.length ? `const { ${all.join(', ')} } = (() => {\n${body}\nreturn { ${all.join(', ')} };\n})();` : `(() => {\n${body}\n})();`);

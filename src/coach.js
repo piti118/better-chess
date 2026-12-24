@@ -317,7 +317,7 @@ function twoStep(pos, [m, r, c], ownerOfVictim) {
 }
 
 // The moves of a line told in order, for when no pattern has a name.
-function tellLine(pos, line, side) {
+export function tellLine(pos, line, side) {
   const [m, r, c] = line, isMe = pos.turn === side, prize = lineWinnings(pos, line, pos.turn);
   const start = `${isMe ? 'You could start with' : 'They can start with'} ${describeMove(pos, m)}.`;
   const end = prize ? `${isMe ? 'you win' : 'they win'} ${prize}` : `${isMe ? 'you come' : 'they come'} out ahead`;

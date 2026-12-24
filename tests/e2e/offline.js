@@ -473,10 +473,11 @@ async function oneFile() {
   const marked = await page.locator('.marks .dot').count();
   assert.ok(marked >= 3);
   await shot(page, 'desktop-7-highlight');
-  // The moves in between fly by; a tap on the board skips to the stop.
+  // The moves in between play one by one, each named; a tap on the board skips to the stop.
   await tap(page, 'Next highlight');
   await page.getByText(/^On the way to move \d+$/).waitFor();
-  await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 6000 });
+  await page.locator('.panel').getByText(/^(You|They) played .+\.$/).waitFor();
+  await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 20000 });
   await tap(page, /^Back$/);
   const dot = await page.locator('.marks .dot').first().boundingBox();
   await page.mouse.click(dot.x + 6, dot.y + 6); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
@@ -484,7 +485,7 @@ async function oneFile() {
   await page.getByText(/On the way to move/).waitFor();
   await square(page, 'e4').click();
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 300 });
-  for (let i = 3; i <= marked; i++) { await tap(page, 'Next highlight'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
+  for (let i = 3; i <= marked; i++) { await tap(page, 'Next highlight'); await tap(page, 'Skip ahead'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
   await openMore(page);
   assert.equal(await page.locator('.moves .dot').count(), marked);
   await page.locator('dialog .standing').waitFor(); await shot(page, 'desktop-7-more');
@@ -502,6 +503,15 @@ async function oneFile() {
   await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
   await tap(page, 'Explain it'); await tap(page, 'Back to the game');
   await page.getByText(/^Highlight \d of/).waitFor();
+  // Wherever the coach criticises a move, there is a button that plays the proof on the board, and it works.
+  let shown = 0;
+  for (let ply = 0; ply < 27; ply++) {
+    await page.locator('#ply').fill(String(ply));
+    if (!await page.locator('.panel').locator('.badge.slip, .badge.mistake, .badge.blunder').count()) continue;
+    await page.locator('.looks').getByRole('button', { name: /What goes wrong|Better move/ }).first().click();
+    await page.locator('.panel .line li').first().waitFor(); shown++;
+  }
+  assert.ok(shown >= 5, `only ${shown} criticised moves in a game full of mistakes`);
   await page.locator('#ply').fill('10');
   await shot(page, 'desktop-7-walk');
   assert.deepEqual(requests, []);

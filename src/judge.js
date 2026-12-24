@@ -1,0 +1,74 @@
+// The only way for the coach to have an opinion about a move. The screens never see a raw review.
+// Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
+// say. A criticism without such a proof is dropped here, so no screen can show one.
+import { reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { mateIn } from './engine.js';
+
+export const isBad = (judgement) => ['slip', 'mistake', 'blunder'].includes(judgement?.verdict);
+export const isSpecial = (judgement) => ['brilliant', 'great'].includes(judgement?.verdict);
+
+// What someone sees at the end of a line on the board: who is checkmated, or what `side` has won or lost by then.
+function endOf(pos, line, side) {
+  const end = pos.clone();
+  for (const m of line) {
+    if (!end.legalMoves().includes(m)) return { isLegal: false };
+    end.make(m);
+  }
+  const isMate = end.inCheck() && !end.legalMoves().length;
+  return { isLegal: true, wins: isMate && end.turn !== side, loses: isMate && end.turn === side, won: winnings(pos, end, side), lost: winnings(pos, end, side ^ 1) };
+}
+
+// Does playing the lines out show what the reason claims?
+function isProven(pos, m, { why, best, reply }) {
+  const side = pos.turn, good = endOf(pos, best, side), bad = endOf(pos, [m, ...reply], side);
+  if (!best.length || best[0] === m || !good.isLegal || !bad.isLegal) return false;
+  if (why.tag === 'missedmate') return good.wins;
+  if (why.tag === 'mated' || why.tag === 'backrank') return bad.loses;
+  if (why.tag === 'quiet') return true; // compares two moves on the board now, and promises nothing
+  if (why.side === 'best') return Boolean(good.won || good.wins);
+  return Boolean(bad.lost || bad.loses);
+}
+
+const unclear = (pos, best) => ({ tag: 'unclear', title: 'Nothing clear to learn here', squares: [], side: 'best',
+  text: `The engine likes ${describeMove(pos, best[0])} a little better, but there is no simple reason I can show you. Don't worry about this move.` });
+
+// `before` and `after` are engine results for the positions around the move.
+export function judgeMove(pos, m, before, after, options) {
+  const review = reviewMove(pos, m, before, after, options), { best, reply, why } = review;
+  const better = best.length && best[0] !== m ? [{ label: 'Better move', title: 'The better move', kind: 'best', moves: best }] : [];
+  const played = (label, title, kind) => ({ label, title, kind, moves: [m, ...reply] });
+  if (isBad(review) && !isProven(pos, m, review)) Object.assign(review, { verdict: 'okay', why: better.length ? unclear(pos, best) : { ...why, tag: 'unclear' } });
+  // A reason that costs nothing you can see is never more than a small slip.
+  if (isBad(review) && why.tag === 'quiet') review.verdict = 'slip';
+  if (isBad(review)) review.proofs = why.side === 'reply' ? [played('What goes wrong', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
+  else if (review.verdict === 'okay') review.proofs = better;
+  else review.proofs = why.strong && reply.length ? [played('How it works', 'How it works', 'best')] : [];
+  // Praise for a plan needs the plan.
+  if (isSpecial(review) && !review.proofs.length) review.verdict = 'best';
+  return Object.assign(review, { m, base: pos.clone(), before });
+}
+
+// Judges a move with the engine. Anything the coach would criticise gets a second, longer look first, because a
+// quick look can miss something. `look(moves, isLong)` returns the engine's view of the position after those moves.
+export async function judgeWithCare(pos, moves, look, options) {
+  const m = pos.findUci(moves.at(-1)), views = (isLong) => Promise.all([look(moves.slice(0, -1), isLong), look(moves, isLong)]);
+  const first = judgeMove(pos, m, ...await views(false), options);
+  return isBad(first) ? judgeMove(pos, m, ...await views(true), options) : first;
+}
+
+// The opponent gave something away: what could be done about it? null if there is no gain to show.
+export function judgeChance(pos, { pv }) {
+  const side = pos.turn, moves = trimLine(pos, pv, side), end = endOf(pos, moves, side);
+  if (!moves.length || !end.isLegal || !(end.won || end.wins)) return null;
+  const idea = findIdea(pos, moves, "your opponent's");
+  return {
+    why: { title: end.wins ? 'You can force checkmate here' : `You can win ${end.won} here`, text: idea ? `You can answer with ${describeMove(pos, moves[0])}. ${idea.text}` : tellLine(pos, moves, side) },
+    proofs: [{ label: 'Your chance', title: 'Your chance', kind: 'best', moves }],
+  };
+}
+
+// Who stands better and why. `view` is the engine's look at `pos`. A forced checkmate can be played out.
+export function judgeStanding(pos, side, { score, pv }) {
+  const standing = explainStanding(pos, side, pos.turn === side ? score : -score), isMate = mateIn(score) !== 0 && pv.length > 0;
+  return { ...standing, proofs: isMate ? [{ label: 'The checkmate', title: 'The way to checkmate', kind: standing.state === 'winning' ? 'best' : 'bad', moves: pv }] : [] };
+}

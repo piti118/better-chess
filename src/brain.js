@@ -4,7 +4,8 @@ import { Engine, replay } from './engine.js';
 import { chooseMove } from './opponent.js';
 import { Position } from './chess.js';
 
-export const REVIEW_NODES = 150000;
+// A normal look at a position, and the longer one before the coach criticises.
+export const REVIEW_NODES = 150000, CARE_NODES = 450000;
 
 let engine = null;
 export function handleJob({ kind, startFen, moves, skill, nodes }) {
