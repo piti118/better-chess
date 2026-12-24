@@ -14,7 +14,7 @@ const RISK = [0, 1, 3, 3, 5, 9, 100]; // for "is this target worth more than the
 
 const typeAt = (pos, s) => pos.board[s] & 7;
 const colorAt = (pos, s) => pos.board[s] >> 3;
-const nameAt = (pos, s) => NAMES[typeAt(pos, s)];
+export const nameAt = (pos, s) => NAMES[typeAt(pos, s)];
 const listWords = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const aPiece = (type) => `a ${NAMES[type]}`;

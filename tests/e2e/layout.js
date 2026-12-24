@@ -166,6 +166,13 @@ const journeys = [
     await tap(page, /What goes wrong|Better move/); await page.locator('.line .result.shown').waitFor(); await look(page, 'played out');
   },
   async () => {
+    const page = await playing('r1bqk1nr/pppp1ppp/2n5/8/1b2P3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 5');
+    await look(page, 'in check');
+    await square(page, 'e1'); await square(page, 'h1'); await page.locator('.refused').waitFor(); await look(page, 'not allowed');
+    const tip = await playing('r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
+    await tip.locator('.tip').waitFor(); await look(tip, 'castling tip');
+  },
+  async () => {
     const page = await playing('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1');
     await square(page, 'd1'); await square(page, 'd8');
     await page.getByRole('heading', { name: 'Checkmate, you won!' }).waitFor(); await look(page, 'checkmate');

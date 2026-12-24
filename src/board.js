@@ -1,6 +1,7 @@
 import { h, s } from './dom.js';
 import { pieceSvg } from './pieces.js';
 import { reducedMotion } from './drama.js';
+import { castleOnto } from './rules.js';
 import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
@@ -115,14 +116,19 @@ export class Board {
   tap(q) {
     if (q >= 0 && this.view.onPick) return this.view.onPick(q);
     if (q < 0 || !this.legal?.length) return;
-    if (this.selected >= 0 && this.tryMove(this.selected, q)) return;
-    this.selected = q !== this.selected && this.legal.some((m) => moveFrom(m) === q) ? q : -1;
+    const from = this.selected;
+    if (from >= 0 && this.tryMove(from, q)) return;
+    this.selected = q !== from && this.legal.some((m) => moveFrom(m) === q) ? q : -1;
     this.showTargets();
+    if (from !== q) this.onRefused?.(from, q, true); // from is -1 when nothing was selected
   }
 
   tryMove(from, to) {
     const options = this.legal.filter((m) => moveFrom(m) === from && moveTo(m) === to);
-    if (!options.length) return false;
+    if (!options.length) {
+      const castle = castleOnto(this.legal, from, to);
+      if (castle !== undefined) options.push(castle); else return false;
+    }
     this.selected = -1;
     if (options.length === 1) { this.view.onMove(options[0]); return true; }
     const color = this.view.pos.turn << 3;
@@ -145,8 +151,10 @@ export class Board {
     e.preventDefault();
     this.squares.get(from).focus({ preventScroll: true });
     const wasSelected = this.selected === from;
-    if (this.selected >= 0 && !wasSelected && this.tryMove(this.selected, from)) return;
+    const before = this.selected;
+    if (before >= 0 && !wasSelected && this.tryMove(before, from)) return;
     this.selected = from; this.showTargets();
+    if (before >= 0 && !wasSelected) this.onRefused?.(before, from);
     const svg = this.squares.get(from).firstElementChild, startX = e.clientX, startY = e.clientY;
     let moved = false;
     const move = (ev) => {
@@ -162,7 +170,7 @@ export class Board {
       if (!moved) { if (wasSelected) { this.selected = -1; this.showTargets(); } return; }
       const to = this.squareOf(document.elementFromPoint(ev.clientX, ev.clientY) ?? document.body);
       this.dropped = true;
-      if (ev.type !== 'pointerup' || !this.tryMove(from, to)) this.dropped = false;
+      if (ev.type !== 'pointerup' || !this.tryMove(from, to)) { this.dropped = false; if (ev.type === 'pointerup' && to >= 0 && to !== from) this.onRefused?.(from, to); }
     };
     addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
   }

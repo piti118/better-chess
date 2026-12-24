@@ -3,10 +3,11 @@ import { Board } from './board.js';
 import { PASS, playOn } from './line.js';
 import { Forward } from './forward.js';
 import { Sound } from './sound.js';
+import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { CapturedRow } from './captured.js';
 import { MateScene, accent, reducedMotion } from './drama.js';
 import { Brain, CARE_NODES } from './brain.js';
-import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, parseSquare } from './chess.js';
+import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, isBad, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof } from './coachbox.js';
@@ -85,19 +86,39 @@ export function startApp({ root, workerSource, offline }) {
     next.forEach((node, i) => { if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] ?? null); });
   }
 
+  // A move that is not allowed gets its reason in place of the usual text, until the next tap.
+  let refusal = null;
+  board.onRefused = (from, to, isTap) => {
+    const { pos } = board.view, rule = whyRefused(pos, from, to) ?? (isTap ? whyStuck(pos, to) : null);
+    if (!rule) return;
+    refusal = { rule, key: pos.fen() };
+    say(rule.text); draw(); toTop();
+  };
+  addEventListener('pointerdown', (e) => {
+    if (!refusal || readMore.contains(e.target)) return;
+    refusal = null;
+    if (board.el.contains(e.target)) draw(); // elsewhere, redrawing now could take the button away from under the finger
+  }, true);
+  const attack = ([from, to]) => ({ from, to, kind: 'check' });
+
   function draw(from = screen) {
     if (from !== screen) return;
     const due = store.dueCards().length;
     nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
     root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave));
     where.textContent = screen.where?.() ?? '';
-    const view = screen.view();
+    let view = screen.view();
+    const isChecked = view.canMove && view.pos.inCheck(), rule = view.canMove && refusal?.key === view.pos.fen() ? refusal.rule : null;
+    if (rule) view = { ...view, marks: rule.squares.map(squareName), arrows: rule.arrows.map(attack) };
+    else if (isChecked) view = { ...view, arrows: [...checkArrows(view.pos).map(attack), ...(view.arrows ?? [])] };
     board.set(view);
     captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side);
     const notices = [];
     if (!store.saves) notices.push(h('p', { class: 'notice' }, "This device won't let the app save. Your progress will be lost when you close it."));
     if (offline.update) notices.push(h('p', { class: 'notice' }, 'A new version is ready. Your progress is saved. ', button('Update now', offline.update, 'small')));
-    fill(panel, [screen.leave ? [] : notices, screen.panel()]); // a notice never interrupts a game
+    const elements = screen.panel();
+    // The reason stands in for the text; the buttons stay.
+    fill(panel, [screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements]); // a notice never interrupts a game
     if (screen.leave) panel.querySelector('.actions')?.append(readMore);
     showReadMore();
     if (sheet.open) fill(more, screen.more());
@@ -293,7 +314,7 @@ export function startApp({ root, workerSource, offline }) {
   function playScreen(game) {
     let pos = replay(game.startFen, game.moves), last = pos.ply ? pos.undoMove[pos.ply - 1] : 0, thinking = false, hint = -1, hints = null, asking = false;
     // note: the coach's view of the player's last move. While `answer` is set, the game waits for the player.
-    let note = null, answer = null, line = null, following = false, turnId = 0;
+    let note = null, answer = null, line = null, following = false, turnId = 0, tipAt = null;
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
     let check = null, isOver = false, looking = false; // looking: a line about the last move is on the board, the game waits behind it
     const me = {
@@ -306,7 +327,7 @@ export function startApp({ root, workerSource, offline }) {
       }),
       panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
-        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? coachNote() ?? h('h2', { class: 'turn' }, thinking ? 'They are thinking' : pos.inCheck() ? 'You are in check' : 'Your move'),
+        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? coachNote() ?? [h('h2', { class: 'turn' }, thinking ? 'They are thinking' : pos.inCheck() ? 'You are in check' : 'Your move'), !thinking && pos.inCheck() ? h('p', {}, checkReason(pos)) : castleTip()],
         actions(
           tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2),
           tool('danger', 'Danger check', startCheck, thinking || check || pos.turn !== game.side),
@@ -369,6 +390,13 @@ export function startApp({ root, workerSource, offline }) {
           : inCheck ? null : h('p', {}, 'Nothing can be taken for a gain right now, on either side.'),
         theirs.length ? h('p', { class: 'quiet' }, 'Before you take, look once more: a free piece can be a trap.') : null);
     }
+    // Shown on the first turn of a game when castling is possible, until the player has castled once.
+    function castleTip() {
+      const now = game.moves.length;
+      if (thinking || store.data.hasCastled || store.data.coach !== 'full' || (tipAt !== null && tipAt !== now) || !pos.legalMoves().some(isCastle)) return null;
+      tipAt = now;
+      return h('p', { class: 'tip' }, 'Tip: you can castle now. Move your king two squares toward a rook, and the rook jumps over it. It usually makes your king safer.');
+    }
     function coachNote() {
       if (!note || !speaksUp() || pos.inCheck()) return null;
       const { review, open: isShown, followed } = note;
@@ -422,7 +450,7 @@ export function startApp({ root, workerSource, offline }) {
       return choiceMade;
     }
     function play(m) {
-      if (pos.turn === game.side) note = null;
+      if (pos.turn === game.side) { note = null; if (isCastle(m)) store.data.hasCastled = true; }
       check = null;
       game.moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null;
       analyze(game.startFen, [...game.moves]);

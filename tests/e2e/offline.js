@@ -229,6 +229,32 @@ async function checkAccents(page) {
   await page.locator('.sq.mine').first().waitFor();
 }
 
+// Reported by a player: castling out of check did nothing and said nothing, which looked like a missing rule.
+async function checkRefused(page, checkFit) {
+  const inCheck = 'rnbqk2r/pppp2pp/5p1n/4p2Q/1bB5/2N1P1P1/P1PP1P1P/R1B1K1NR b KQkq - 0 6', reason = (words) => page.locator('.refused').getByText(words).waitFor({ timeout: 2000 });
+  const pick = async (from, to) => { await square(page, from).click(); await square(page, to).click(); };
+  await coachMoment(page, 'off', inCheck, null, null, { side: 1 });
+  await page.getByText('Their queen on h5 attacks your king.').waitFor();
+  assert.equal(await page.locator('.arrow.check').count(), 1);
+  await pick('e8', 'g8'); await reason("You can't castle while you are in check from their queen on h5.");
+  await checkFit(page, 'refused castling', '.refused'); await shot(page, 'phone-refused');
+  // The next tap clears it, and a piece that can't help says so when it is tapped.
+  await square(page, 'e8').click(); assert.equal(await page.locator('.refused').count(), 0);
+  await square(page, 'b8').click(); await reason("your knight can't stop that");
+  // Dragging counts as trying too.
+  const [a, b] = [await square(page, 'e8').boundingBox(), await square(page, 'h8').boundingBox()];
+  await page.mouse.move(a.x + 9, a.y + 9); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y + 9); await page.mouse.move(b.x + 9, b.y + 9); await page.mouse.up();
+  await reason("You can't castle while you are in check");
+  // Allowed: a tip the first time, the king onto the rook castles, and then the tip is gone for good.
+  await coachMoment(page, 'full', 'r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
+  await page.getByText('Tip: you can castle now.').waitFor(); await shot(page, 'phone-castle-tip');
+  await pick('e1', 'h1');
+  await square(page, 'g1, white king').waitFor(); await square(page, 'f1, white rook').waitFor();
+  await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('.tip').count(), 0);
+  console.log('A move that is not allowed says why, and the king castles onto its rook');
+}
+
 async function checkDanger(page, checkFit) {
   // White's queen on g4 can be taken by the knight; Black's rook on a5 is free.
   const fen = '4k3/8/5n2/r7/6Q1/8/3B4/4K3 w - - 0 1', open = () => coachMoment(page, 'off', fen);
@@ -563,4 +589,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkCoach, small(checkMated), checkAccents, small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
