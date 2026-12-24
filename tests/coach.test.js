@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Position, parsePgn } from '../src/chess.js';
+import { Position, moveToUci, parsePgn } from '../src/chess.js';
 import { Engine } from '../src/engine.js';
 import { reviewMove, explainStanding, hintsFor, describeMove, explainEnd } from '../src/coach.js';
 import { OPENINGS } from '../src/openings.js';
@@ -21,7 +21,7 @@ function review(fen, san) {
 // Each case: a known beginner mistake, the reason a coach should give, and words the text must contain.
 const MISTAKES = [
   ['moving a queen onto a guarded square', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'Qg4', null, null],
-  ['knight to a square a pawn covers', 'rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3', 'Nxe5', 'badtrade', /took a pawn \(1 point\).*lose the knight \(3 points\)/],
+  ['knight to a square a pawn covers', 'rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3', 'Nxe5', 'badtrade', /took a pawn.*lose a knight for a pawn, and a knight is worth about 3 pawns/],
   ['queen moved where it is taken for free', 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3', 'Qg4', 'hanging', /queen to g4.*knight can simply take it/],
   ['leaving an attacked bishop', 'rnbqkbnr/2pp1ppp/p7/1p2p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4', 'a3', 'ignored', /pawn was already attacking your bishop on c4/],
   ['removing the only defender', '4r1k1/5ppp/8/8/4N3/3K4/8/7R w - - 0 1', 'Kd4', null, null],
@@ -64,7 +64,7 @@ test('good moves say what they did', () => {
 
 test('"ahead" always has a reason', () => {
   const up = explainStanding(new Position('4k3/pppp4/8/8/8/8/PPPP4/R3K3 w - - 0 1'), 0, 600);
-  assert.match(up.text, /ahead because you have an extra rook, worth 5 points more/);
+  assert.match(up.text, /ahead because you have an extra rook\./);
   assert.ok(up.goal);
   const vague = explainStanding(new Position(), 0, 250);
   assert.equal(vague.fragile, true);
@@ -171,4 +171,32 @@ test('a finished game says why it ended, from the side of the player', () => {
   assert.deepEqual(end('R3k3/8/4K3/8/8/8/8/8 b - - 0 1', 0).slice(1), ['Your rook on a8 attacks their king. The red squares are covered, so there is nowhere to go.', 5]);
   assert.match(end('k7/2Q5/1K6/8/8/8/8/8 b - - 0 1', 0).join(' '), /^Stalemate, a draw They have no legal move.*far ahead/);
   assert.deepEqual(end('8/8/8/4k3/8/4K3/8/8 w - - 0 1', 0).slice(0, 2), ['A draw', 'Why it ended: not enough pieces left to checkmate.']);
+});
+
+// Reported by a player: the coach said "there was a way to win 1 point" and could not say how.
+test('a two-step idea is explained: chase the knight first, then take the loose pawn', () => {
+  const r = review('rnbqkbnr/ppp2ppp/8/3pp3/P5P1/5N2/1PPPPP1P/RNBQKB1R b KQkq - 0 1', 'f6');
+  assert.equal(r.why.title, 'There was a way to win a pawn');
+  assert.equal(r.why.text, 'You could play pawn to e4. It chases their knight away first. If you took the pawn on g4 straight away, that knight would take your pawn on e5. If the knight goes to d4, your bishop takes the pawn on g4, and nothing can take back.');
+  assert.deepEqual(r.best.slice(0, 3).map(moveToUci), ['e5e4', 'f3d4', 'c8g4']);
+});
+
+test('the coach speaks in pieces, not points, and never sends the player to a button in words', () => {
+  let seen = 0, state = 5;
+  const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+  for (let game = 0; game < 6; game++) {
+    const pos = new Position();
+    for (let i = 0; i < 40 && !pos.outcome(); i++) {
+      const legal = pos.legalMoves(), m = legal[Math.floor(random() * legal.length)];
+      const before = engine.search(pos, { nodes: 3000 });
+      pos.make(m);
+      const after = pos.outcome() ? { score: 0, pv: [] } : engine.search(pos, { nodes: 3000 });
+      pos.undo();
+      const { why, verdict, best } = reviewMove(pos, m, before, after), text = `${why.title} ${why.text}`;
+      assert.doesNotMatch(text, /\bpoints?\b|step through|below|undefined|null|NaN/i);
+      if (['slip', 'mistake', 'blunder'].includes(verdict)) { seen++; assert.ok(best.length, 'there is a better move to show'); }
+      pos.make(m);
+    }
+  }
+  assert.ok(seen > 30);
 });

@@ -6,7 +6,7 @@ import { Sound } from './sound.js';
 import { Brain } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, parseSquare } from './chess.js';
 import { replay } from './engine.js';
-import { reviewMove, explainStanding, hintsFor, describeMove, findIdea, trimLine, countMaterial, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, capital, HABITS, VERDICTS } from './coach.js';
+import { reviewMove, explainStanding, hintsFor, describeMove, findIdea, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, capital, HABITS, VERDICTS } from './coach.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, winChance, moveLoss, MAX_RATING } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
@@ -162,6 +162,15 @@ export function startApp({ root, workerSource, offline }) {
     const { covered, checkers, king } = explainEnd(pos, side);
     return { covered, arrows: checkers.map((from) => ({ from, to: king, kind: pos.turn === side ? 'bad' : 'best' })) };
   }
+  // Every line that backs up what the coach says about a move, so words never come without a way to see it.
+  // What the reason is about comes first.
+  function proofsOf({ review, m, base }) {
+    const bad = isBad(review), better = { label: 'Better move', title: 'The better move', kind: 'best', moves: review.best };
+    if (!bad && review.verdict !== 'okay') return review.reply.length && review.why.strong ? [{ label: 'How it works', title: 'How it works', kind: 'best', moves: [m, ...review.reply] }] : [];
+    if (!review.best.length || review.best[0] === m) return [];
+    if (review.why.side !== 'reply' || !review.reply.length) return [better];
+    return [{ label: 'What goes wrong', title: `After ${describeMove(base, m)}`, kind: 'bad', moves: [m, ...review.reply] }, better];
+  }
   // What happens if they take the offered piece, or ignore the threat. The engine works out the rest.
   async function followUpLine(base, m, first) {
     const next = base.clone(), side = base.turn;
@@ -268,16 +277,16 @@ export function startApp({ root, workerSource, offline }) {
     // note: the coach's view of the player's last move. While `answer` is set, the game waits for the player.
     let note = null, answer = null, line = null, following = false, turnId = 0;
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
-    let check = null, isOver = false;
+    let check = null, isOver = false, looking = false; // looking: a line about the last move is on the board, the game waits behind it
     const me = {
-      tab: 'play', close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !answer && !check && hint < 0 && !sheet.open,
+      tab: 'play', close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !looking && !answer && !check && hint < 0 && !sheet.open,
       leave: () => open(isOver ? summaryScreen(game) : setupScreen()), resign: () => finish(0, 'you resigned'),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
         pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.m)] >> 3 === game.side && pos.board[moveTo(note.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.m), verdict: note.review.verdict } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
         marks: hint >= 0 ? hints[hint].squares : [], arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
-      panel: () => (isOver ? [reason(explainEnd(pos, game.side)), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : check?.stage === 'spot' ? spotPanel() : [
+      panel: () => (isOver ? [reason(explainEnd(pos, game.side)), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
         hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? coachNote() ?? h('h2', { class: 'turn' }, thinking ? 'They are thinking' : pos.inCheck() ? 'You are in check' : 'Your move'),
         actions(
@@ -287,7 +296,7 @@ export function startApp({ root, workerSource, offline }) {
           moreButton()),
       ]),
       more: () => [
-        note ? h('section', {}, h('p', {}, badge(note.review.verdict), ` You played ${describeMove(note.base, note.m)}.`), reason(note.review.why)) : null,
+        note ? h('section', {}, h('p', {}, badge(note.review.verdict), ` You played ${describeMove(note.base, note.m)}.`), looks(), reason(note.review.why)) : null,
         h('section', {}, last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, materialLine(pos, game.side),
           h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.takebacks ? ' You used help, so this game will not change your level.' : ''}`)),
         game.moves.length ? moveList(game) : null,
@@ -297,7 +306,7 @@ export function startApp({ root, workerSource, offline }) {
       ],
     };
     // Ordinary moves pass without a word. The reason for them is still under More.
-    const speaksUp = () => isSpecial(note.review) || isBad(note.review) && note.review.why.tag !== 'subtle' || note.followed || following;
+    const speaksUp = () => isSpecial(note.review) || isBad(note.review) || note.followed || following;
     function lastWords() {
       const before = replay(game.startFen, game.moves.slice(0, -1));
       return describeMove(before, before.findUci(game.moves.at(-1)));
@@ -347,14 +356,26 @@ export function startApp({ root, workerSource, offline }) {
       const { review, m, base, open: isShown, followed } = note;
       return h('section', { class: 'note' },
         h('div', { class: 'row' }, h('p', {}, badge(review.verdict), ' ', h('strong', {}, following ? 'Look for the next step.' : followed ? 'That was the follow-up.' : review.why.title)), button(isShown ? 'Hide' : 'Why?', () => { note.open = !isShown; draw(me); toTop(); }, 'small')),
+        isShown ? looks() : null, // before the text, so a long reason can't push them out of view
         isShown ? h('p', {}, `You played ${describeMove(base, m)}. `, following || followed ? `${review.why.title}. ` : '', review.why.text) : null);
     }
+    const looks = () => { const proofs = proofsOf(note); return proofs.length ? h('div', { class: 'row looks' }, proofs.map((proof) => button(proofs.length === 1 ? `Show ${proof.title.charAt(0).toLowerCase()}${proof.title.slice(1)}` : proof.label, () => look(proof), line?.label === proof.title ? 'on' : ''))) : null; };
+    // Plays a line about the last move, even after the computer has answered. The game itself does not change.
+    function look({ title, kind, moves }) {
+      if (!isBad(note.review) && note.review.verdict !== 'okay') { game.takebacks++; store.save(); } // it gives the plan away
+      sheet.close(); line?.stop();
+      line = new LinePlayer({ start: note.base.clone(), moves, side: game.side, label: title, kind, onChange: () => draw(me) });
+      looking = !answer;
+      line.play(); toTop();
+    }
+    function stopLooking() { line?.stop(); line = null; looking = false; draw(me); }
     // The game stops here until the player picks what to do.
     function bigMoment() {
       const { review, m, base, revealed } = note, bad = isBad(review);
       const title = { brilliant: 'Brilliant move!', great: 'Great move!', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
       return [
         ...(revealed ? [h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`), reason(review.why)] : [h('h2', {}, title), h('p', {}, `You played ${describeMove(base, m)}. `, bad ? 'Can you see what they can do now?' : 'Can you see why it works, and what comes next?')]),
+        revealed && bad ? looks() : null,
         line?.render(),
         actions(bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
           revealed ? null : button('Show me why', reveal), bad ? button('Play on', () => answer('on')) : null),
@@ -365,9 +386,10 @@ export function startApp({ root, workerSource, offline }) {
       note.revealed = true;
       if (!bad) { game.takebacks++; store.save(); }
       draw(me); toTop();
+      if (bad) { const [proof] = proofsOf(note); return proof && look(proof); }
       const moves = review.bait ? await followUpLine(base, m, review.bait) : [m, ...review.reply];
       if (!isOpen(me) || id !== turnId || !answer || moves.length < 2) return;
-      line = new LinePlayer({ start: base.clone(), moves, side: game.side, label: bad ? 'What can happen now' : review.bait ? 'If they take it' : 'How it works', kind: bad ? 'bad' : 'best', onChange: () => draw(me) });
+      line = new LinePlayer({ start: base.clone(), moves, side: game.side, label: review.bait ? 'If they take it' : 'How it works', kind: 'best', onChange: () => draw(me) });
       line.play();
     }
     // Judges the player's last move. Resolves to 'on', 'follow' or 'back' once the game may continue.
@@ -439,17 +461,14 @@ export function startApp({ root, workerSource, offline }) {
       store.save();
       if (why === 'you resigned') return open(game.moves.length >= 2 ? summaryScreen(game) : setupScreen());
       // The last move and the final board stay up until the player moves on.
-      isOver = true; thinking = false; note = null; check = null; hint = -1; sheet.close();
+      isOver = true; looking = false; line?.stop(); line = null; thinking = false; note = null; check = null; hint = -1; sheet.close();
       say(explainEnd(pos, game.side).title);
       draw(me); toTop();
     }
     return me;
   }
 
-  function materialLine(pos, side) {
-    const total = countMaterial(pos), lead = total[side] - total[side ^ 1];
-    return h('p', { class: 'material' }, lead === 0 ? 'Pieces are level.' : `${lead > 0 ? 'You are' : 'They are'} ${Math.abs(lead)} ${Math.abs(lead) === 1 ? 'point' : 'points'} ahead in pieces.`);
-  }
+  const materialLine = (pos, side) => h('p', { class: 'material' }, materialText(pos, side));
 
   function moveList(game, current = -1, pick = null, highlights = []) {
     const kindAt = new Map(highlights.map((x) => [x.ply, x.kind]));
@@ -639,8 +658,8 @@ export function startApp({ root, workerSource, offline }) {
       if (!review) return;
       if (stage !== 'right') grade(false);
       line?.stop(); stage = 'why';
-      lines = [lineFor(review, original), review.best.length ? makeLine('The better move', 'best', review.best) : null].filter(Boolean);
-      line = review.why.side === 'best' ? lines.at(-1) : lines[0];
+      lines = proofsOf({ review, m: original, base }).map(({ title, kind, moves }) => makeLine(title, kind, moves));
+      line = lines[0];
       line?.play();
       draw(me);
     }
@@ -723,9 +742,7 @@ export function startApp({ root, workerSource, offline }) {
         h('p', {}, badge(review.verdict), ` You played ${describeMove(base, m)}.`), reason(review.why),
         h('div', { class: 'row looks' },
           bad ? button('Try it yourself', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to the game', withLead: false }))) : null,
-          bad && review.reply.length ? button('What goes wrong', () => makeLine('After your move', 'bad', start(), [m, ...review.reply])) : null,
-          bad && review.best.length ? button('Better move', () => makeLine('The better move', 'best', start(), review.best)) : null,
-          !bad && review.reply.length && review.why.strong ? button('Show how it works', () => makeLine('What happens next', 'best', start(), [m, ...review.reply])) : null,
+          proofsOf({ review, m, base }).map(({ label, title, kind, moves }) => button(label, () => makeLine(title, kind, start(), moves))),
           review.bait ? button('What if they take it?', () => followUp(review.bait, 'If they take it')) : null,
           review.threat ? button('What if they ignore it?', () => followUp(PASS, 'If they ignore it')) : null));
     }
@@ -734,7 +751,7 @@ export function startApp({ root, workerSource, offline }) {
       const pv = trimLine(after, game.scores[ply + 1].pv, game.side), idea = loss >= 10 && pv.length ? findIdea(after, pv, "your opponent's") : null;
       if (after.outcome()) return h('div', { class: 'stack' }, h('p', {}, text), reason(explainEnd(after, game.side)));
       if (loss < 10 || !pv.length) return h('p', {}, text);
-      return h('div', { class: 'stack' }, h('p', {}, text), reason({ title: 'This gives you a chance', text: idea ? `You can answer with ${describeMove(after, pv[0])}. ${idea.text}` : `The strongest answer is ${describeMove(after, pv[0])}. I can't name a simple pattern, so step through the line to see what it does.` }),
+      return h('div', { class: 'stack' }, h('p', {}, text), reason({ title: 'This gives you a chance', text: idea ? `You can answer with ${describeMove(after, pv[0])}. ${idea.text}` : `The strongest answer is ${describeMove(after, pv[0])}. I can't name a simple pattern, so watch the moves to see what it does.` }),
         button('Show the chance', () => makeLine('Your chance', 'best', after.clone(), pv)));
     }
     return me;
@@ -804,7 +821,8 @@ export function startApp({ root, workerSource, offline }) {
         if (moveLoss(before.score, -after.score) >= 10) {
           const base = replay(startFen, now.slice(0, -1)), m = base.findUci(now.at(-1));
           slip = reviewMove(base, m, before, after); stage = 'slip'; sound.play('wrong');
-          line = new LinePlayer({ start: base, moves: [m, ...slip.reply], side, label: 'After your move', kind: 'bad', onChange: () => draw(me) });
+          const { title, kind, moves: shown } = proofsOf({ review: slip, m, base })[0] ?? { title: 'After your move', kind: 'bad', moves: [m, ...slip.reply] };
+          line = new LinePlayer({ start: base, moves: shown, side, label: title, kind, onChange: () => draw(me) });
           line.play();
           return;
         }

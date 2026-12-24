@@ -1,7 +1,7 @@
 // Plays a line of moves out on the board, step by step, with each step in words.
 import { h, button } from './dom.js';
 import { moveFrom, moveTo } from './chess.js';
-import { describeMove, countMaterial } from './coach.js';
+import { describeMove, winnings } from './coach.js';
 
 const STEP_MS = 1100;
 export const PASS = 0;
@@ -19,11 +19,10 @@ export class LinePlayer {
       this.words.push(m === PASS ? `${who === 'You' ? 'You do' : 'They do'} something else` : `${who === 'You' ? 'You' : 'They'}: ${describeMove(pos, m)}`);
       playOn(pos, m);
     }
-    const end = countMaterial(pos), mate = pos.inCheck() && !pos.legalMoves().length;
+    const end = pos.clone(), mate = pos.inCheck() && !pos.legalMoves().length;
     this.matedSide = mate ? pos.turn : null;
     for (let i = 0; i < moves.length; i++) pos.undo();
-    const begin = countMaterial(pos);
-    this.change = end[side] - end[side ^ 1] - (begin[side] - begin[side ^ 1]);
+    this.won = winnings(pos, end, side); this.lost = winnings(pos, end, side ^ 1);
   }
 
   position() {
@@ -55,9 +54,7 @@ export class LinePlayer {
 
   result() {
     if (this.matedSide !== null) return this.matedSide === this.side ? 'You are checkmated.' : 'You checkmate them.';
-    if (this.change === 0) return 'Nobody comes out ahead in pieces.';
-    const n = Math.abs(this.change), amount = n === 1 ? '1 point' : `${n} points`;
-    return this.change > 0 ? `You come out ${amount} up.` : `You come out ${amount} down.`;
+    return this.won ? `You win ${this.won}.` : this.lost ? `You lose ${this.lost}.` : 'The pieces stay level.';
   }
 
   render() {

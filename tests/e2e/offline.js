@@ -127,14 +127,14 @@ async function playAndReview(page, label) {
 }
 
 // Starts from a set position with White to move, plays one move, and leaves the coach to react.
-async function coachMoment(page, coach, startFen, from, to, opponent = 300) {
-  await page.evaluate(([fen, setting, level]) => {
+async function coachMoment(page, coach, startFen, from, to, { opponent = 300, side = 0 } = {}) {
+  await page.evaluate(([fen, setting, level, color]) => {
     const data = JSON.parse(localStorage.getItem('better-chess'));
     data.coach = setting;
-    data.current = { id: 'coach', date: 1, startFen: fen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: level, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
+    data.current = { id: 'coach', date: 1, startFen: fen, moves: [], side: color, kind: 'play', feel: 'challenging', opponent: level, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
     localStorage.setItem('better-chess', JSON.stringify(data));
     Storage.prototype.setItem = () => {}; // a review still running must not save over this before the reload
-  }, [startFen, coach, opponent]);
+  }, [startFen, coach, opponent, side]);
   await page.reload();
   if (from) await move(page, from, to);
 }
@@ -159,7 +159,7 @@ async function checkPhoneFit(page, label, text) {
 // Now the move plays out, the board stays, and the walk-through ends on that same move.
 async function checkMated(page, checkFit) {
   // The strongest opponent never misses a checkmate in one.
-  await coachMoment(page, 'off', 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2', 'g4', 1655);
+  await coachMoment(page, 'off', 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2', 'g4', { opponent: 1655 });
   await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor();
   assert.ok(await page.locator('.board').isVisible());
   assert.equal(await page.locator('.sq.check').count(), 1);
@@ -174,6 +174,31 @@ async function checkMated(page, checkFit) {
   assert.equal(await page.locator('.sq.covered').count(), 1);
   assert.equal(await page.locator('.arrow.bad').count(), 1);
   console.log('After checkmate the final board stays up, and the walk-through ends on it');
+}
+
+// Reported by a player: the coach said a pawn could be won, and there was nothing to tap to see how.
+async function checkShowMe(page, checkFit) {
+  await coachMoment(page, 'full', 'rnbqkbnr/ppp2ppp/8/3pp3/P5P1/5N2/1PPPPP1P/RNBQKB1R b KQkq - 0 1', 'f7', 'f6', { side: 1 });
+  await page.locator('.panel').getByText('There was a way to win a pawn').waitFor();
+  await page.locator('.sq.mine').first().waitFor(); // the computer has answered already
+  const pieces = () => page.locator('.sq').evaluateAll((all) => all.map((el) => el.getAttribute('aria-label')).sort().join());
+  const before = await pieces();
+  await tap(page, 'Why?');
+  await page.getByText('It chases their knight away first.').waitFor();
+  await checkFit(page, 'the way to see it', '.note .looks');
+  await shot(page, 'phone-why');
+  await tap(page, 'Better move');
+  await checkFit(page, 'better move', '.line h3');
+  await page.locator('.line .result.shown').getByText('You win a pawn.').waitFor();
+  assert.ok(await square(page, 'g4, black bishop').isVisible(), 'the better move is played out on the board');
+  await shot(page, 'phone-better');
+  await tap(page, 'Back to the game');
+  assert.equal(await pieces(), before, 'the game itself has not changed');
+  assert.doesNotMatch(await readMore(page), HELPED);
+  await openMore(page); await page.locator('dialog').getByRole('button', { name: 'Better move' }).click(); // the same from the More sheet
+  await page.locator('.line h3').waitFor(); await tap(page, 'Back to the game');
+  await move(page, 'a7', 'a6');
+  console.log('A better move can be played out on the board, even after the computer has answered');
 }
 
 async function checkDanger(page, checkFit) {
@@ -499,4 +524,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkCoach, small(checkMated), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkCoach, small(checkMated), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
