@@ -45,7 +45,7 @@ export const STEPS = [
   { id: 'escape-take', part: 'Check', kind: 'escape', board: '6k1/5ppp/8/8/7B/8/6PP/4r2K', title: 'Check again. Take it!', text: 'Your bishop can take the rook.', done: 'Taking the attacker is the second way out.' },
   { id: 'escape-block', part: 'Check', kind: 'escape', board: '6k1/5ppp/8/8/3B4/8/6PP/4r2K', title: 'And again. Block it!', text: 'Put your bishop in between.', done: 'Run, take or block. Those are the only three.' },
   { id: 'mate', part: 'Checkmate', kind: 'mate', board: '6k1/5ppp/8/8/8/8/5PPP/3R2K1', title: 'Check with no way out', text: 'That is checkmate, and it wins the game. Try it with your rook.', done: 'It can’t run, take or block. You win!' },
-  { id: 'mate-guard', part: 'Checkmate', kind: 'mate', board: '6k1/5p1p/5P1Q/8/8/8/5PPP/6K1', title: 'Checkmate with the queen', text: 'Go right up to the king, on a square your pawn guards.', done: 'The pawn guards the queen, so the king can’t take her.' },
+  { id: 'mate-guard', part: 'Checkmate', kind: 'mate', board: '6k1/5p1p/5P1Q/8/8/8/5PPP/6K1', title: 'Now with your queen', text: 'Go right up to the king, on a square your pawn guards.', done: 'The pawn guards the queen, so the king can’t take her.' },
   { id: 'finish', part: 'Your win', kind: 'finish', board: '8/8/4k3/R7/1R6/8/5PPP/6K1', title: 'Now win one yourself', text: 'One rook holds a row. The other gives check on the next. Then swap.', done: 'Row by row, right to the edge. That was all you!' },
 ];
 export const PARTS = [...new Set(STEPS.map(({ part }) => part))];

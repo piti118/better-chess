@@ -68,14 +68,17 @@ export const drawFace = (mood) => {
 };
 
 export class Cast {
-  constructor() { this.el = h('div', { class: 'cast', 'aria-hidden': 'true' }); }
-  // `power` is how much happened, from 1 to 3.
-  // `other` is the rival's picture, for the checkmate scene, where both share the page.
-  show(mood, power = 1, other = '') {
-    if (mood !== this.mood || other !== this.other) {
-      this.mood = mood; this.other = other; this.el.className = `cast mood-${mood} power-${power}`;
-      this.el.innerHTML = `${drawFace(mood)}<i class="tail"></i><div class="beside">${other}</div>`;
-    }
+  constructor() {
+    this.face = h('div', { class: 'pon' }); this.beside = h('div', { class: 'beside' });
+    this.el = h('div', { class: 'cast', 'aria-hidden': 'true' }, this.beside, this.face, h('i', { class: 'tail' }));
+  }
+  // `power` is how much happened, from 1 to 3. `other` is the rival's picture, for screens where both share the page.
+  // `speaker` is 'coach' or 'rival': whoever talks is large, and the balloon points at them.
+  show(mood, { power = 1, other = '', speaker = 'coach' } = {}) {
+    this.el.className = `cast mood-${mood} power-${power} by-${speaker}`;
+    if (mood !== this.mood) this.face.innerHTML = drawFace(mood);
+    if (other !== this.other) this.beside.innerHTML = other;
+    this.mood = mood; this.other = other;
     return this.el;
   }
 }

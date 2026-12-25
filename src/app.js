@@ -9,7 +9,8 @@ import { CapturedRow } from './captured.js';
 import { reducedMotion } from './drama.js';
 import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
 import { feelingsOf } from './feelings.js';
-import { LOOKS, wearLook, playMate, playAccent, playCutIn, lookSounds } from './looks.js';
+import { rivalWords, isUpset } from './banter.js';
+import { LOOKS, hasCharacters, wearLook, playMate, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
@@ -31,6 +32,7 @@ const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 const LEAD_MOVES = 5; // how many moves before a mistake are played back as a reminder
 const REACT_MS = 2400, GLANCE_MS = 1100; // how long the faces react to a move, and look at it
 const GENTLE_QUIET = 8; // half-moves between two stops by the coach in a gentle game
+const UPSET_PAUSE_MS = 1300, FACE_HEIGHT = 58; // time to read what an upset rival says; less room than this and the faces stay away, like in comic.css
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
 export function startApp({ root, workerSource, offline }) {
@@ -71,6 +73,9 @@ export function startApp({ root, workerSource, offline }) {
   // Text that runs on behind the buttons fades out, with an arrow to get to the rest.
   const showReadMore = () => panel.classList.toggle('has-more', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 6);
   panel.addEventListener('scroll', showReadMore, { passive: true }); new ResizeObserver(showReadMore).observe(panel);
+  // With room for both, the rival stands beside the coach instead of in the header.
+  const showDuet = () => root.classList.toggle('duet', Boolean(cast.other) && cast.el.isConnected && cast.el.clientHeight > FACE_HEIGHT);
+  new ResizeObserver(showDuet).observe(cast.el);
   root.replaceChildren(h('header', {}, leaveButton, rival.el, h('h1', {}, 'Better Chess'), where, captured.el, captured.note, nav, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), sheet, live);
   let screen = null;
 
@@ -121,26 +126,31 @@ export function startApp({ root, workerSource, offline }) {
     root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave));
     where.textContent = screen.where?.() ?? '';
     let view = screen.view();
-    const isChecked = view.canMove && view.pos.inCheck(), rule = view.canMove && refusal?.key === view.pos.fen() ? refusal.rule : null;
+    const isChecked = view.canMove && view.pos.inCheck(), rule = refusedRule(view);
     if (rule) view = { ...view, marks: rule.squares.map(squareName), arrows: rule.arrows.map(attack) };
     else if (isChecked) view = { ...view, arrows: [...checkArrows(view.pos).map(attack), ...(view.arrows ?? [])] };
     board.set(view);
     captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side);
+    drawWords(rule);
+    if (sheet.open && isMoreOpen) fill(more, screen.more());
+  }
+  const refusedRule = (view) => (view.canMove && refusal?.key === view.pos.fen() ? refusal.rule : null);
+  // The words and the faces, without touching the board.
+  function drawWords(rule = refusedRule(screen.view())) {
     const notices = [];
     if (!store.saves) notices.push(h('p', { class: 'notice' }, "This device won't let the app save. Your progress will be lost when you close it."));
     if (offline.update) notices.push(h('p', { class: 'notice' }, 'A new version is ready. Your progress is saved. ', button('Update now', offline.update, 'small')));
     const elements = screen.panel();
     // The reason stands in for the text; the buttons stay.
-    fill(panel, arrange([screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements])); // a notice never interrupts a game
+    fill(panel, arrange([screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements], rule)); // a notice never interrupts a game
     if (screen.leave) panel.querySelector('.actions')?.append(readMore);
-    showReadMore();
-    if (sheet.open && isMoreOpen) fill(more, screen.more());
+    showReadMore(); showDuet();
   }
   // A screen with an opponent has feelings(): how the coach and the rival look. Other screens only have a mood().
-  function showFaces() {
+  function showFaces(isRefused = false) {
     const { coach, rival: other } = screen.feelings?.() ?? { coach: { mood: screen.mood?.() ?? 'calm' } };
     rival.show(other && screen.form, other?.mood, other?.power);
-    return cast.show(coach.mood, coach.power, other && screen.form ? drawRival(screen.form, other.mood) : '');
+    return cast.show(coach.mood, { power: coach.power, other: other && screen.form ? drawRival(screen.form, other.mood) : '', speaker: !isRefused && screen.rivalSays?.() ? 'rival' : 'coach' });
   }
   // Both glance at the square of the last move, and look back a moment later.
   function glanceAt(square) {
@@ -155,8 +165,8 @@ export function startApp({ root, workerSource, offline }) {
   }
   // Puts loose text together so a look can draw a balloon around it, and gives the coach's face its place:
   // above the buttons while playing, beside the title everywhere else.
-  function arrange(content) {
-    const face = showFaces(), elements = content.flat(3).filter(Boolean);
+  function arrange(content, rule = null) {
+    const face = showFaces(Boolean(rule)), elements = content.flat(3).filter(Boolean);
     if (!screen.leave) {
       const at = elements.findIndex((el) => el.tagName === 'H2');
       return at < 0 ? elements : elements.toSpliced(at, 1, h('div', { class: 'banner' }, elements[at], face));
@@ -414,18 +424,25 @@ export function startApp({ root, workerSource, offline }) {
       tab: 'play', side: game.side, close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !looking && !answer && !check && hint < 0 && !sheet.open,
       form: RIVAL_FORMS.includes(game.feel) ? game.feel : null,
       feelings: () => {
-        const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && speaksUp());
+        const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && hasRemark());
         return { rival: both.rival, coach: isOver ? both.coach : check || hint >= 0 ? { mood: 'think' } : isTalking ? { mood: moodOf(note.review.verdict) } : both.coach };
+      },
+      // The rival talks while it is his turn and right after he took something. The coach's words always go first.
+      rivalSays: () => {
+        const isCoachBusy = isOver || answer || looking || check || hint >= 0 || hasRemark() || lessonTip();
+        if (!me.form || !hasCharacters() || isCoachBusy || (!thinking && (pos.inCheck() || settledPly === pos.ply))) return null;
+        return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
       leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())), resign: () => finish(0, 'you resigned'),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
-        pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
+        pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
         marks: hint >= 0 ? hints[hint].squares : [], arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
       panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
-        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? coachNote() ?? [h('h2', { class: 'turn' }, thinking ? 'They are thinking' : pos.inCheck() ? 'You are in check' : 'Your move'), !thinking && pos.inCheck() ? h('p', {}, checkReason(pos)) : lessonTip() ?? castleTip()],
+        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? (!thinking && pos.inCheck() ? [h('h2', { class: 'turn' }, 'You are in check'), h('p', {}, checkReason(pos)), coachNote()]
+          : coachNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), lessonTip() ?? castleTip()]),
         actions(
           tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2),
           tool('danger', 'Danger check', startCheck, thinking || check || pos.turn !== game.side),
@@ -445,8 +462,15 @@ export function startApp({ root, workerSource, offline }) {
     // The way out of a game that has started. Saving is one tap, giving up takes two, and a double tap on Resign lands on Keep playing.
     const leaving = () => [h('h2', {}, 'Leave this game?'), button('Save it for later', () => open(setupScreen()), 'main wide'),
       button('Resign', () => openSheet('Resign?', [h('h2', {}, 'Resign?'), h('p', {}, 'This ends the game as a loss. Then we can go over it together.'), button('Yes, resign', me.resign, 'wide'), button('Keep playing', () => sheet.close(), 'main wide')]), 'wide')];
-    // Ordinary moves pass without a word. The reason for them is still under More.
-    const speaksUp = () => isSpecial(note.review) || isBad(note.review) || note.followed || following;
+    // Ordinary moves pass without a word. The reason for them is under More, and behind the mark on the board.
+    const speaksUp = () => isSpecial(note.review) || isDrop(note.review) || note.followed || following;
+    // A remark about the player's move stays until their next move, whatever the computer answers.
+    const hasRemark = () => Boolean(note && (speaksUp() || note.asked));
+    function askWhy() {
+      note.open = note.asked = !note.open;
+      hint = -1; check = null;
+      draw(me); toTop();
+    }
     function lastWords() {
       const before = replay(game.startFen, game.moves.slice(0, -1));
       return describeMove(before, before.findUci(game.moves.at(-1)));
@@ -506,7 +530,7 @@ export function startApp({ root, workerSource, offline }) {
       return h('p', { class: 'tip' }, 'Tip: you can castle now. Move your king two squares toward a rook, and the rook jumps over it. It usually makes your king safer.');
     }
     function coachNote() {
-      if (!note || !speaksUp() || pos.inCheck()) return null;
+      if (!hasRemark()) return null;
       const { review, open: isShown, followed } = note;
       const title = following ? 'Look for the next step.' : followed ? 'That was the follow-up.' : review.why.title;
       return coachLine(review, { ...told(), title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
@@ -571,7 +595,7 @@ export function startApp({ root, workerSource, offline }) {
       next();
       const { ply } = pos;
       if (!isOver) glanceAt(moveTo(m));
-      setTimeout(() => { if (isOpen(me) && pos.ply === ply && !isOver) { settledPly = ply; showFaces(); } }, REACT_MS);
+      setTimeout(() => { if (isOpen(me) && pos.ply === ply && !isOver) { settledPly = ply; drawWords(); } }, REACT_MS);
     }
     async function next() {
       const end = pos.outcome();
@@ -585,7 +609,7 @@ export function startApp({ root, workerSource, offline }) {
       draw(me);
       const [m] = await Promise.all([
         brain.run({ kind: 'play', startFen: game.startFen, moves: [...game.moves], skill: isGentle ? GENTLE : skillForRating(game.opponent) }, true),
-        new Promise((done) => setTimeout(done, BOT_PAUSE_MS)),
+        new Promise((done) => setTimeout(done, me.rivalSays() && isUpset(me.feelings().rival.mood) ? UPSET_PAUSE_MS : BOT_PAUSE_MS)),
       ]);
       if (!isOpen(me) || id !== turnId) return;
       thinking = false;

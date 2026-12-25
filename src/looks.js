@@ -6,7 +6,7 @@ import { COMIC_SOUNDS } from './comic-sounds.js';
 import { CLASSIC_SOUNDS } from './sound.js';
 import { DEFAULT_LOOK } from './store.js';
 
-const COMIC = { style: 'comic', sounds: COMIC_SOUNDS, Scene: ComicScene, slide: comicSlide, accent: comicAccent, cutIn: comicCutIn };
+const COMIC = { style: 'comic', sounds: COMIC_SOUNDS, Scene: ComicScene, slide: comicSlide, accent: comicAccent, cutIn: comicCutIn, hasCharacters: true };
 export const LOOKS = {
   sky: { name: 'Clear sky', note: 'Blue, with a yellow sun', page: ['#d3eeff', '#0f1b3d'], colors: 'sky', ...COMIC },
   festival: { name: 'Festival', note: 'Violet, pink and gold', page: ['#ffe0f0', '#1c0d36'], colors: 'festival', ...COMIC },
@@ -24,6 +24,7 @@ export function wearLook(name) {
   if (worn.colors) dataset.colors = worn.colors; else delete dataset.colors;
   document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = worn.page[i]; });
 }
+export const hasCharacters = () => Boolean(current().hasCharacters);
 export const playMate = (options) => new (current().Scene)(options);
 export const lookSounds = () => current().sounds;
 export const slideIn = (board, svg, m) => { if (!reducedMotion()) current().slide(board, svg, m); };

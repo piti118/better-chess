@@ -33,7 +33,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .sq.star::before{content:"";position:absolute;inset:14%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 6l13 29 32 4-24 21 7 32-28-16-28 16 7-32L5 39l32-4z' fill='%23ffd02e' stroke='%2314293b' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 .sq.star::after{display:none}.games.parts{max-height:none}
 .sq:focus-visible{outline-offset:-4px;outline-color:#0b62a8;z-index:1}
-.labels span{position:absolute;pointer-events:none;color:#14293b;font-size:clamp(10px,1.6vmin,13px);font-weight:700;line-height:1;opacity:.75}.labels .rank{left:.6%;top:calc(var(--i)*12.5% + .7%)}.labels .file{right:calc((7 - var(--i))*12.5% + .6%);bottom:.7%}
+.labels span{position:absolute;pointer-events:none;color:light-dark(#14293bbf,#050d13);font-size:clamp(10px,1.6vmin,13px);font-weight:700;line-height:1}.labels .rank{left:.6%;top:calc(var(--i)*12.5% + .7%)}.labels .file{right:calc((7 - var(--i))*12.5% + .6%);bottom:.7%}
 .pc{display:block;width:100%;height:100%;padding:4%;pointer-events:none;position:relative}.pc.dragging{z-index:5}
 .sq:has(.dragging){z-index:6}.grid:has(.dragging){overflow:visible}
 .w .p{fill:#fff;stroke:#14293b;stroke-width:4;stroke-linejoin:round}.b .p{fill:#14293b;stroke:#14293b;stroke-width:4;stroke-linejoin:round}
@@ -45,7 +45,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .panel{background:var(--card);border-radius:18px;padding:20px;display:grid;gap:14px;align-content:start}
 .btn{display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--line);background:none;border-radius:12px;min-height:44px;padding:8px 16px;font-weight:700;text-align:center;cursor:pointer}
 .btn:hover{border-color:var(--key)}.btn.main{background:var(--key);color:var(--on-key);border-color:var(--key)}.btn.wide{width:100%;min-height:52px}.btn.small{padding:6px 12px}
-.btn.off{opacity:.4;pointer-events:none}.btn.on{border-color:var(--key)}
+.btn.off{opacity:.5;pointer-events:none}.btn.on{border-color:var(--key)}
 .row,.tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stack{display:grid;gap:8px;justify-items:start}.stack .wide{justify-self:stretch}.choice strong{font-size:15px;overflow-wrap:normal}.steps{justify-content:space-between}
 .actions{position:sticky;bottom:0;z-index:2;background:var(--card);padding:8px 0;margin:-8px 0;flex-wrap:nowrap}.actions .btn{padding:8px 12px;line-height:1.2}
 .quiet,.offline{color:var(--soft);font-size:14px}.goal{font-size:15px}
@@ -56,7 +56,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .badge{display:inline-block;border-radius:8px;padding:2px 9px;font-weight:700;font-size:14px;background:light-dark(#dcecf6,#2b4d64)}
 .badge.blunder,.badge.mistake{background:light-dark(#c93a1b,#ff8463);color:light-dark(#fff,#14293b)}.badge.slip,.badge.hard{background:#ffd666;color:#14293b}.badge.best{background:light-dark(#0b62a8,#7cc4f5);color:light-dark(#fff,#14293b)}
 .badge.great{background:light-dark(#0b62a8,#7cc4f5);color:light-dark(#fff,#14293b)}.badge.brilliant{background:light-dark(#0a7a78,#5fe0d3);color:light-dark(#fff,#14293b)}
-.stamp{position:absolute;transform:translate(-50%,-50%);min-width:26px;height:26px;padding:0 4px;border-radius:13px;display:grid;place-items:center;font-size:15px;line-height:1;font-weight:800;color:#fff;background:#0b62a8;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:3}.stamp[hidden]{display:none}
+.stamp{position:absolute;border:0;opacity:1;transform:translate(-50%,-50%);min-width:26px;height:26px;padding:0 4px;border-radius:13px;display:grid;place-items:center;font-size:15px;line-height:1;font-weight:800;color:#fff;background:#0b62a8;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:3}.stamp[hidden]{display:none}
+.stamp:enabled{pointer-events:auto;cursor:pointer}.grid:has(.selected)~.stamp{pointer-events:none}
 .stamp.brilliant{background:#0a7a78}.stamp.good,.stamp.okay,.stamp.book{background:#47606f}.stamp.slip,.stamp.hard{background:#ffd666;color:#14293b}.stamp.mistake,.stamp.blunder{background:#c93a1b}
 .note{display:grid;gap:8px}.note .row{flex-wrap:nowrap;justify-content:space-between}
 .why{display:grid;gap:6px}.why h2{font-size:22px}
@@ -81,7 +82,7 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 /* While playing: a way out, the board, what matters now, and a row of tools. Nothing else, and the board never moves. */
 .leave{border:0;background:none;width:44px;height:44px;padding:10px;margin-left:-10px;border-radius:22px;color:var(--soft)}.where{color:var(--soft);font-size:15px;font-weight:600;flex:0 0 auto;max-width:62%}
 .icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.i-more{stroke-width:4}
-.tool{flex:1 1 auto;border:0;background:none;min-height:56px;padding:6px 2px;border-radius:12px;display:grid;gap:3px;justify-items:center;align-content:center;color:var(--soft);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}.tool.off{opacity:.4;cursor:default}
+.tool{flex:1 1 auto;border:0;background:none;min-height:56px;padding:6px 2px;border-radius:12px;display:grid;gap:3px;justify-items:center;align-content:center;color:var(--soft);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}.tool.off{opacity:.5;cursor:default}
 #app:not(.focus) :is(.leave,.where){display:none}
 .focus :is(h1,nav,.sound){display:none}
 #app.focus{height:100vh;height:100dvh;min-height:0}.focus header{padding:4px 0}/* As tall as the board, so the tools sit level with its lower edge however big the window is. */
@@ -95,7 +96,7 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 .arrow.check{stroke:#ff5a36;opacity:.75}.arrow.check .head{fill:#ff5a36}
 /* Pieces taken: theirs above, yours below. It squeezes together rather than push the header wider. */
 header{position:relative}.tally{border:0;background:none;min-height:44px;padding:2px 0 2px 8px;margin-left:auto;display:grid;align-content:center;justify-items:end;flex:0 1 auto;color:var(--soft)}.tally[hidden]{display:none}
-.tally{gap:2px}.tally .row{flex-wrap:nowrap;justify-content:end;gap:0;height:20px;max-width:100%}.tally .set{display:flex;min-width:0;background:light-dark(#d5e4ee,#8299a9);border-radius:6px;padding:1px 9px 1px 5px}.tally i{flex:0 1 13px;min-width:2px;height:18px}.tally .again{flex-basis:8px}.tally svg{width:18px;height:18px;padding:0;margin-left:-2px}.tally b{font-size:13px;margin-left:7px;flex:none}
+.tally{gap:2px}.tally .row{flex-wrap:nowrap;justify-content:end;gap:0;height:20px;max-width:100%}.tally .set{display:flex;min-width:0;background:light-dark(#d5e4ee,#8299a9);border-radius:6px;padding:1px 9px 1px 5px}.tally i{flex:0 1 auto;width:13px;min-width:2px;height:18px}.tally .again{width:8px}.tally svg{width:18px;height:18px;padding:0;margin-left:-2px}.tally b{font-size:13px;margin-left:7px;flex:none}
 .tally-note{position:absolute;right:0;top:calc(100% - 2px);z-index:9;width:min(320px,100%);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;box-shadow:0 6px 20px #0006}.focus header .tally-note{right:0}
 .looks{gap:6px;width:100%}.looks .btn{flex:1 1 auto;padding:8px 6px;font-size:14px;white-space:nowrap}
 .sheet{width:min(100%,460px);max-height:min(86vh,760px);max-height:min(86dvh,760px);border:0;border-radius:20px;padding:0;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}.sheet::backdrop{background:#06121ca0}
