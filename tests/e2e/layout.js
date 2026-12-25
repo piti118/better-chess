@@ -136,6 +136,7 @@ const journeys = [
     assert.equal(await page.locator('.arrow.check').count(), 1);
     await look(page, 'long reason');
     await page.setViewportSize({ width: 430, height: 745 });
+    await page.waitForTimeout(400); // the arrow shows once the new size has settled
     const arrow = page.getByRole('button', { name: 'Read the rest' });
     for (let i = 0; i < 6 && await arrow.isVisible(); i++) { await arrow.click(); await page.waitForTimeout(400); }
     const [text, bar] = await page.evaluate(() => [document.querySelector('.why').getBoundingClientRect().bottom, document.querySelector('.actions').getBoundingClientRect().top]);

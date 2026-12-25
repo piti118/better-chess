@@ -645,9 +645,12 @@ export const EXPLAINS = 0.4;
 const MOST_SHOWN = 900;
 const clamp = (score) => Math.max(-1500, Math.min(1500, score));
 
-// A drop that needs a real reason: a mistake or worse, or a whole piece in a game that is decided anyway.
+// A drop that needs a real reason: one that shows on the graph, or a whole piece in a game that is decided anyway.
+// It sits well above the limit for a mistake. Two looks at the same move differ by a few percent, and that alone must not
+// turn a calm move that loses nothing into something serious.
+const BIG_DROP = 15;
 export const costOf = ({ scoreBefore, scoreAfter }) => Math.min(MOST_SHOWN, clamp(scoreBefore) - clamp(scoreAfter)) / 100;
-export const isCostly = ({ loss, scoreBefore, scoreAfter }) => loss >= 10 || clamp(scoreBefore) - clamp(scoreAfter) >= PIECE_SWING;
+export const isCostly = ({ loss, scoreBefore, scoreAfter }) => loss >= BIG_DROP || clamp(scoreBefore) - clamp(scoreAfter) >= PIECE_SWING;
 export const hardToSee = (pos, better) => ({ tag: 'hard', title: 'This one is hard to see', squares: [], side: 'best',
   text: `Your chances dropped here, but the reason is many moves deep and I can't show you a simple one.${better === undefined ? '' : ` The engine wanted ${describeMove(pos, better)}.${forcingNote(pos, better) ? ` ${forcingNote(pos, better)}` : ''}`}` });
 
