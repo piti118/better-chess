@@ -43,8 +43,8 @@ function checkJudgement(j, pos, side) {
     if (taking.kind === 'trade') assert.ok(captures.length);
   }
   // The label and the kind of reason fit the size of the drop that the graph shows.
-  if (j.loss >= 10 && j.verdict !== 'book') assert.ok(['mistake', 'blunder', 'hard'].includes(j.verdict), `lost ${j.loss.toFixed(0)} but says ${j.verdict}: ${text}`);
-  if (j.loss >= 10) assert.ok(!['quiet', 'subtle', 'unclear'].includes(j.why.tag), `lost ${j.loss.toFixed(0)} but only says: ${text}`);
+  if (j.loss >= 15 && j.verdict !== 'book') assert.ok(['mistake', 'blunder', 'hard'].includes(j.verdict), `lost ${j.loss.toFixed(0)} but says ${j.verdict}: ${text}`);
+  if (j.loss >= 15) assert.ok(!['quiet', 'subtle', 'unclear'].includes(j.why.tag), `lost ${j.loss.toFixed(0)} but only says: ${text}`);
   if (j.verdict === 'hard') assert.match(text, /hard to see/);
   // A better move that is a check is called one, in the reason or beside its button.
   if (isBad(j) && j.best[0] !== j.m) {
@@ -129,6 +129,20 @@ test('a late loss is found and told step by step, and general advice never cover
   assert.match(j.why.text, /With the knight gone from f6, queen to h4 is check\. After king to e2, queen to c4 is check again and also attacks your knight on d5\..*their queen takes knight on d5\. In all, they win a knight\.$/);
   assert.match(j.proofs.find(({ title }) => title === 'The better move').note, /^Bishop to c4 is check, so they have to answer that first\./);
   assert.ok(isDrop(j));
+});
+
+// Reported by a player: f6 got a "?" in one look and a small slip in the next, though nothing is lost on the board.
+test('a calm move near the limit is a small slip, however the engine look falls', () => {
+  const pos = new Position('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPPKPPP/RNBQ1BNR b kq - 1 2'), engine = new Engine();
+  const judge = (uci, nodes) => {
+    const m = pos.findUci(uci), after = pos.clone(); after.make(m);
+    return judgeMove(pos.clone(), m, engine.search(pos.clone(), { nodes }), engine.search(after, { nodes }));
+  };
+  for (const nodes of [150000, 450000]) {
+    const j = judge('f7f6', nodes);
+    assert.equal(j.verdict, 'slip', `${nodes}: lost ${j.loss.toFixed(1)}`);
+    assert.equal(j.why.tag, 'quiet');
+  }
 });
 
 test('says why a piece that looks loose cannot be taken', () => {
