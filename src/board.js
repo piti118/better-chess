@@ -1,6 +1,6 @@
 import { h, s } from './dom.js';
 import { pieceSvg } from './pieces.js';
-import { reducedMotion } from './drama.js';
+import { slideIn } from './looks.js';
 import { castleOnto } from './rules.js';
 import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
 
@@ -91,17 +91,18 @@ export class Board {
     this.arrows.replaceChildren(...arrows.map(({ from, to, kind }) => {
       const [x1, y1] = this.center(from), [x2, y2] = this.center(to), length = Math.hypot(x2 - x1, y2 - y1);
       const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length], tip = [x2 - ux * 12, y2 - uy * 12], neck = [tip[0] - ux * 42, tip[1] - uy * 42];
+      const shaft = `M${x1 + ux * 28} ${y1 + uy * 28}L${neck[0]} ${neck[1]}`, head = `M${tip[0]} ${tip[1]}L${neck[0] - uy * 27} ${neck[1] + ux * 27}L${neck[0] + uy * 27} ${neck[1] - ux * 27}Z`;
       return s('g', { class: `arrow ${kind}` },
-        s('path', { d: `M${x1 + ux * 28} ${y1 + uy * 28}L${neck[0]} ${neck[1]}`, 'stroke-width': 17, fill: 'none' }),
-        s('path', { class: 'head', d: `M${tip[0]} ${tip[1]}L${neck[0] - uy * 27} ${neck[1] + ux * 27}L${neck[0] + uy * 27} ${neck[1] - ux * 27}Z` }));
+        s('path', { class: 'edge', d: shaft, 'stroke-width': 31, fill: 'none' }), s('path', { class: 'edge', d: head, 'stroke-width': 15 }),
+        s('path', { d: shaft, 'stroke-width': 17, fill: 'none' }),
+        s('path', { class: 'head', d: head }));
     }));
   }
 
   slide(m) {
     const svg = this.squares.get(moveTo(m)).firstElementChild;
-    if (!svg || reducedMotion() || this.dropped) { this.dropped = false; return; }
-    const [x1, y1] = this.center(moveFrom(m)), [x2, y2] = this.center(moveTo(m));
-    svg.animate([{ transform: `translate(${x1 - x2}%, ${y1 - y2}%)` }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+    if (!svg || this.dropped) { this.dropped = false; return; }
+    slideIn(this, svg, m);
   }
 
   showTargets() {

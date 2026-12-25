@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const current = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'pwa');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
 const temp = (name) => mkdtempSync(join(tmpdir(), name));
 
 // A site whose content and connection can change while the browser is open.

@@ -120,10 +120,10 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
   .choice strong{font-size:14px}h2{font-size:23px}.panel{padding:14px 16px;gap:12px}
   #app.focus{padding-left:0;padding-right:0}.focus header{padding:0 16px}
   .focus main{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,calc(100vh - 230px));width:min(100%,calc(100dvh - 230px))}.grid{border-radius:0}
-  .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}.marks{height:40px}.graph:has(+* h2) .swing:not(.named){display:none}.focus .tool{min-height:50px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}.marks{height:40px}.graph:has(+:not(.says) h2) .swing:not(.named){display:none}.focus .tool{min-height:50px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
   .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}
 }
-@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:700px){.graph:has(+* h2) .swing{display:none}}
+@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:700px){.graph:has(+:not(.says) h2) .swing{display:none}}
 @media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:600px){
   h2,.why h2,.focus h2{font-size:18px}.panel{padding:10px 14px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.marks{height:32px}
 }
@@ -135,3 +135,6 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
   h2,.focus h2{font-size:20px}.panel{padding:14px 16px;gap:12px}.focus .panel{gap:8px}
 }
 @media(pointer:coarse){.line li button{min-height:40px}.moves button{min-height:40px}}
+
+/* Parts that only some looks use. */
+.cast,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}

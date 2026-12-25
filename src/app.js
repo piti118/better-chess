@@ -6,12 +6,14 @@ import { Sound } from './sound.js';
 import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { gameGraph, chancesOf } from './graph.js';
 import { CapturedRow } from './captured.js';
-import { MateScene, accent, reducedMotion } from './drama.js';
+import { reducedMotion } from './drama.js';
+import { LOOKS, wearLook, playMate, playAccent } from './looks.js';
+import { Cast, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
-import { coachBox, coachLine, playProof } from './coachbox.js';
+import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, capital, HABITS, VERDICTS } from './coach.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
@@ -27,15 +29,16 @@ const EASY_CHECKS = 3; // danger checks that show the answer straight away, befo
 export function startApp({ root, workerSource, offline }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
-  const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound);
+  const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound), cast = new Cast();
+  wearLook(store.data.look);
   for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
   board.onShown = (pos, m) => {
     const isPromotion = movePromo(m) > 0;
     sound.play(pos.inCheck() ? 'check' : isPromotion ? 'promotion' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
-    if (isPromotion) accent(board, 'promotion', moveTo(m));
-    if (pos.inCheck()) accent(board, pos.outcome() ? 'slam' : 'check', pos.kings[pos.turn]);
+    if (isPromotion) playAccent(board, 'promotion', moveTo(m));
+    if (pos.inCheck()) playAccent(board, pos.outcome() ? 'slam' : 'check', pos.kings[pos.turn]);
   };
-  board.onBrilliant = (square) => accent(board, 'brilliant', square);
+  board.onBrilliant = (square) => playAccent(board, 'brilliant', square);
   // The words wait until the scene is over; `mate` is null when the board has moved on.
   let scene = null;
   board.onMate = (m, mate, wasDropped) => {
@@ -43,7 +46,7 @@ export function startApp({ root, workerSource, offline }) {
     if (!mate) return;
     if (!m || reducedMotion()) return sound.play(mate.won ? 'win' : 'lose');
     root.classList.add('staging');
-    scene = new MateScene({ board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); } });
+    scene = playMate({ board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); showReadMore(); } });
   };
   navigator.storage?.persist?.().catch(() => {});
 
@@ -119,11 +122,29 @@ export function startApp({ root, workerSource, offline }) {
     if (offline.update) notices.push(h('p', { class: 'notice' }, 'A new version is ready. Your progress is saved. ', button('Update now', offline.update, 'small')));
     const elements = screen.panel();
     // The reason stands in for the text; the buttons stay.
-    fill(panel, [screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements]); // a notice never interrupts a game
+    fill(panel, arrange([screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements])); // a notice never interrupts a game
     if (screen.leave) panel.querySelector('.actions')?.append(readMore);
     showReadMore();
     if (sheet.open) fill(more, screen.more());
   }
+  // Puts loose text together so a look can draw a balloon around it, and gives the coach's face its place:
+  // above the buttons while playing, beside the title everywhere else.
+  function arrange(content) {
+    const face = cast.show(screen.mood?.() ?? 'calm'), elements = content.flat(3).filter(Boolean);
+    if (!screen.leave) {
+      const at = elements.findIndex((el) => el.tagName === 'H2');
+      return at < 0 ? elements : elements.toSpliced(at, 1, h('div', { class: 'banner' }, elements[at], face));
+    }
+    const isText = (el) => ['H2', 'P'].includes(el.tagName) || el.matches('.hint'), result = [];
+    for (const el of elements) {
+      if (!isText(el)) result.push(el);
+      else if (result.at(-1)?.className === 'says') result.at(-1).append(el);
+      else result.push(h('div', { class: 'says' }, el));
+    }
+    const end = result.findIndex((el) => el.matches('.actions'));
+    return result.toSpliced(end < 0 ? result.length : end, 0, face);
+  }
+  const endMood = (pos, side) => (!pos.inCheck() ? 'think' : pos.turn === side ? 'lose' : 'win');
   // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
   function fill(parent, elements) {
     const focusText = parent.contains(document.activeElement) ? document.activeElement.textContent : null;
@@ -217,7 +238,7 @@ export function startApp({ root, workerSource, offline }) {
   const dot = (kind) => h('i', { class: `dot ${kind}`, 'aria-hidden': 'true' });
 
   // ---------- small shared pieces ----------
-  const endBox = (pos, side) => { const { title, text } = explainEnd(pos, side); return h('div', { class: 'why' }, h('h2', {}, title), h('p', {}, text)); };
+  const endBox = (pos, side) => { const { title, text } = explainEnd(pos, side); return h('div', { class: 'why' }, h('h2', {}, lettered(title)), h('p', {}, text)); };
   const choice = (label, options, value, pick) => h('fieldset', { class: 'choice' }, h('legend', {}, label), options.map(([key, name, note]) =>
     h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, h('strong', {}, name), note ? h('span', {}, note) : null)));
   const coachChoice = (pick) => choice('Coach while you play', [['full', 'Talks', 'Speaks up at big moments'], ['marks', 'Marks only', 'Marks every move, never stops'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick);
@@ -316,7 +337,7 @@ export function startApp({ root, workerSource, offline }) {
         items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game' }))) : null] };
     }
     const me = {
-      tab: 'play', leave: () => open(setupScreen()), where: () => `${test.answered.length + 1} of ${PLACEMENT_LENGTH}`,
+      tab: 'play', leave: () => open(setupScreen()), where: () => `${test.answered.length + 1} of ${PLACEMENT_LENGTH}`, mood: () => 'think',
       view: () => ({ pos, last, flip: pos.turn === 1, canMove: true, onMove: answer }),
       panel: () => [
         h('h2', {}, `You play ${sideName(pos.turn)}. Find the best move.`),
@@ -336,6 +357,7 @@ export function startApp({ root, workerSource, offline }) {
     let check = null, isOver = false, looking = false; // looking: a line about the last move is on the board, the game waits behind it
     const me = {
       tab: 'play', side: game.side, close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !looking && !answer && !check && hint < 0 && !sheet.open,
+      mood: () => (isOver ? endMood(pos, game.side) : check || hint >= 0 ? 'think' : note && (answer || looking || speaksUp()) ? moodOf(note.review.verdict) : thinking ? 'think' : 'calm'),
       leave: () => open(isOver ? summaryScreen(game) : setupScreen()), resign: () => finish(0, 'you resigned'),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
@@ -435,7 +457,7 @@ export function startApp({ root, workerSource, offline }) {
       const { review, revealed } = note, bad = isBad(review), { did } = told();
       const title = { brilliant: 'Brilliant move!', great: 'Great move!', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
       return [
-        ...(revealed ? [coachBox(review, told())] : [h('h2', {}, title), h('p', {}, `${did} `, !bad ? 'Can you see why it works, and what comes next?' : review.why.side === 'best' ? 'There was something better. Can you see it?' : 'Can you see what they can do now?')]),
+        ...(revealed ? [coachBox(review, told())] : [h('h2', { class: `shout ${bad ? 'bad' : ''}` }, lettered(title)), h('p', {}, `${did} `, !bad ? 'Can you see why it works, and what comes next?' : review.why.side === 'best' ? 'There was something better. Can you see it?' : 'Can you see what they can do now?')]),
         line?.render(),
         actions(bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
           revealed ? null : button('Show me why', reveal), bad ? button('Play on', () => answer('on')) : null),
@@ -542,7 +564,7 @@ export function startApp({ root, workerSource, offline }) {
     let done = 0, moments = null, note = '';
     const total = game.moves.length + 1;
     const me = {
-      tab: 'play', plain: true, start: work,
+      tab: 'play', plain: true, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
       view: () => ({ pos: replay(game.startFen, game.moves), last: 0, flip: game.side === 1 }),
       panel: () => {
         const title = game.kind === 'import' ? game.title || 'Imported game' : game.result === 1 ? 'You won' : game.result === 0 ? 'You lost' : 'A draw';
@@ -634,7 +656,7 @@ export function startApp({ root, workerSource, offline }) {
     const leadText = h('p', {}), skipLead = actions(button('Skip', () => forward?.finish(), 'main')); // kept while moves play, so a tap is never lost
     let index = 0, item, base, original, before, review, attempt, stage, hint, clean, line;
     const me = {
-      tab: 'fix', leave, start: () => load(0),
+      tab: 'fix', leave, start: () => load(0), mood: () => ({ right: 'spark', wrong: 'shock', fine: 'win', why: 'calm' }[stage] ?? 'think'),
       where: () => (offset + items.length > 1 ? `${offset + index + 1} of ${offset + items.length}` : item.number ? `From move ${item.number}` : ''),
       close: () => { forward?.stop(); line?.stop(); },
       view: () => {
@@ -755,6 +777,7 @@ export function startApp({ root, workerSource, offline }) {
     const showFrom = (start) => (proof) => { sheet.close(); line?.stop(); line = playProof(proof, { start, side: game.side, onChange: () => draw(me) }); draw(me); };
     const me = {
       tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => open(summaryScreen(game)),
+      mood: () => { const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
       where: () => { const at = highlights.findIndex((x) => x.ply === ply); return `${at >= 0 && !forward ? `Highlight ${at + 1} of ${highlights.length}, move` : 'Move'} ${moveNumber(game, ply)}`; },
       view: () => {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
@@ -821,7 +844,7 @@ export function startApp({ root, workerSource, offline }) {
     let moves = [...from], pos = replay(startFen, moves), last = 0, stage = 'play', slip = null, line = null, hint = -1, hints = null, tries = 1;
     const skill = skillForRating(opponentRating(store.data.player ?? newPlayer(STARTS.some.rating, START_SPREAD), 'hard'));
     const me = {
-      tab: 'play', side, start: next, close: () => line?.stop(), leave: back, where: () => 'Finish it',
+      tab: 'play', side, start: next, close: () => line?.stop(), leave: back, where: () => 'Finish it', mood: () => ({ won: 'win', over: 'lose', slip: 'shock', thinking: 'think' }[stage] ?? 'calm'),
       view: () => (line ? { ...line.boardView(), flip: side === 1 } : stage === 'won' || stage === 'over' ? { pos, last, flip: side === 1, ...endMarks(pos, side) } : {
         pos, last, flip: side === 1, canMove: stage === 'play' && pos.turn === side, onMove: play, marks: hint >= 0 ? hints[hint].squares : [],
         arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
@@ -928,7 +951,7 @@ export function startApp({ root, workerSource, offline }) {
     const why = () => puzzleReason(new Position(puzzles[index].fen), answer, puzzles[index].kind);
     load(0);
     const me = {
-      tab: 'fix', leave: () => open(mistakesScreen()), where: () => `${index + 1} of ${total}`,
+      tab: 'fix', leave: () => open(mistakesScreen()), where: () => `${index + 1} of ${total}`, mood: () => ({ right: 'spark', shown: 'calm' }[stage] ?? 'think'),
       view: () => ({ pos, last, flip: new Position(puzzles[index].fen).turn === 1, canMove: stage === 'try', onMove: tryMove, arrows: stage === 'shown' ? [{ from: moveFrom(answer), to: moveTo(answer), kind: 'best' }] : [] }),
       panel: () => {
         const { kind, card } = puzzles[index], you = `You play ${sideName(new Position(puzzles[index].fen).turn)}.`;
@@ -979,7 +1002,7 @@ export function startApp({ root, workerSource, offline }) {
         if (picked.size > 6e6) throw new Error('That file is too big to be a backup.');
         store.restore(await picked.text());
         showSound();
-        open(Object.assign(progressScreen(), {})); say('Backup restored');
+        wearLook(store.data.look); open(Object.assign(progressScreen(), {})); say('Backup restored');
       } catch (e) { message = e instanceof SyntaxError ? 'That file is not a Better Chess backup.' : e.message; draw(); }
     } });
     const download = () => {
@@ -996,6 +1019,7 @@ export function startApp({ root, workerSource, offline }) {
         games.length ? h('ul', { class: 'games' }, games.map((g) => h('li', {}, h('button', { type: 'button', onclick: () => open(summaryScreen(g)) },
           h('strong', {}, g.kind === 'import' ? g.title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[g.result] ?? 'Game'),
           h('span', {}, `${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${Math.ceil(g.moves.length / 2)} moves${g.feel ? `, ${FEELS[g.feel].name.toLowerCase()}` : ''}`))))) : null,
+        choice('Look', Object.entries(LOOKS).map(([key, { name, note }]) => [key, name, note]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
         h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, 'Everything is saved on this device only. Clearing your browser data erases it, so save a backup file now and then.'),
           h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = 'Restoring replaces what is on this device. Choose the file to go ahead.', draw()))),
           message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file),

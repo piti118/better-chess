@@ -296,10 +296,23 @@ async function checkOtherCheckmate(page) {
   await goToTab(page, 'Progress');
   await page.locator('.games button').first().click();
   await tap(page, 'Walk through the game');
-  await page.getByText('Checkmate!').first().waitFor();
+  await page.getByRole('heading', { name: 'Checkmate!' }).waitFor();
   assert.equal(await page.locator('.badge').first().innerText(), 'Best move');
   assert.equal(await page.getByText('You missed checkmate').count(), 0);
   console.log('Any checkmate counts as the best move');
+}
+
+// The look can be changed under Progress, and is remembered.
+async function checkLooks(page) {
+  const worn = () => page.evaluate(() => document.documentElement.dataset.look);
+  await goToTab(page, 'Progress');
+  assert.equal(await worn(), 'comic');
+  await tap(page, /^Classic/); assert.equal(await worn(), 'classic');
+  await page.reload(); assert.equal(await worn(), 'classic');
+  assert.ok(await page.locator('.cast').first().isHidden());
+  await goToTab(page, 'Progress'); await tap(page, /^Comic/);
+  assert.ok(await page.locator('.cast').first().isVisible());
+  console.log('Looks: changed, remembered and changed back');
 }
 
 async function checkDaily(page) {
@@ -599,4 +612,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkLooks, checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
