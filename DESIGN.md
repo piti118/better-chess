@@ -106,6 +106,14 @@ These rules are older than the comic look, and they win:
 
 New parts follow the same split. The "who is ahead" graph has one bar for each move: up in the coach's color (the scarf) when you lead, down in the rival's color (the cape) when they do, with a face beside each half and pale bars while it is about even. Red is only for the "?" of a mistake, and "!" is a move played well. "Turned here" marks the move from which the side that was ahead at the end stayed ahead. The reason for a move that isn't allowed is an ordinary balloon, not a shout.
 
+## Finding your way
+
+- Whatever opens on top of the walk-through (a line that plays, trying a move, finishing a position) has **Back to review** at the left end of the bottom row, always in the same place and the same size.
+- The walk-through has one bottom row, and it stays: Previous, Next, the big button, More. While a line plays, only Previous and Next make room for the way back.
+- The top left corner is the way out. An arrow names the screen it goes back to. A cross leaves something that has no screen behind it, like a game.
+- One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. A line that plays has arrows without words, and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
+- A side step from the review doesn't repeat what the review explains already.
+
 ## Adding a look
 
 `src/looks.js` lists the looks, and a player picks one under Progress. For new colors, add a set to `src/comic-colors.css`, an entry with `colors` in `LOOKS`, and its name in `LOOK_NAMES` in `src/store.js`. A look with other shapes needs:

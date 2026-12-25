@@ -40,7 +40,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: jo
 const tap = (page, name) => page.locator('nav, .panel, dialog[open]').getByRole('button', { name }).first().click();
 // While playing there are no tabs, only a way out. Leaving twice gets from a review to its summary to the tabs.
 async function goToTab(page, name) {
-  const leave = page.getByRole('button', { name: 'Leave' });
+  const leave = page.locator('header .leave');
   for (let i = 0; i < 3 && await leave.isVisible(); i++) {
     await leave.click();
     const save = page.getByRole('button', { name: 'Save it for later' });
@@ -609,7 +609,7 @@ async function oneFile() {
   await page.getByText(/^On the way to move \d+$/).waitFor();
   await page.locator('.panel').getByText(/^(You|They) played .+\.$/).waitFor();
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 20000 });
-  await tap(page, /^Back$/);
+  await tap(page, 'Previous');
   const dot = await page.locator('.signs .sign').first().boundingBox();
   await page.mouse.click(dot.x + 9, dot.y + 9); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
   await tap(page, 'Next highlight');
@@ -632,7 +632,7 @@ async function oneFile() {
   await openMore(page); await page.locator('.moves button:has(.sign:not(.great))').first().click();
   await tap(page, 'Try it yourself');
   await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
-  await tap(page, 'Explain it'); await tap(page, 'Back to the game');
+  await tap(page, 'Back to review');
   await page.getByText(/^Highlight \d of/).waitFor();
   // Wherever the coach criticises a move, there is a button that plays the proof on the board, and it works.
   let shown = 0;

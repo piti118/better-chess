@@ -35,6 +35,7 @@ const LEAD_MOVES = 5; // how many moves before a mistake are played back as a re
 const REACT_MS = 2400, GLANCE_MS = 1100; // how long the faces react to a move, and look at it
 const GENTLE_QUIET = 8; // half-moves between two stops by the coach in a gentle game
 const UPSET_PAUSE_MS = 1300, FACE_HEIGHT = 58; // time to read what an upset rival says; less room than this and the faces stay away, like in comic.css
+const JUST_ARRIVED_MS = 500; // a tap this soon after the moves stopped was still aimed at "Skip ahead"
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
 export function startApp({ root, workerSource, offline }) {
@@ -96,11 +97,18 @@ export function startApp({ root, workerSource, offline }) {
   // ---------- shell ----------
   const speaker = s('path', { d: 'M4 9v6h4l5 4V5L8 9z' }), waves = s('path', { class: 'waves', d: 'M16 9q2 3 0 6M18.500 6.500q4 5.500 0 11' }), slash = s('path', { class: 'slash', d: 'M16 9l6 6M22 9l-6 6' });
   const soundButton = h('button', { type: 'button', class: 'sound', 'aria-label': 'Sound', onclick: () => { store.data.sound = !store.data.sound; store.save(); showSound(); sound.unlock(); sound.play('move'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, speaker, waves, slash));
+  // A screen that was opened from another one names it here, so nobody has to guess what the cross gives up.
+  function showLeave({ leaveTo = '' }) {
+    if (leaveButton.dataset.to === leaveTo) return;
+    leaveButton.dataset.to = leaveTo;
+    leaveButton.setAttribute('aria-label', leaveTo ? `Back to ${leaveTo.toLowerCase()}` : 'Leave');
+    leaveButton.replaceChildren(icon(leaveTo ? 'back' : 'close'), leaveTo);
+  }
   const showSound = () => soundButton.setAttribute('aria-pressed', String(store.data.sound));
   showSound();
   const panel = h('div', { class: 'panel' }), nav = h('nav', { 'aria-label': 'Main' });
   const live = h('p', { class: 'sr', 'aria-live': 'polite' });
-  const leaveButton = h('button', { type: 'button', class: 'leave', 'aria-label': 'Leave', onclick: () => screen.leave() }, icon('close')), where = h('p', { class: 'where' });
+  const leaveButton = h('button', { type: 'button', class: 'leave', onclick: () => screen.leave() }), where = h('p', { class: 'where' });
   // Everything that is not needed for the next move lives in this sheet, one tap away.
   const closing = h('div', { class: 'done' }, button('Close', () => sheet.close(), 'wide'));
   const more = h('div', { class: 'extras' }), sheet = h('dialog', { class: 'sheet', 'aria-label': 'More', onclose: () => more.replaceChildren(), onclick: (e) => { if (e.target === sheet) sheet.close(); } }, more, closing);
@@ -126,6 +134,7 @@ export function startApp({ root, workerSource, offline }) {
 
   // A screen is { tab, view(): board settings, panel(): elements, close?(), plain?, idle?(), leave?(), where?(), more?() }.
   // Only the open one may draw. A screen with `leave` is for playing: no tabs, just a way out, the board and what matters now.
+  // `leaveTo` names the screen that `leave` goes back to. Without it the way out is a cross.
   // With `side`, the pieces that were taken are shown from that player's side.
   // `where` is the short text beside the way out, and `more` fills the sheet behind the More button.
   // `idle` says that reopening the app now would lose nothing.
@@ -167,7 +176,7 @@ export function startApp({ root, workerSource, offline }) {
     const due = store.dueCards().length;
     nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
     root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave));
-    where.textContent = screen.where?.() ?? '';
+    showLeave(screen); where.textContent = screen.where?.() ?? '';
     let view = screen.view();
     const isChecked = view.canMove && view.pos.inCheck(), rule = refusedRule(view);
     if (rule) view = { ...view, marks: rule.squares.map(squareName), arrows: rule.arrows.map(attack) };
@@ -495,7 +504,8 @@ export function startApp({ root, workerSource, offline }) {
         if (!me.form || !hasCharacters() || isCoachBusy || (!thinking && (pos.inCheck() || settledPly === pos.ply))) return null;
         return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
-      leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())),
+      get leaveTo() { return looking ? 'Game' : isOver ? 'Summary' : ''; },
+      leave: () => (looking ? stopLooking() : isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())),
       get hasReview() { return isKept(game); },
       resign: () => { record(0, 'you resigned'); open(isKept(game) ? summaryScreen(game) : setupScreen()); },
       playAgain: () => { record(0, 'you resigned'); if (isKept(game)) countLater(game); startGame(); },
@@ -800,8 +810,8 @@ export function startApp({ root, workerSource, offline }) {
           button('New game', () => open(setupScreen()), 'wide'),
           highlightList(game),
           main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
-          finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `At move ${Math.floor(finishFrom.length / 2) + 1} you had a winning position. Play on from there and bring it home.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)) })))) : null,
-          moments.length ? button(`Practice just the ${moments.length === 1 ? 'mistake' : `${moments.length} mistakes`}`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the game' }))) : null,
+          finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `At move ${Math.floor(finishFrom.length / 2) + 1} you had a winning position. Play on from there and bring it home.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)), leaveTo: 'Summary' })))) : null,
+          moments.length ? button(`Practice just the ${moments.length === 1 ? 'mistake' : `${moments.length} mistakes`}`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the summary', leaveTo: 'Summary' }))) : null,
         ];
       },
     };
@@ -851,13 +861,17 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- try a mistake again ----------
-  function trainScreen(items, { back, backLabel, leave = back, offset = 0, onGrade = null, withLead = true }) {
+  // Whatever opens on top of the walk-through keeps this button at the left end of the bottom row, in every stage.
+  const backToReview = (go, kind = '') => button('Back to review', go, `back ${kind}`);
+
+  // With `inReview` it is a side step from the walk-through, which has the explanations already.
+  function trainScreen(items, { back, backLabel, leave = back, leaveTo, offset = 0, onGrade = null, withLead = true, inReview = false }) {
     let leadPly = 0, forward = null;
     const leadText = h('p', {}), skipLead = actions(button('Skip', () => forward?.finish(), 'main')); // kept while moves play, so a tap is never lost
     let index = 0, item, base, original, before, review, attempt, stage, hint, clean, line;
     const me = {
-      tab: 'fix', leave, start: () => load(0), mood: () => ({ right: 'spark', wrong: 'shock', fine: 'win', why: 'calm' }[stage] ?? 'think'),
-      where: () => (offset + items.length > 1 ? `${offset + index + 1} of ${offset + items.length}` : item.number ? `From move ${item.number}` : ''),
+      tab: 'fix', leave, leaveTo, start: () => load(0), mood: () => ({ right: 'spark', wrong: 'shock', fine: 'win', why: 'calm' }[stage] ?? 'think'),
+      where: () => (offset + items.length > 1 ? `${offset + index + 1} of ${offset + items.length}` : item.number ? `${inReview ? 'Trying' : 'From'} move ${item.number}` : ''),
       close: () => { forward?.stop(); line?.stop(); },
       view: () => {
         if (stage === 'lead') {
@@ -881,17 +895,17 @@ export function startApp({ root, workerSource, offline }) {
           return [h('h2', {}, 'Find a better move'),
             hint >= 0 && before ? h('p', { class: 'hint' }, hintsFor(base, before.pv)[hint].text)
               : h('p', {}, `You played ${you}, the red arrow. What would you play now?`),
-            actions(tool('hint', hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); toTop(); }, !before || hint >= 2), tool('explain', 'Explain it', explain, !before), withLead && item.moves.length ? tool('replay', 'Replay', playLead) : null)];
+            tryTools()];
         }
         if (stage === 'fine') return [h('h2', {}, 'This one was fine after all'), h('p', {}, `The coach was wrong to mark ${you} as a mistake. It is off your list.`), actions(nextButton('main'))];
-        if (stage === 'checking') return [h('h2', {}, 'Checking your move')];
+        if (stage === 'checking') return [h('h2', {}, 'Checking your move'), tryTools(true)];
         if (stage === 'wrong') {
           return [coachBox(attempt.review, told(attempt.review, 'You tried')), line?.render(),
-            actions(button('Try again', () => { line?.stop(); line = null; stage = 'try'; draw(me); }, 'main'), button('Explain it', explain))];
+            actions(inReview ? backToReview(back) : tool('explain', 'Explain it', explain), button('Try again', () => { line?.stop(); line = null; stage = 'try'; draw(me); }, 'main'))];
         }
         if (stage === 'right') {
           return [coachBox(attempt.review, told(attempt.review)), line?.render(),
-            actions(button("Why my first move didn't work", explain, 'main'), nextButton())];
+            inReview ? actions(backToReview(back, 'main')) : actions(button("Why my first move didn't work", explain, 'main'), nextButton())];
         }
         return [coachBox(review, told(review)),
           line?.render(),
@@ -899,6 +913,9 @@ export function startApp({ root, workerSource, offline }) {
           actions(nextButton('main'))];
       },
     };
+    const tryTools = (isOff = false) => actions(inReview ? backToReview(back) : null,
+      tool('hint', hint < 0 ? 'Hint' : 'More help', () => { clean = false; hint = Math.min(2, hint + 1); draw(me); toTop(); }, isOff || !before || hint >= 2),
+      inReview ? null : tool('explain', 'Explain it', explain, isOff || !before), withLead && item.moves.length ? tool('replay', 'Replay', playLead, isOff) : null);
     const told = ({ base: start, m }, did = 'You played') => ({ did: `${did} ${describeMove(start, m)}.`, onShow: show, shown: line?.label });
     function show(proof) { const isShown = line?.label === proof.title; line?.stop(); line = isShown ? null : playProof(proof, { start: base, side: base.turn, onChange: () => draw(me) }); draw(me); }
     const nextButton = (kind = '') => (index + 1 < items.length ? button('Next mistake', () => load(index + 1), kind) : button(backLabel, back, kind));
@@ -966,18 +983,39 @@ export function startApp({ root, workerSource, offline }) {
     const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo,
       faces: hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(game.feel) ? game.feel : 'challenging', 'calm') } : {} });
     // These stay the same elements while the moves play, so a tap on them is never lost.
-    const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {}), skip = actions(button('Skip ahead', () => forward?.finish(), 'main'));
+    const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {});
+    // The bottom row is one row from start to finish. Only two things ever change in it: while a line plays, the way back
+    // stands in for Previous and Next, and while the moves play the big button skips ahead.
+    let arrivedAt = 0;
+    const steps = [tool('back', 'Previous', () => goTo(ply - 1)), tool('next', 'Next', () => goTo(ply + 1))], back = backToReview(closeLine);
+    const onward = button('', goOn, 'main'), bar = h('div', { class: 'row actions walk' }), others = tool('more', 'More', () => { if (forward) goTo(ply); openSheet('More', me.more()); });
+    const nextStop = () => highlights.find((x) => x.ply > ply);
+    function goOn() {
+      if (forward) { forward.finish(); arrivedAt = 0; return; }
+      if (Date.now() - arrivedAt < JUST_ARRIVED_MS) return; // this tap was meant for "Skip ahead"
+      if (ply === last && !line) return open(summaryScreen(game));
+      if (ply === last) return closeLine();
+      runTo(nextStop()?.ply ?? last);
+    }
+    function showBar() {
+      steps.forEach((step, i) => { step.disabled = ply === (i ? last : 0); step.classList.toggle('off', step.disabled); });
+      onward.textContent = forward ? 'Skip ahead' : nextStop() ? 'Next highlight' : ply < last ? 'Play to the end' : 'Done';
+      replaceChanged(bar, [...(line ? [back] : steps), onward, others]);
+      return bar;
+    }
+    function closeLine() { line?.stop(); line = null; draw(me); }
     function runTo(target) {
       goTo(ply);
       if (target <= ply) return;
       forward = new Forward({ from: ply, to: target,
         onStep: (at) => { ply = at; draw(me); },
-        onDone: () => { forward = null; draw(me); } });
+        onDone: () => { forward = null; arrivedAt = Date.now(); draw(me); } });
       draw(me);
     }
     const showFrom = (start) => (proof) => { const isShown = line?.label === proof.title; sheet.close(); line?.stop(); line = isShown ? null : playProof(proof, { start, side: game.side, onChange: () => draw(me) }); draw(me); };
     const me = {
-      tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => open(summaryScreen(game)),
+      tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => (line ? closeLine() : open(summaryScreen(game))),
+      get leaveTo() { return line ? 'Review' : 'Summary'; },
       mood: () => { const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
       where: () => { const at = highlights.findIndex((x) => x.ply === ply); return `${at >= 0 && !forward ? `Highlight ${at + 1} of ${highlights.length}, move` : 'Move'} ${moveNumber(game, ply)}`; },
       view: () => {
@@ -992,17 +1030,15 @@ export function startApp({ root, workerSource, offline }) {
           forwardTitle.textContent = `On the way to move ${moveNumber(game, forward.to)}`;
           const pos = replay(game.startFen, game.moves.slice(0, ply));
           forwardText.textContent = `${pos.turn === game.side ? 'You' : 'They'} played ${describeMove(pos, pos.findUci(game.moves[ply]))}.`;
-          return [track.show(ply), forwardTitle, forwardText, skip];
+          return [track.show(ply), forwardTitle, forwardText, showBar()];
         }
         const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
         const after = base.clone(); after.make(m);
-        const next = highlights.find((x) => x.ply > ply);
         return [
           track.show(ply),
           review ? yourMove(base, m, review) : theirMove(base, m, after),
           line?.render(),
-          actions(tool('back', 'Back', () => goTo(ply - 1), !ply), tool('next', 'Next', () => goTo(ply + 1), ply === last),
-            next ? button('Next highlight', () => runTo(next.ply), 'main') : ply < last ? button('Play to the end', () => runTo(last), 'main') : button('Done', me.leave, 'main'), moreButton()),
+          showBar(),
         ];
       },
       more: () => {
@@ -1011,11 +1047,11 @@ export function startApp({ root, workerSource, offline }) {
         const canFinish = !over && !standing.fragile && ['winning', 'ahead'].includes(standing.state);
         return [
           over ? null : el,
-          canFinish ? button('Finish it from here', () => open(finishScreen({ startFen: game.startFen, moves: game.moves.slice(0, ply + 1), side: game.side, back: () => open(reviewScreen(game, ply)) }))) : null,
+          canFinish ? button('Finish it from here', () => open(finishScreen({ startFen: game.startFen, moves: game.moves.slice(0, ply + 1), side: game.side, back: () => open(reviewScreen(game, ply)), leaveTo: 'Review' }))) : null,
           swings.length ? h('div', { class: 'stack' }, h('h3', {}, 'What decided the game'), h('ul', { class: 'games highlights' }, swings.map(({ ply: at, label }) => h('li', {}, h('button', { type: 'button', onclick: () => { sheet.close(); goTo(at); } }, h('strong', {}, label), h('span', {}, `Move ${moveNumber(game, at)}`)))))) : null,
           moveList(game, ply, (at) => { sheet.close(); goTo(at); }, highlights),
           opening ? h('p', { class: 'quiet' }, `Opening: ${opening}`) : null,
-          h('div', { class: 'row' }, soundChoice(), button('Back to the summary', me.leave)),
+          h('div', { class: 'row' }, soundChoice(), button('Back to the summary', () => open(summaryScreen(game)))),
         ];
       },
     };
@@ -1026,7 +1062,7 @@ export function startApp({ root, workerSource, offline }) {
         if (isOpen(me) && at === ply) onShow({ title, kind: 'best', moves });
       };
       return coachBox(review, { did: `You played ${describeMove(base, m)}.`, onShow, shown: line?.label, extra: [
-        isBad(review) ? button('Try it yourself', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to the game', withLead: false }))) : null,
+        isBad(review) ? button('Try it yourself', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to review', leaveTo: 'Review', withLead: false, inReview: true }))) : null,
         review.bait && !review.proofs.some(({ title }) => title === 'If they take it') ? button('What if they take it?', () => followUp(review.bait, 'If they take it')) : null,
         review.threat ? button('What if they ignore it?', () => followUp(PASS, 'If they ignore it')) : null].filter(Boolean) });
     }
@@ -1041,23 +1077,24 @@ export function startApp({ root, workerSource, offline }) {
 
   // ---------- finish a winning position ----------
   // `ending` is set when it comes from the practice endings.
-  function finishScreen({ startFen, moves: from, side, back, ending = null }) {
+  function finishScreen({ startFen, moves: from, side, back, leaveTo, ending = null }) {
     let moves = [...from], pos = replay(startFen, moves), last = 0, stage = 'play', slip = null, line = null, hint = -1, hints = null, tries = 1, isClean = true;
+    const wayBack = (kind) => (leaveTo === 'Review' ? backToReview(back, kind) : null);
     const skill = skillForRating(opponentRating(store.data.player ?? newPlayer(STARTS.some.rating, START_SPREAD), 'hard'));
     const me = {
-      tab: 'play', side, start: next, close: () => line?.stop(), leave: back, where: () => ending?.name ?? 'Finish it', mood: () => ({ won: 'win', over: 'lose', stale: 'dizzy', slip: 'shock', thinking: 'think' }[stage] ?? 'calm'),
+      tab: 'play', side, start: next, close: () => line?.stop(), leave: back, leaveTo, where: () => ending?.name ?? 'Finish it', mood: () => ({ won: 'win', over: 'lose', stale: 'dizzy', slip: 'shock', thinking: 'think' }[stage] ?? 'calm'),
       view: () => (line ? { ...line.boardView(), flip: side === 1 } : ['won', 'over', 'stale'].includes(stage) ? { pos, last, flip: side === 1, ...endMarks(pos, side) } : {
         pos, last, flip: side === 1, canMove: stage === 'play' && pos.turn === side, onMove: play, marks: hint >= 0 ? hints[hint].squares : [],
         arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
       panel: () => {
-        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, explainEnd(pos, side).text), h('p', {}, tries === 1 ? 'You turned a winning position into a win.' : `It took ${tries} tries, and now you know the way.`), ending ? actions(button('Next ending', startEnding, 'main'), button('Done', back)) : actions(button('Done', back, 'main'), button('Do it again', restart))];
-        if (stage === 'stale') return [endBox(pos, side), actions(button('Take it back', undo, 'main'), button('Start over', restart))];
-        if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, explainEnd(pos, side).text), actions(button('Start over', restart, 'main'), button('Leave', back))];
-        if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), coachBox(slip, { did: `You played ${describeMove(slip.base, slip.m)}.`, onShow: show, shown: line?.label }), line?.render(), actions(button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
+        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, explainEnd(pos, side).text), h('p', {}, tries === 1 ? 'You turned a winning position into a win.' : `It took ${tries} tries, and now you know the way.`), ending ? actions(button('Next ending', startEnding, 'main'), button('Done', back)) : actions(wayBack('main') ?? button('Done', back, 'main'), button('Do it again', restart))];
+        if (stage === 'stale') return [endBox(pos, side), actions(wayBack(), button('Take it back', undo, 'main'), button('Start over', restart))];
+        if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, explainEnd(pos, side).text), actions(wayBack() ?? button('Leave', back), button('Start over', restart, 'main'))];
+        if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), coachBox(slip, { did: `You played ${describeMove(slip.base, slip.m)}.`, onShow: show, shown: line?.label }), line?.render(), actions(wayBack(), button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
         return [hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : moves.length === from.length ? h('p', {}, ending ? `${ending.tip} Win it without a stalemate.` : 'You have the better position. Win it. The coach stops you if a move throws the lead away.') : null,
           stage === 'thinking' ? h('h2', { class: 'turn' }, 'They are thinking') : me.seen === undefined ? null : standingBox(pos, side, me.seen).el,
-          actions(tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2), tool('replay', 'Start over', restart, stage === 'thinking'))];
+          actions(wayBack(), tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2), tool('replay', 'Start over', restart, stage === 'thinking'))];
       },
     };
     async function next(skipCheck = false) {
@@ -1108,7 +1145,7 @@ export function startApp({ root, workerSource, offline }) {
   // Won endings to practice, starting with the player's own stalemates.
   function startEnding() {
     const ending = nextEnding(store);
-    open(finishScreen({ startFen: ending.fen, moves: [], side: ending.side, back: () => open(mistakesScreen()), ending }));
+    open(finishScreen({ startFen: ending.fen, moves: [], side: ending.side, back: () => open(mistakesScreen()), leaveTo: 'Practice', ending }));
   }
   function endingBox() {
     const { card, name } = nextEnding(store), done = store.data.endings;
@@ -1131,7 +1168,7 @@ export function startApp({ root, workerSource, offline }) {
   }
   function mistakesScreen() {
     const cards = store.ownCards, due = store.dueCards(), learned = cards.filter((c) => c.step >= 4).length, tag = commonTag(cards), { days } = store.data.daily;
-    const practice = (list) => () => open(trainScreen(list.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done' }));
+    const practice = (list) => () => open(trainScreen(list.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done', leaveTo: 'Practice' }));
     return {
       tab: 'fix', plain: true, idle: () => true,
       view: () => ({ pos: new Position() }),
@@ -1157,7 +1194,7 @@ export function startApp({ root, workerSource, offline }) {
     let solved = 0;
     const count = (firstTry) => { if (firstTry) solved++; };
     const finish = () => { finishDaily(store); open(dailyDoneScreen(solved)); };
-    const thenOwn = own.length ? () => open(trainScreen(own.map(toItem), { back: finish, leave: () => open(mistakesScreen()), backLabel: 'Finish', offset: puzzles.length, onGrade: count })) : finish;
+    const thenOwn = own.length ? () => open(trainScreen(own.map(toItem), { back: finish, leave: () => open(mistakesScreen()), leaveTo: 'Practice', backLabel: 'Finish', offset: puzzles.length, onGrade: count })) : finish;
     if (puzzles.length) open(puzzleScreen(puzzles, { total: DAILY_SIZE, onDone: thenOwn, onGrade: count })); else thenOwn();
   }
   function dailyDoneScreen(solved) {
@@ -1174,7 +1211,7 @@ export function startApp({ root, workerSource, offline }) {
     const why = () => puzzleReason(new Position(puzzles[index].fen), answer, puzzles[index].kind);
     load(0);
     const me = {
-      tab: 'fix', leave: () => open(mistakesScreen()), where: () => `${index + 1} of ${total}`, mood: () => ({ right: 'spark', shown: 'calm' }[stage] ?? 'think'),
+      tab: 'fix', leave: () => open(mistakesScreen()), leaveTo: 'Practice', where: () => `${index + 1} of ${total}`, mood: () => ({ right: 'spark', shown: 'calm' }[stage] ?? 'think'),
       view: () => ({ pos, last, flip: new Position(puzzles[index].fen).turn === 1, canMove: stage === 'try', onMove: tryMove, arrows: stage === 'shown' ? [{ from: moveFrom(answer), to: moveTo(answer), kind: 'best' }] : [] }),
       panel: () => {
         const { kind, card } = puzzles[index], you = `You play ${sideName(new Position(puzzles[index].fen).turn)}.`;

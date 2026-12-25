@@ -298,10 +298,11 @@ const journeys = [
     await tap(page, 'Next highlight'); await page.getByRole('button', { name: 'Skip ahead' }).waitFor(); await look(page, 'on the way');
     await page.getByText(/^Highlight 2 of/).waitFor(); await tap(page, 'Try it yourself');
     await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'try it yourself');
-    await tap(page, 'Explain it'); await look(page, 'explained');
-    const leave = page.getByRole('button', { name: 'Leave' });
+    const leave = page.locator('header .leave');
     for (let i = 0; i < 4 && await leave.isVisible(); i++) await leave.click();
     await tap(page, 'Practice'); await look(page, 'practice with mistakes');
+    await tap(page, /^Practice \d$/); await tap(page, 'Skip'); await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'practice a mistake');
+    await tap(page, 'Explain it'); await page.locator('.line').waitFor(); await look(page, 'explained'); await leave.click();
     await tap(page, 'Progress'); await look(page, 'progress');
   },
 ];

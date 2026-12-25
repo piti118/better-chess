@@ -1,5 +1,6 @@
 // Going over a game on a phone: at every highlight the claim and its buttons fit beside the board without scrolling, the
-// reason is one tap away, and so is the way back from a line that plays. Needs Playwright with Chromium.
+// reason is one tap away, and so is the way back from a line that plays. The way back from anything that opens on top of
+// the review is one button in one place, and the bottom row keeps its buttons where they are. Needs Playwright with Chromium.
 // Usage: node tests/e2e/walk.js
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,6 +25,32 @@ await page.locator('#pgn').fill(PGN); await tap('White'); await tap('Review this
 const where = page.locator('.where');
 await page.getByText(/^Highlight 1 of/).waitFor();
 const total = Number((await where.textContent()).match(/of (\d+)/)[1]);
+// Where the buttons of the bottom row are, as { label: [left, right] }, at the first size.
+async function places() {
+  await page.setViewportSize({ width: 430, height: 780 }); await page.waitForTimeout(60);
+  return page.locator('.actions').evaluate((row) => Object.fromEntries([...row.querySelectorAll('button:not(.read-more)')].map((el) => { const { left, right } = el.getBoundingClientRect(); return [el.textContent, [Math.round(left), Math.round(right)]]; })));
+}
+const home = await places(), tryIt = page.getByRole('button', { name: 'Try it yourself' });
+assert.deepEqual(Object.keys(home), ['Previous', 'Next', 'Next highlight', 'More']);
+let wayBack = null, tried = 0;
+async function checkWayBack(label) {
+  const now = await places();
+  assert.equal(Object.keys(now)[0], 'Back to review', label); wayBack ??= now['Back to review'];
+  assert.deepEqual(now['Back to review'], wayBack, `${label}: the way back moved`);
+  assert.equal(await page.locator('.leave').innerText(), 'Review', label);
+  return now;
+}
+// Tries the first highlight that allows it again: once badly, by playing the same move, and then goes back.
+async function checkTrying(stop) {
+  if (!await tryIt.isVisible() && await page.getByRole('button', { name: 'Why?' }).isVisible()) await tap('Why?');
+  if (tried || !await tryIt.isVisible()) return;
+  const [from, to] = await page.locator('.sq.last').evaluateAll((els) => els.sort((a) => (/, (white|black) /.test(a.getAttribute('aria-label')) ? 1 : -1)).map((el) => el.getAttribute('aria-label').slice(0, 2)));
+  tried++; await tryIt.click(); await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await checkWayBack('trying a move'); await checkFits('trying a move');
+  await page.locator('.sq.mine').first().waitFor();
+  for (const name of [from, to]) await page.locator(`.sq[aria-label^="${name}"]`).click();
+  await page.getByRole('button', { name: 'Try again' }).waitFor(); await checkWayBack('a wrong try'); await page.locator('.result.shown').waitFor(); await checkFits('a wrong try');
+  await tap('Back to review'); await page.getByText(new RegExp(`^Highlight ${stop} of`)).waitFor(); assert.deepEqual(await places(), home, 'back in the review');
+}
 for (let i = 1; i <= total; i++) {
   await page.getByText(new RegExp(`^Highlight ${i} of`)).waitFor();
   await checkFits(`highlight ${i}`);
@@ -36,8 +63,16 @@ for (let i = 1; i <= total; i++) {
   }
   const proof = page.locator('.why .looks button').first();
   await proof.click(); await page.locator('section.line .result.shown').waitFor(); await checkFits(`line of highlight ${i}`);
-  await proof.click(); await page.locator('section.line').waitFor({ state: 'detached' }); assert.ok(await why.locator('h2').isVisible(), 'back to the words');
-  if (i < total) { await tap('Next highlight'); await tap('Skip ahead'); }
+  const during = await checkWayBack('a line');
+  if (i < total) assert.deepEqual([during['Next highlight'], during.More], [home['Next highlight'], home.More], 'the rest of the row stays put');
+  await tap('Back to review'); await page.locator('section.line').waitFor({ state: 'detached' }); assert.ok(await why.locator('h2').isVisible(), 'back to the words');
+  await checkTrying(i);
+  if (i < total) {
+    await tap('Next highlight'); await page.getByRole('button', { name: 'Skip ahead' }).waitFor();
+    assert.deepEqual(Object.values(await places()), Object.values(home), 'the row stays put while the moves play');
+    await tap('Skip ahead');
+  }
 }
+assert.ok(tried, 'no highlight could be tried again');
 await browser.close();
 console.log(`Walk-through: ${total} highlights and their lines fit on ${SIZES.length} phone sizes`);

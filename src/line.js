@@ -1,5 +1,5 @@
 // Plays a line of moves out on the board, step by step, with each step in words.
-import { h, button } from './dom.js';
+import { h, button, icon } from './dom.js';
 import { moveFrom, moveTo } from './chess.js';
 import { describeMove, winnings } from './coach.js';
 import { isStalemate } from './mate.js';
@@ -8,6 +8,9 @@ const STEP_MS = 1100;
 export const PASS = 0;
 
 export function playOn(pos, m) { if (m === PASS) pos.makeNull(); else pos.make(m); }
+
+// The arrows only step through this line, so they don't share a word with the buttons that walk through the game.
+const step = (name, label, onclick) => button([icon(name), h('span', { class: 'sr' }, label)], onclick, 'small step');
 
 export class LinePlayer {
   // `start` is a position that this object may keep. `side` is the player's color.
@@ -70,8 +73,8 @@ export class LinePlayer {
       h('ol', {}, this.words.map((text, i) => h('li', {}, h('button', { type: 'button', class: i < this.index ? 'done' : '', 'aria-current': i === this.index - 1 ? 'step' : null, onclick: () => this.go(i + 1) }, text)))),
       h('p', { class: `result ${done ? 'shown' : ''}` }, done ? this.result() : `Step ${this.index} of ${this.moves.length}`),
       h('div', { class: 'row' },
-        button('Back', () => this.go(this.index - 1), 'small'),
-        this.timer ? button('Pause', () => { this.stop(); this.onChange(); }, 'small') : button(done ? 'Play again' : 'Play it out', () => this.play(), 'small'),
-        button('Next', () => this.go(this.index + 1), 'small')));
+        step('back', 'One step back', () => this.go(this.index - 1)),
+        this.timer ? button('Pause', () => { this.stop(); this.onChange(); }, 'small') : button(done ? 'Watch again' : 'Play it out', () => this.play(), 'small'),
+        step('next', 'One step on', () => this.go(this.index + 1))));
   }
 }
