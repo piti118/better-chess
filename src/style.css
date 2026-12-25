@@ -116,7 +116,7 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 .icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.i-more{stroke-width:4}
 .tool{flex:1 1 auto;border:0;background:none;min-height:56px;padding:6px 2px;border-radius:12px;display:grid;gap:3px;justify-items:center;align-content:center;color:var(--soft);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}.tool.off{opacity:.5;cursor:default}
 /* The way back has one size, and the big button of the walk-through too, so nothing in the row moves when a label changes. */
-.actions .btn.back{flex:0 1 38%}.walk .btn.main{flex:1 1 34%!important}.walk .tool{flex:0 0 19%}
+.actions .btn.back{flex:0 0 calc(38% + 8px)}.walk .btn.main{flex:1 1 34%!important}.walk .tool{flex:0 0 19%}
 .line .row{flex-wrap:nowrap}.line .step{flex:0 0 52px!important}.line .row .btn:not(.step){flex:1 1 auto}
 #app:not(.focus) :is(.leave,.where){display:none}
 .focus :is(h1,nav,.sound){display:none}

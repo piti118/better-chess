@@ -298,6 +298,7 @@ const journeys = [
     await tap(page, 'Next highlight'); await page.getByRole('button', { name: 'Skip ahead' }).waitFor(); await look(page, 'on the way');
     await page.getByText(/^Highlight 2 of/).waitFor(); await tap(page, 'Try it yourself');
     await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'try it yourself');
+    await tap(page, 'Back to review'); await tap(page, /^More$/); await tap(page, 'Close');
     const leave = page.locator('header .leave');
     for (let i = 0; i < 4 && await leave.isVisible(); i++) await leave.click();
     await tap(page, 'Practice'); await look(page, 'practice with mistakes');
