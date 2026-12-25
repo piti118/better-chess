@@ -157,6 +157,20 @@ test('says why a piece that looks loose cannot be taken', () => {
   assert.match(offer.text, /you answer with knight to f7, which is checkmate/);
 });
 
+test('says why taking back does not work, and can show it', () => {
+  // The bishop on h6 seems to guard the pawn, but it would be lost for it.
+  const fen = 'rq2k2r/p6p/n1p1p1pb/1p1p1b2/3P3P/N1P2N2/PP2QPB1/R3K1R1 b Qkq - 0 19';
+  const pos = new Position(fen), m = pos.findUci('g6g5'), after = pos.clone(), engine = new Engine();
+  after.make(m);
+  const j = judgeMove(pos, m, engine.search(pos.clone(), { nodes: 150000 }), engine.search(after, { nodes: 150000 }));
+  assert.equal(j.verdict, 'mistake');
+  assert.equal(j.why.title, 'This gives away your pawn on g5');
+  assert.match(j.why.text, /If your bishop takes back, their knight takes your bishop\. Then you lose a bishop for a pawn as well\. Their pawn on g5 then also attacks your bishop on h6\./);
+  const proof = j.proofs.find(({ label }) => label === 'If you take back');
+  assert.deepEqual(proof.moves.map(moveToUci), ['g6g5', 'h4g5', 'h6g5', 'f3g5']);
+  checkProof(proof, pos, 1, true);
+});
+
 // The words on the graph are facts about the game: "lost" only when it was really lost, in both directions.
 test('a swing on the graph only says what happened or what can be played out', () => {
   const engine = new Engine(), look = (pos) => { const end = pos.outcome(); return end ? { score: end.winner === null ? 0 : -30000, pv: [] } : engine.search(pos, { nodes: 4000 }); }, seen = {};

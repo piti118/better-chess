@@ -482,6 +482,25 @@ function openedBy(m, moved) {
   return null;
 }
 
+// "But it was protected! Why can't I just take back?" The side to move has just lost something on `square`. Says why
+// taking back doesn't help, with the two moves that show it. null when taking back is fine, or not possible.
+function whyNotTakeBack(pos, square, lost) {
+  const c = cheapestCapture(pos, square);
+  if (c === null || exchangeAfter(pos, c) > 0) return null;
+  const mine = nameAt(pos, moveFrom(c)), taker = typeAt(pos, square), isEven = POINTS[typeAt(pos, moveFrom(c))] === POINTS[taker];
+  return withMoves(pos, [c], () => {
+    const x = cheapestCapture(pos, square), theirs = nameAt(pos, moveFrom(x)), isOver = withMoves(pos, [x], () => !capturesOn(pos, square).length);
+    return { line: [c, x], text: `If your ${mine} takes back, their ${theirs} takes ${!isOver ? 'again, and the trades there leave you behind' : `your ${mine}. ${isEven ? `That is an even trade, and your ${lost} is still gone` : `Then you lose a ${mine} for ${aPiece(taker)} as well`}`}.` };
+  });
+}
+
+// What the piece that just took on `square` attacks next, if it could win that too. The side to move is the one that lost.
+function alsoAttacks(pos, square) {
+  if (pos.inCheck()) return '';
+  const prey = withPass(pos, () => pos.attacksFrom(square).find((s) => typeAt(pos, s) > PAWN && typeAt(pos, s) < KING && capturesOn(pos, s).some((m) => moveFrom(m) === square && exchangeAfter(pos, m) > 0)));
+  return prey === undefined ? '' : ` Their ${nameAt(pos, square)} on ${squareName(square)} then also attacks your ${nameAt(pos, prey)} on ${squareName(prey)}.`;
+}
+
 // The first thing to say about a move that forces matters: a check, or a piece it attacks. null for a calm move.
 export function forcingNote(pos, m) {
   const us = pos.turn, name = capital(describeMove(pos, m)), isCapture = Boolean(capturedType(pos, m));
@@ -532,11 +551,13 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     const victimSquare = moveTo(r);
     const threat = afterMove(() => {
       const captured = capturedType(pos, r);
-      return captured && exchangeAfter(pos, r) > 0 ? { captured, taker: nameAt(pos, moveFrom(r)), takerType: typeAt(pos, moveFrom(r)), guarded: withMoves(pos, [r], () => capturesOn(pos, victimSquare).length > 0), held: noTakingBack(pos, r, false)?.text } : null;
+      return captured && exchangeAfter(pos, r) > 0 ? { captured, taker: nameAt(pos, moveFrom(r)), takerType: typeAt(pos, moveFrom(r)), guarded: withMoves(pos, [r], () => capturesOn(pos, victimSquare).length > 0), held: noTakingBack(pos, r, false)?.text,
+        back: withMoves(pos, [r], () => whyNotTakeBack(pos, victimSquare, NAMES[captured])), next: withMoves(pos, [r], () => alsoAttacks(pos, victimSquare)) } : null;
     });
     if (threat) {
-      const { captured, taker, takerType, guarded, held } = threat, victim = NAMES[captured], where = squareName(victimSquare);
-      const price = POINTS[captured] > POINTS[takerType] ? `You would give ${aPiece(captured)} for ${aPiece(takerType)}${worth(captured, takerType)}.` : 'Taking back would cost you even more.';
+      const { captured, taker, takerType, guarded, held, back, next } = threat, victim = NAMES[captured], where = squareName(victimSquare);
+      const price = `${back ? back.text : `You would give ${aPiece(captured)} for ${aPiece(takerType)}${worth(captured, takerType)}.`}${back ? next : ''}`;
+      const lost = (tag, title, text, square) => ({ ...out(tag, title, text, mark(square)), ...(back && { takeBack: [m, r, ...back.line] }) });
       if (victimSquare === to) {
         const got = capturedType(pos, m);
         if (got) {
@@ -544,20 +565,20 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
         }
         const text = guarded
           ? `Your ${victim} on ${where} is protected, but their ${taker} can take it. ${price}`
-          : `You moved your ${piece} to ${where}, where your opponent's ${taker} can simply take it. ${held ?? 'Nothing of yours can take back.'}`;
-        return out('hanging', `Your ${victim} isn't safe on ${where}`, text, mark(to));
+          : `You moved your ${piece} to ${where}, where your opponent's ${taker} can simply take it. ${held ?? 'Nothing of yours can take back.'}${next}`;
+        return lost('hanging', `This gives away your ${victim} on ${where}`, text, to);
       }
       const wasAttacked = threatenedSquares(pos).some(({ square }) => square === victimSquare);
       const wasGuarded = pos.board[victimSquare] && pos.attackersOf(victimSquare, us).includes(moveFrom(m));
       const stillGuarded = afterMove(() => pos.attackersOf(victimSquare, us).includes(to));
-      const cost = guarded ? `It is protected, but that doesn't save it. ${price}` : held ?? 'Nothing of yours can take back.';
+      const cost = guarded ? `It is protected, but that doesn't save it. ${price}` : `${held ?? 'Nothing of yours can take back.'}${next}`;
       if (wasAttacked) {
-        return out('ignored', `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${cost}`, mark(victimSquare));
+        return lost('ignored', `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${cost}`, victimSquare);
       }
       if (wasGuarded && !stillGuarded) {
-        return out('hanging', `Your ${victim} was left unprotected`, `Your ${piece} was protecting the ${victim} on ${where}. Once it moved away, your opponent's ${taker} can take that ${victim}. ${cost}`, mark(victimSquare));
+        return lost('hanging', `Your ${victim} was left unprotected`, `Your ${piece} was protecting the ${victim} on ${where}. Once it moved away, your opponent's ${taker} can take that ${victim}. ${cost}`, victimSquare);
       }
-      return out('hanging', `Your ${victim} can now be taken`, `After your move, your opponent's ${taker} can take your ${victim} on ${where}. ${cost}`, mark(victimSquare));
+      return lost('hanging', `Your ${victim} can now be taken`, `After your move, your opponent's ${taker} can take your ${victim} on ${where}. ${cost}`, victimSquare);
     }
     const idea = afterMove(() => findIdea(pos, reply, 'your'));
     if (idea) {

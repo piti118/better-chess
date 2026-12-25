@@ -79,6 +79,8 @@ export function judgeMove(pos, m, before, after, options) {
   // When taking loses to something else, that can be played out too: from the move itself, or from the better one.
   const { taking, text } = review.why;
   if (taking?.kind === 'tactic' && !taking.isReply) review.proofs.push({ label: 'If they take it', title: 'If they take it', kind: 'best', moves: [taking.move, ...taking.line] });
+  // The question of whoever had a guard there: why not just take back?
+  if (isBad(review) && review.why.takeBack) review.proofs.splice(1, 0, { label: 'If you take back', title: 'If you take back', kind: 'bad', moves: review.why.takeBack });
   for (const proof of review.proofs) if (proof.note && text.includes(proof.note)) proof.note = null; // said already
   return Object.assign(review, { m, base: pos.clone(), before });
 }
