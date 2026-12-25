@@ -60,6 +60,7 @@ const CAPE = both(at('M62 88Q16 130 10 222q42 16 84-8z', 'cape'));
 const FLAMES = at('M22 150L2 98l22 8L6 40l34 26L58-6l28 36L120-22l34 52L182-6l18 72 34-26-18 66 22-8-20 52z', 'aura');
 const HORNS = both(at('M36 60Q2 52 0 10q20 24 46 20z', 'horn'));
 const FORMS = {
+  gentle: { back: '', crown: '', front: at('M196 74h20l-20 24h20M218 34h14l-14 17h14', 'thick') }, // half asleep
   easy: { back: '', crown: `${at('M120 20V-8', 'thick')}${at('M122-8l34 9-34 11z', 'cape')}`, front: at('M160 188l24-7 4 12-24 7z', 'paper') },
   challenging: { back: CAPE, crown: '', front: '' },
   hard: { back: `${FLAMES}${CAPE}`, crown: HORNS, front: at('M186 92l-5 26M175 100l14 4M174 109l14 4', 'line') },

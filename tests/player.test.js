@@ -21,7 +21,7 @@ test('easy is weaker than challenging, hard is stronger', () => {
 const lossFor = (rating) => { const s = skillForRating(rating) * 10, i = Math.min(9, Math.floor(s)); return SKILL_LOSSES[i] + (SKILL_LOSSES[i + 1] - SKILL_LOSSES[i]) * (s - i); };
 
 // Simulated players whose true strength the app does not know.
-for (const truth of [0.15, 0.5, 0.8]) for (const start of ['new', 'regular']) for (const feel of Object.keys(FEELS)) {
+for (const truth of [0.15, 0.5, 0.8]) for (const start of ['new', 'regular']) for (const feel of ['easy', 'challenging', 'hard']) {
   test(`the estimate settles near a true level of ${truth} from "${start}" on ${feel}`, () => {
     let seed = 5;
     const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);

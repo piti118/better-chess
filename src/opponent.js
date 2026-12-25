@@ -21,7 +21,19 @@ const isHardToSee = (pos, m) => {
   return backward || Math.max(Math.abs(rows), Math.abs(files)) >= 4;
 };
 
+// For someone who has just learned the moves, since even skill 0 beats them most of the time. It mostly wanders,
+// now and then plays a real move, and does not give checkmate early on. tools/gentle.js measures it.
+export const GENTLE = -1;
+const GENTLE_LOOKS = 0.15, GENTLE_PLIES = 80;
+function chooseGentle(engine, pos, random) {
+  const moves = pos.legalMoves(), givesMate = (m) => { pos.make(m); const isMate = pos.inCheck() && !pos.legalMoves().length; pos.undo(); return isMate; };
+  const kind = pos.ply < GENTLE_PLIES ? moves.filter((m) => !givesMate(m)) : moves, options = kind.length ? kind : moves;
+  const seen = random() < GENTLE_LOOKS ? chooseMove(engine, pos, 0, random) : 0;
+  return options.includes(seen) ? seen : options[Math.floor(random() * options.length)];
+}
+
 export function chooseMove(engine, pos, skill, random = Math.random) {
+  if (skill === GENTLE) return chooseGentle(engine, pos, random);
   const { depth, tunnel, overlook, slip } = habits(skill);
   let scored;
   if (random() < tunnel) {

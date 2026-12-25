@@ -9,7 +9,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const INTERVALS = [1, 3, 7, 21];
 
 export const DEFAULT_LOOK = 'sky', LOOK_NAMES = ['sky', 'festival', 'forest', 'ink', 'classic'];
-export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, player: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, hasCastled: false, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, player: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -64,6 +64,8 @@ export function cleanData(raw) {
   }
   if (LOOK_NAMES.includes(raw.look)) data.look = raw.look;
   if (raw.sound === false) data.sound = false;
+  // `at` is the step to carry on with, by name, so steps can be added later.
+  if (isObject(raw.lesson)) data.lesson = { at: isText(raw.lesson.at, 40) ? raw.lesson.at : '', isDone: raw.lesson.isDone === true };
   if (raw.hasCastled === true) data.hasCastled = true;
   if (Array.isArray(raw.games)) data.games = raw.games.slice(0, MAX_GAMES).map(cleanGame).filter(Boolean);
   if (Array.isArray(raw.cards)) data.cards = raw.cards.slice(0, MAX_CARDS).map(cleanCard).filter(Boolean);

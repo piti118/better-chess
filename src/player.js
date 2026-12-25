@@ -15,12 +15,13 @@ export const MIN_RATING = 0, MAX_RATING = SKILL_RATINGS.at(-1);
 // How often the player should win at each feel, turned into a rating gap by the usual Elo formula.
 const gapFor = (winRate) => 400 * Math.log10(winRate / (1 - winRate));
 export const FEELS = {
+  gentle: { name: 'Gentle', note: 'For your first games', gap: Infinity },
   easy: { name: 'Easy', note: 'You win about 8 in 10', gap: gapFor(0.8) },
   challenging: { name: 'Challenging', note: 'An even match for you', gap: 0 },
   hard: { name: 'Hard', note: 'You win about 1 in 4', gap: gapFor(0.25) },
 };
 export const STARTS = {
-  new: { name: "I'm new to chess", rating: 100 },
+  new: { name: "I've played a little", rating: 100 },
   some: { name: 'I know the rules', rating: 350 },
   regular: { name: 'I play regularly', rating: 900 },
 };
@@ -42,6 +43,9 @@ export const skillForRating = (rating) => lookUp(SKILL_RATINGS, SKILLS, rating);
 export const ratingForSkill = (skill) => lookUp(SKILLS, SKILL_RATINGS, skill);
 const ratingForLoss = (loss) => lookUp(SKILL_LOSSES, SKILL_RATINGS, loss);
 
+// Someone who has just learned the moves picks from Gentle to Challenging, everyone else from Easy to Hard.
+const GENTLE_BELOW = 200;
+export const feelsFor = (player, hasLesson, feel) => (feel === 'gentle' || (hasLesson && player.rating < GENTLE_BELOW) ? ['gentle', 'easy', 'challenging'] : ['easy', 'challenging', 'hard']);
 export const opponentRating = (player, feel) => Math.round(clamp(player.rating - FEELS[feel].gap, MIN_RATING, MAX_RATING));
 
 // `spread` says how unsure the estimate still is, in rating points.

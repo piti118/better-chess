@@ -24,11 +24,11 @@ export class Board {
 
   squareOf(target) { const el = target.closest?.('.sq'); return el ? Number(el.dataset.q) : -1; }
 
-  // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, covered, onPick }.
+  // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, covered, stars, onPick }.
   // mate: { won, checkers, king, covered } once the game has ended in checkmate; the king lies down.
-  // danger, free, picks and covered are lists of squares. With onPick, a tap picks a square instead of moving.
+  // danger, free, picks, covered and stars are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
-    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [], mate = null } = view;
+    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [], stars = [], mate = null } = view;
     this.view = view; this.promo.hidden = true;
     this.legal = canMove ? pos.legalMoves() : [];
     if (!this.legal.some((m) => moveFrom(m) === this.selected)) this.selected = -1;
@@ -48,7 +48,8 @@ export class Board {
         el.innerHTML = piece ? pieceSvg(piece) : '';
         this.pieces.set(q, piece);
       }
-      el.setAttribute('aria-label', piece ? `${squareName(q)}, ${piece >> 3 ? 'black' : 'white'} ${NAMES[piece & 7]}` : squareName(q));
+      el.setAttribute('aria-label', piece ? `${squareName(q)}, ${piece >> 3 ? 'black' : 'white'} ${NAMES[piece & 7]}` : stars.includes(q) ? `${squareName(q)}, star` : squareName(q));
+      el.classList.toggle('star', stars.includes(q));
       el.classList.toggle('last', last !== 0 && (q === moveFrom(last) || q === moveTo(last)));
       el.classList.toggle('mark', marked.has(q));
       el.classList.toggle('check', q === checked);

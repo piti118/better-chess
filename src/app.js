@@ -18,15 +18,19 @@ import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, capital, HABITS, VERDICTS } from './coach.js';
 import { findOpening } from './openings.js';
-import { FEELS, STARTS, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
+import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
 import { Store, freshGame } from './store.js';
+import { GENTLE } from './opponent.js';
+import { lessonScreens } from './lesson-screen.js';
+import { firstTip } from './first-tips.js';
 import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
 
 const BIG_SWING = 15, BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 const LEAD_MOVES = 5; // how many moves before a mistake are played back as a reminder
 const REACT_MS = 2400, GLANCE_MS = 1100; // how long the faces react to a move, and look at it
+const GENTLE_QUIET = 8; // half-moves between two stops by the coach in a gentle game
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
 export function startApp({ root, workerSource, offline }) {
@@ -77,6 +81,7 @@ export function startApp({ root, workerSource, offline }) {
   // With `side`, the pieces that were taken are shown from that player's side.
   // `where` is the short text beside the way out, and `more` fills the sheet behind the More button.
   // `idle` says that reopening the app now would lose nothing.
+  // `onRefused` replaces the usual reason for a move that is not allowed.
   // `plain` screens don't need the board, so phones leave it out.
   function open(next) {
     screen?.close?.(); sheet.close();
@@ -96,6 +101,7 @@ export function startApp({ root, workerSource, offline }) {
   // A move that is not allowed gets its reason in place of the usual text, until the next tap.
   let refusal = null;
   board.onRefused = (from, to, isTap) => {
+    if (screen.onRefused) return screen.onRefused(from, to, isTap);
     const { pos } = board.view, rule = whyRefused(pos, from, to) ?? (isTap ? whyStuck(pos, to) : null);
     if (!rule) return;
     refusal = { rule, key: pos.fen() };
@@ -298,14 +304,26 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- set up a game ----------
+  function startGame() {
+    const { data } = store, side = data.side === 'random' ? Math.floor(Math.random() * 2) : data.side;
+    const game = freshGame({ side, feel: data.feel, opponent: opponentRating(data.player, data.feel) });
+    data.current = game; store.save();
+    open(playScreen(game));
+  }
+  // Someone who came through the lesson gets the gentle opponent, and White.
+  function playFirstGame() {
+    const { data } = store;
+    data.player ??= newPlayer(STARTS.new.rating, START_SPREAD);
+    data.feel = 'gentle'; data.side = 0;
+    startGame();
+  }
+  const lessons = lessonScreens({ store, board, sound, open, draw, isOpen: (x) => isOpen(x), say: (x) => say(x), actions: (...x) => actions(...x), endMarks, playFirstGame });
+
   function setupScreen() {
     const { data } = store;
-    const start = () => {
-      const side = data.side === 'random' ? Math.floor(Math.random() * 2) : data.side;
-      const game = freshGame({ side, feel: data.feel, opponent: opponentRating(data.player, data.feel) });
-      data.current = game; store.save();
-      open(playScreen(game));
-    };
+    const feels = data.player ? feelsFor(data.player, data.lesson.isDone, data.feel) : [];
+    const learn = () => lessons.start(() => open(setupScreen()));
+    const isNewcomer = () => !data.lesson.isDone && (lessons.isStarted() || (data.player.rating < 200 && data.player.games < 3));
     const pick = (key) => (value) => { data[key] = value; store.save(); draw(); };
     let asking = false;
     const waiting = (game) => [
@@ -317,23 +335,24 @@ export function startApp({ root, workerSource, offline }) {
       today(),
       h('p', { class: 'offline' }, offline.text()),
     ];
-    const today = () => (isDailyDone(store) ? null : h('div', { class: 'today' }, h('span', {}, `Today's ${DAILY_SIZE} puzzles are ready.`), button('Start', startDaily, 'small')));
+    const today = () => (isNewcomer() ? h('div', { class: 'today' }, h('span', {}, 'New to chess? Learn how the pieces move.'), button(lessons.isStarted() ? 'Carry on' : 'Start', learn, 'small')) : isDailyDone(store) ? null : h('div', { class: 'today' }, h('span', {}, `Today's ${DAILY_SIZE} puzzles are ready.`), button('Start', startDaily, 'small')));
     return {
       tab: 'play', plain: true, idle: () => true,
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
       panel: () => (!data.player ? [
         h('h2', {}, 'How much chess have you played?'),
-        h('p', {}, `Take a short placement test: ${PLACEMENT_LENGTH} positions, find the best move in each. It sets your first opponent, and your games fine-tune it after that.`),
-        button('Take the placement test', () => open(placementScreen()), 'main wide'),
+        button(lessons.isStarted() ? 'Carry on with the lesson' : "I've never played. Teach me", learn, 'main wide'),
+        h('p', {}, `If you know the moves, a short test finds your first opponent: ${PLACEMENT_LENGTH} positions, find the best move in each.`),
+        button('Take the placement test', () => open(placementScreen()), 'wide'),
         h('p', { class: 'quiet' }, 'Or skip the test and pick what fits:'),
         h('div', { class: 'stack' }, Object.entries(STARTS).map(([key, { name }]) => button(name, () => { data.player = newPlayer(STARTS[key].rating, START_SPREAD); store.save(); draw(); }, 'wide'))),
       ] : data.current ? waiting(data.current) : [
         h('h2', {}, 'Play a game'),
         today(),
-        choice('How should it feel?', Object.entries(FEELS).map(([k, f]) => [k, f.name, f.note]), data.feel, pick('feel'), rivalPicture),
+        choice('How should it feel?', feels.map((key) => [key, FEELS[key].name, FEELS[key].note]), data.feel, pick('feel'), rivalPicture),
         choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
         coachChoice(pick('coach')),
-        actions(button('Start playing', start, 'main wide')),
+        actions(button('Start playing', startGame, 'main wide')),
         h('p', { class: 'quiet' }, data.player.games < 5 ? 'The computer is still learning your level. The first few games may feel too easy or too hard.' : 'The computer follows your level as you get better.'),
         h('p', { class: 'offline' }, offline.text()),
       ]),
@@ -384,7 +403,8 @@ export function startApp({ root, workerSource, offline }) {
   function playScreen(game) {
     let pos = replay(game.startFen, game.moves), last = pos.ply ? pos.undoMove[pos.ply - 1] : 0, thinking = false, hint = -1, hints = null, asking = false;
     // note: the coach's view of the player's last move. While `answer` is set, the game waits for the player.
-    let note = null, answer = null, line = null, following = false, turnId = 0, tipAt = null;
+    let note = null, answer = null, line = null, following = false, turnId = 0, tipAt = null, stoppedAt = -GENTLE_QUIET;
+    const tipsAt = {}, isGentle = game.feel === 'gentle';
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
     let check = null, isOver = false, looking = false, settledPly = pos.ply; // settledPly: the faces are done reacting to this move; looking: a line about the last move is on the board, the game waits behind it
     const me = {
@@ -402,7 +422,7 @@ export function startApp({ root, workerSource, offline }) {
       }),
       panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
-        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? coachNote() ?? [h('h2', { class: 'turn' }, thinking ? 'They are thinking' : pos.inCheck() ? 'You are in check' : 'Your move'), !thinking && pos.inCheck() ? h('p', {}, checkReason(pos)) : castleTip()],
+        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? coachNote() ?? [h('h2', { class: 'turn' }, thinking ? 'They are thinking' : pos.inCheck() ? 'You are in check' : 'Your move'), !thinking && pos.inCheck() ? h('p', {}, checkReason(pos)) : lessonTip() ?? castleTip()],
         actions(
           tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2),
           tool('danger', 'Danger check', startCheck, thinking || check || pos.turn !== game.side),
@@ -468,6 +488,13 @@ export function startApp({ root, workerSource, offline }) {
           : inCheck ? null : h('p', {}, 'Nothing can be taken for a gain right now, on either side.'),
         theirs.length ? h('p', { class: 'quiet' }, 'Before you take, look once more: a free piece can be a trap.') : null);
     }
+    // For someone who took the lesson: each rule it left out, once a game.
+    function lessonTip() {
+      if (thinking || !store.data.lesson.isDone || store.data.coach === 'off') return null;
+      const tip = firstTip(pos, game), now = game.moves.length;
+      if (!tip || (tipsAt[tip.id] ??= now) !== now) return null;
+      return h('p', { class: 'tip' }, tip.text);
+    }
     // Shown on the first turn of a game when castling is possible, until the player has castled once.
     function castleTip() {
       const now = game.moves.length;
@@ -518,10 +545,12 @@ export function startApp({ root, workerSource, offline }) {
       if (!isOpen(me) || id !== turnId || store.data.coach === 'off') return 'on';
       following = false;
       note = { review, ply: game.moves.length - 1, open: false, revealed: false, followed: wasFollowing && ['best', 'great', 'brilliant'].includes(review.verdict) };
-      const isBig = isSpecial(review) || ['mistake', 'blunder'].includes(review.verdict);
+      // Someone in their first games slips on most moves, so there only the worst ones stop the game, and not all the time.
+      const isBig = isSpecial(review) || (isGentle ? review.verdict === 'blunder' && game.moves.length - stoppedAt >= GENTLE_QUIET : ['mistake', 'blunder'].includes(review.verdict));
       if (speaksUp() || store.data.coach === 'marks') say(`${VERDICTS[review.verdict]}. ${review.why.title}`);
       if (isBig) sound.play(isBad(review) ? 'wrong' : 'right');
       if (!isBig || store.data.coach !== 'full') { draw(me); return 'on'; }
+      stoppedAt = game.moves.length;
       const choiceMade = await new Promise((resolve) => {
         answer = resolve; draw(me); toTop();
         if (me.form && review.verdict !== 'mistake') playCutIn(board, drawRival(me.form, me.feelings().rival.mood), moveTo(review.m));
@@ -552,7 +581,7 @@ export function startApp({ root, workerSource, offline }) {
       if (verdict === 'back') return takeBack();
       draw(me);
       const [m] = await Promise.all([
-        brain.run({ kind: 'play', startFen: game.startFen, moves: [...game.moves], skill: skillForRating(game.opponent) }, true),
+        brain.run({ kind: 'play', startFen: game.startFen, moves: [...game.moves], skill: isGentle ? GENTLE : skillForRating(game.opponent) }, true),
         new Promise((done) => setTimeout(done, BOT_PAUSE_MS)),
       ]);
       if (!isOpen(me) || id !== turnId) return;
@@ -666,6 +695,7 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   function updateLevel(game) {
+    if (game.feel === 'gentle') return game.result === 1 ? 'You beat the gentle Baron. When you feel ready, try Easy.' : 'Gentle games are for practice, so your level stays the same.';
     if (game.takebacks) return 'You used help, so your level stays the same.';
     const losses = reviewsOf(game).reviews.filter(Boolean).map((r) => r.loss), before = store.data.player.rating;
     store.data.player = updatePlayer(store.data.player, { result: game.result, opponent: game.opponent, moves: losses.length, averageLoss: losses.reduce((a, b) => a + b, 0) / Math.max(1, losses.length) });
@@ -968,6 +998,7 @@ export function startApp({ root, workerSource, offline }) {
           h('p', {}, due.length ? 'These come from your own games. Solve one and it comes back later, until it sticks.' : cards.length ? 'Your fixed mistakes come back in a few days to check that they stuck.' : 'Play a game, or bring in one you played elsewhere. The coach collects your biggest mistakes here.'),
           cards.length ? button(due.length ? `Practice ${Math.min(PRACTICE_SIZE, due.length)}` : 'Practice anyway', practice(due.length ? due : cards)) : button('Bring in a game', () => open(importScreen())),
           cards.length ? h('p', { class: 'quiet' }, `${cards.length} collected, ${learned} learned.`) : null),
+        h('section', { class: 'habit' }, h('h3', {}, 'How the pieces move'), h('p', {}, 'A few minutes, from the first rook move to your own checkmate.'), button(lessons.isStarted() ? 'Carry on' : 'Open the lesson', () => lessons.openList(() => open(mistakesScreen())))),
         tag ? h('section', { class: 'habit' }, h('h3', {}, `Most common: ${HABITS[tag][0].toLowerCase()}`), h('p', {}, HABITS[tag][1])) : null,
       ],
     };
