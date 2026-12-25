@@ -1,6 +1,6 @@
 # Design rules
 
-Better Chess is drawn like a comic: ink outlines, flat colors and paper balloons. Red means "look here". The same drawings come in several color sets.
+Better Chess is drawn like a comic: ink outlines, flat colors and paper balloons. Red means "look here". The same drawings come in several color sets. Clear sky (blue and yellow) is the one the app opens with.
 
 ## The idea
 

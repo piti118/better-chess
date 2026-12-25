@@ -6,10 +6,10 @@ import { DEFAULT_LOOK } from './store.js';
 
 const COMIC = { style: 'comic', Scene: ComicScene, slide: comicSlide, accent: comicAccent };
 export const LOOKS = {
-  comic: { name: 'Comic', note: 'Black, white and red', page: ['#fcfcfa', '#121212'], ...COMIC },
   sky: { name: 'Clear sky', note: 'Blue, with a yellow sun', page: ['#d3eeff', '#0f1b3d'], colors: 'sky', ...COMIC },
   festival: { name: 'Festival', note: 'Violet, pink and gold', page: ['#ffe0f0', '#1c0d36'], colors: 'festival', ...COMIC },
   forest: { name: 'Forest', note: 'Green, orange and wood', page: ['#e6f3c6', '#10261c'], colors: 'forest', ...COMIC },
+  ink: { name: 'Ink', note: 'Black, white and red', page: ['#fcfcfa', '#121212'], ...COMIC },
   classic: { name: 'Classic', note: 'Soft, blue and quiet', style: 'classic', page: ['#cfe8f7', '#0f2434'], Scene: MateScene, slide },
 };
 let worn = LOOKS[DEFAULT_LOOK];

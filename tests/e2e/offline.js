@@ -304,13 +304,14 @@ async function checkOtherCheckmate(page) {
 
 // The look can be changed under Progress, and is remembered.
 async function checkLooks(page) {
-  const worn = () => page.evaluate(() => document.documentElement.dataset.look);
+  const worn = () => page.evaluate(() => [document.documentElement.dataset.look, document.documentElement.dataset.colors].filter(Boolean).join(' '));
   await goToTab(page, 'Progress');
-  assert.equal(await worn(), 'comic');
+  assert.equal(await worn(), 'comic sky');
+  await tap(page, /^Forest/); assert.equal(await worn(), 'comic forest');
   await tap(page, /^Classic/); assert.equal(await worn(), 'classic');
   await page.reload(); assert.equal(await worn(), 'classic');
   assert.ok(await page.locator('.cast').first().isHidden());
-  await goToTab(page, 'Progress'); await tap(page, /^Comic/);
+  await goToTab(page, 'Progress'); await tap(page, /^Clear sky/);
   assert.ok(await page.locator('.cast').first().isVisible());
   console.log('Looks: changed, remembered and changed back');
 }
