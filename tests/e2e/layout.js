@@ -258,6 +258,10 @@ const journeys = [
     await tap(page, 'Play on'); await page.locator('.tool:enabled').getByText('Danger check').waitFor(); await look(page, 'note');
     await tap(page, 'Why?'); await look(page, 'note open');
     await tap(page, /What goes wrong|Better move/); await page.locator('.line .result.shown').waitFor(); await look(page, 'played out');
+    // Three ways to see it: the most buttons a remark has.
+    const guard = await playing('rq2k2r/p6p/n1p1p1pb/1p1p1b2/3P3P/N1P2N2/PP2QPB1/R3K1R1 b Qkq - 0 19', 'marks', 1);
+    await square(guard, 'g6'); await square(guard, 'g5'); await tap(guard, 'Why?');
+    await guard.getByRole('button', { name: 'If you take back' }).waitFor(); await look(guard, 'three buttons');
   },
   async () => {
     const page = await playing('r1bqk1nr/pppp1ppp/2n5/8/1b2P3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 5');

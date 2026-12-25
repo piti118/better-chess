@@ -165,7 +165,7 @@ test('says why taking back does not work, and can show it', () => {
   const j = judgeMove(pos, m, engine.search(pos.clone(), { nodes: 150000 }), engine.search(after, { nodes: 150000 }));
   assert.equal(j.verdict, 'mistake');
   assert.equal(j.why.title, 'This gives away your pawn on g5');
-  assert.match(j.why.text, /If your bishop takes back, their knight takes your bishop\. Then you lose a bishop for a pawn as well\. Their pawn on g5 then also attacks your bishop on h6\./);
+  assert.match(j.why.text, /their pawn can take it\. From there their pawn also attacks your bishop on h6\. If your bishop takes back, their knight takes your bishop\. Then you lose a bishop for a pawn as well\./);
   const proof = j.proofs.find(({ label }) => label === 'If you take back');
   assert.deepEqual(proof.moves.map(moveToUci), ['g6g5', 'h4g5', 'h6g5', 'f3g5']);
   checkProof(proof, pos, 1, true);

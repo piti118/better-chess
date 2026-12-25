@@ -498,7 +498,7 @@ function whyNotTakeBack(pos, square, lost) {
 function alsoAttacks(pos, square) {
   if (pos.inCheck()) return '';
   const prey = withPass(pos, () => pos.attacksFrom(square).find((s) => typeAt(pos, s) > PAWN && typeAt(pos, s) < KING && capturesOn(pos, s).some((m) => moveFrom(m) === square && exchangeAfter(pos, m) > 0)));
-  return prey === undefined ? '' : ` Their ${nameAt(pos, square)} on ${squareName(square)} then also attacks your ${nameAt(pos, prey)} on ${squareName(prey)}.`;
+  return prey === undefined ? '' : `From there their ${nameAt(pos, square)} also attacks your ${nameAt(pos, prey)} on ${squareName(prey)}.`;
 }
 
 // The first thing to say about a move that forces matters: a check, or a piece it attacks. null for a calm move.
@@ -556,7 +556,8 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     });
     if (threat) {
       const { captured, taker, takerType, guarded, held, back, next } = threat, victim = NAMES[captured], where = squareName(victimSquare);
-      const price = `${back ? back.text : `You would give ${aPiece(captured)} for ${aPiece(takerType)}${worth(captured, takerType)}.`}${back ? next : ''}`;
+      const together = (...parts) => parts.filter(Boolean).join(' '), noBack = together(held ?? 'Nothing of yours can take back.', next);
+      const price = back ? together(next, back.text) : `You would give ${aPiece(captured)} for ${aPiece(takerType)}${worth(captured, takerType)}.`;
       const lost = (tag, title, text, square) => ({ ...out(tag, title, text, mark(square)), ...(back && { takeBack: [m, r, ...back.line] }) });
       if (victimSquare === to) {
         const got = capturedType(pos, m);
@@ -565,13 +566,13 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
         }
         const text = guarded
           ? `Your ${victim} on ${where} is protected, but their ${taker} can take it. ${price}`
-          : `You moved your ${piece} to ${where}, where your opponent's ${taker} can simply take it. ${held ?? 'Nothing of yours can take back.'}${next}`;
+          : `You moved your ${piece} to ${where}, where your opponent's ${taker} can simply take it. ${noBack}`;
         return lost('hanging', `This gives away your ${victim} on ${where}`, text, to);
       }
       const wasAttacked = threatenedSquares(pos).some(({ square }) => square === victimSquare);
       const wasGuarded = pos.board[victimSquare] && pos.attackersOf(victimSquare, us).includes(moveFrom(m));
       const stillGuarded = afterMove(() => pos.attackersOf(victimSquare, us).includes(to));
-      const cost = guarded ? `It is protected, but that doesn't save it. ${price}` : `${held ?? 'Nothing of yours can take back.'}${next}`;
+      const cost = guarded ? `It is protected, but that doesn't save it. ${price}` : noBack;
       if (wasAttacked) {
         return lost('ignored', `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${cost}`, victimSquare);
       }
