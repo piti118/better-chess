@@ -8,7 +8,8 @@
   --field:var(--sky);--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--praise:var(--pen);--on-praise:#fff;
   --coat:#fff;--mane:var(--pen);--scarf:var(--blood);--iris:var(--pen);--base:#fff;--tone:url(#tone);--base-tone:url(#tone);--glint:var(--blood);--cheer:#fff;--strip:#e4e4e0;
   --ground:var(--paper);--ground-rays:var(--pen);--ground-rays-2:var(--pen);--word:var(--blood);--burst:#fff;
-  --halo:13;--red:var(--blood);--blue:light-dark(#121212,#f3f1ea);--ring:var(--blood);
+  --stone:#a9a7a0;--stone-shade:#85837c;--stone-top:#4a4945;--cape:var(--blood);--aura:var(--blush);--glare:var(--blood);
+  --gold:var(--blush);--drop:#fff;--halo:13;--red:var(--blood);--blue:light-dark(#121212,#f3f1ea);--ring:var(--blood);
   body{font-family:"Shantell Sans",ui-rounded,sans-serif;font-weight:500}
   h1,h2,h3,legend{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spacing:0}
   h2,.why h2,.focus h2{font-size:21px;line-height:1.2}h3{font-size:16px}
@@ -87,7 +88,37 @@
   .word{display:grid;line-height:.98;width:96%;font-family:"Dela Gothic One";font-weight:400;font-size:16.4cqw;color:var(--word);-webkit-text-stroke:3cqw var(--pen);paint-order:stroke fill;text-shadow:none;transform:translate(-50%,-50%) rotate(-7deg)}.word.low{top:63%}.word.high{top:37%}.word span:last-child{justify-self:end}.lost .word{color:#fff}
 }
 @media(prefers-reduced-motion:no-preference){[data-look=comic] .cast svg{animation:pop .24s steps(4)}}
-@keyframes pop{from{transform:scale(.86)}60%{transform:scale(1.04)}}
+/* A tall phone has room to spare: the board is as wide as the screen either way. */
+@media(max-width:500px) and (min-height:720px){:root[data-look=comic] .rival:not([hidden]){width:58px;height:56px}}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-look=comic]{
+    .rival-face{animation:pop .24s steps(4)}
+    .power-2{--from:.72;--over:1.1}.power-3{--from:.5;--over:1.22}
+    .lid{animation:blink 5.3s steps(1) infinite}.rival .lid{animation-duration:7.1s}
+  }
+}
+@keyframes pop{from{transform:scale(var(--from,.88))}60%{transform:scale(var(--over,1.04))}}
+@keyframes blink{0%,96%{opacity:0}97%{opacity:1}100%{opacity:0}}
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
   :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{border-width:3px 0 0}nav{border-top-width:3px}}
+}
+/* The rival's face. Baron Brick is always darker than the coach and faces you, while the coach looks at the words. */
+:root[data-look=comic]{
+  :is(.cast,.rival-face) :is(.drop,.gold,.shades,.teeth){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.drop{fill:var(--drop)}.gold{fill:var(--gold)}.shades{fill:var(--pen)}.teeth{fill:#fff}.cover{fill:var(--coat)}.shine{fill:#fff}
+  .lid{opacity:0}
+  .pupil{transform:translate(var(--glance-x,0),var(--glance-y,0))}
+  .rival-face{overflow:visible;
+    :is(.stone,.stone-shade,.top,.cape,.aura,.horn,.drop,.paper){stroke:var(--pen);stroke-width:6;stroke-linejoin:round}
+    :is(.stone,.stone-flat){fill:var(--stone)}.stone-shade{fill:var(--stone-shade);stroke:none}.top{fill:var(--stone-top)}.cape{fill:var(--cape)}.aura{fill:var(--aura)}.horn{fill:#fff5da}  .glare{fill:var(--glare);stroke:var(--pen);stroke-width:4}.paper{fill:#fff}
+    .tongue{fill:#ff8a80}
+    :is(.line,.thick,.brow){fill:none;stroke:var(--pen);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;border:0;background:none}.thick{stroke-width:9}.brow{stroke-width:14}
+  }
+
+  /* While playing he stands behind the far edge of the board, in the room the header already has. */
+  .rival:not([hidden]){display:block;position:relative;align-self:end;width:46px;height:44px;flex:none;margin:0 auto 0 -4px}
+  .rival .rival-face{position:absolute;left:0;bottom:-4px;width:100%;height:auto;transform-origin:50% 100%}
+  .form{display:block;color:inherit}.form .rival-face{display:block;width:46px;height:46px;margin:0 auto -2px}
+  .cut-in{position:absolute;left:0;right:0;height:42%;overflow:hidden;background:repeating-conic-gradient(from 3deg at 50% 60%,var(--stone-top) 0 5deg,var(--cape) 5deg 11deg)}.cut-in.high{top:4%}.cut-in.low{bottom:4%}
+  .drama .cut-in .rival-face{inset:auto;left:50%;top:-27%;width:auto;height:128%;aspect-ratio:1;translate:-50%}
+  .beside{display:none}.staging .beside{display:block;position:absolute;left:10px;bottom:-6px;height:min(72%,190px);aspect-ratio:1}.cast .beside .rival-face{position:static;width:100%;height:100%;filter:none}
 }

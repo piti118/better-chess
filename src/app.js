@@ -7,7 +7,9 @@ import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { gameGraph, chancesOf } from './graph.js';
 import { CapturedRow } from './captured.js';
 import { reducedMotion } from './drama.js';
-import { LOOKS, wearLook, playMate, playAccent, lookSounds } from './looks.js';
+import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
+import { feelingsOf } from './feelings.js';
+import { LOOKS, wearLook, playMate, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
@@ -24,12 +26,13 @@ import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './
 const BIG_SWING = 15, BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 const LEAD_MOVES = 5; // how many moves before a mistake are played back as a reminder
+const REACT_MS = 2400, GLANCE_MS = 1100; // how long the faces react to a move, and look at it
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
 export function startApp({ root, workerSource, offline }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
-  const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast();
+  const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
   wearLook(store.data.look);
   for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
   board.onShown = (pos, m) => {
@@ -64,7 +67,7 @@ export function startApp({ root, workerSource, offline }) {
   // Text that runs on behind the buttons fades out, with an arrow to get to the rest.
   const showReadMore = () => panel.classList.toggle('has-more', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 6);
   panel.addEventListener('scroll', showReadMore, { passive: true }); new ResizeObserver(showReadMore).observe(panel);
-  root.replaceChildren(h('header', {}, leaveButton, h('h1', {}, 'Better Chess'), where, captured.el, captured.note, nav, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), sheet, live);
+  root.replaceChildren(h('header', {}, leaveButton, rival.el, h('h1', {}, 'Better Chess'), where, captured.el, captured.note, nav, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), sheet, live);
   let screen = null;
 
   const TABS = [['play', 'Play', () => open(setupScreen())], ['fix', 'Practice', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
@@ -127,10 +130,27 @@ export function startApp({ root, workerSource, offline }) {
     showReadMore();
     if (sheet.open && isMoreOpen) fill(more, screen.more());
   }
+  // A screen with an opponent has feelings(): how the coach and the rival look. Other screens only have a mood().
+  function showFaces() {
+    const { coach, rival: other } = screen.feelings?.() ?? { coach: { mood: screen.mood?.() ?? 'calm' } };
+    rival.show(other && screen.form, other?.mood, other?.power);
+    return cast.show(coach.mood, coach.power, other && screen.form ? drawRival(screen.form, other.mood) : '');
+  }
+  // Both glance at the square of the last move, and look back a moment later.
+  function glanceAt(square) {
+    const box = board.el.getBoundingClientRect(), [x, y] = board.center(square);
+    for (const { el } of [cast, rival]) {
+      const face = el.querySelector('svg')?.getBoundingClientRect();
+      if (!face?.width) continue;
+      const dx = box.left + (box.width * x) / 800 - face.left - face.width / 2, dy = box.top + (box.height * y) / 800 - face.top - face.height / 2, far = Math.hypot(dx, dy) || 1;
+      el.style.setProperty('--glance-x', `${(dx / far) * 7}px`); el.style.setProperty('--glance-y', `${(dy / far) * 7}px`);
+      setTimeout(() => { el.style.removeProperty('--glance-x'); el.style.removeProperty('--glance-y'); }, GLANCE_MS);
+    }
+  }
   // Puts loose text together so a look can draw a balloon around it, and gives the coach's face its place:
   // above the buttons while playing, beside the title everywhere else.
   function arrange(content) {
-    const face = cast.show(screen.mood?.() ?? 'calm'), elements = content.flat(3).filter(Boolean);
+    const face = showFaces(), elements = content.flat(3).filter(Boolean);
     if (!screen.leave) {
       const at = elements.findIndex((el) => el.tagName === 'H2');
       return at < 0 ? elements : elements.toSpliced(at, 1, h('div', { class: 'banner' }, elements[at], face));
@@ -246,8 +266,13 @@ export function startApp({ root, workerSource, offline }) {
 
   // ---------- small shared pieces ----------
   const endBox = (pos, side) => { const { title, text } = explainEnd(pos, side); return h('div', { class: 'why' }, h('h2', {}, lettered(title)), h('p', {}, text)); };
-  const choice = (label, options, value, pick) => h('fieldset', { class: 'choice' }, h('legend', {}, label), options.map(([key, name, note]) =>
-    h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, h('strong', {}, name), note ? h('span', {}, note) : null)));
+  function rivalPicture(form) {
+    const el = h('span', { class: 'form', 'aria-hidden': 'true' });
+    el.innerHTML = drawRival(form, form === store.data.feel ? 'smug' : 'calm');
+    return el;
+  }
+  const choice = (label, options, value, pick, picture) => h('fieldset', { class: 'choice' }, h('legend', {}, label), options.map(([key, name, note]) =>
+    h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, picture?.(key), h('strong', {}, name), note ? h('span', {}, note) : null)));
   const coachChoice = (pick) => choice('Coach while you play', [['full', 'Talks', 'Speaks up at big moments'], ['marks', 'Marks only', 'Marks every move, never stops'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick);
   // Shows a finished game on the board: what attacks the king, and the squares it could not go to.
   function endMarks(pos, side) {
@@ -305,7 +330,7 @@ export function startApp({ root, workerSource, offline }) {
       ] : data.current ? waiting(data.current) : [
         h('h2', {}, 'Play a game'),
         today(),
-        choice('How should it feel?', Object.entries(FEELS).map(([k, f]) => [k, f.name, f.note]), data.feel, pick('feel')),
+        choice('How should it feel?', Object.entries(FEELS).map(([k, f]) => [k, f.name, f.note]), data.feel, pick('feel'), rivalPicture),
         choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
         coachChoice(pick('coach')),
         actions(button('Start playing', start, 'main wide')),
@@ -361,10 +386,14 @@ export function startApp({ root, workerSource, offline }) {
     // note: the coach's view of the player's last move. While `answer` is set, the game waits for the player.
     let note = null, answer = null, line = null, following = false, turnId = 0, tipAt = null;
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
-    let check = null, isOver = false, looking = false; // looking: a line about the last move is on the board, the game waits behind it
+    let check = null, isOver = false, looking = false, settledPly = pos.ply; // settledPly: the faces are done reacting to this move; looking: a line about the last move is on the board, the game waits behind it
     const me = {
       tab: 'play', side: game.side, close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !looking && !answer && !check && hint < 0 && !sheet.open,
-      mood: () => (isOver ? endMood(pos, game.side) : check || hint >= 0 ? 'think' : note && (answer || looking || speaksUp()) ? moodOf(note.review.verdict) : thinking ? 'think' : 'calm'),
+      form: RIVAL_FORMS.includes(game.feel) ? game.feel : null,
+      feelings: () => {
+        const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && speaksUp());
+        return { rival: both.rival, coach: isOver ? both.coach : check || hint >= 0 ? { mood: 'think' } : isTalking ? { mood: moodOf(note.review.verdict) } : both.coach };
+      },
       leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())), resign: () => finish(0, 'you resigned'),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
@@ -493,7 +522,10 @@ export function startApp({ root, workerSource, offline }) {
       if (speaksUp() || store.data.coach === 'marks') say(`${VERDICTS[review.verdict]}. ${review.why.title}`);
       if (isBig) sound.play(isBad(review) ? 'wrong' : 'right');
       if (!isBig || store.data.coach !== 'full') { draw(me); return 'on'; }
-      const choiceMade = await new Promise((resolve) => { answer = resolve; draw(me); toTop(); });
+      const choiceMade = await new Promise((resolve) => {
+        answer = resolve; draw(me); toTop();
+        if (me.form && review.verdict !== 'mistake') playCutIn(board, drawRival(me.form, me.feelings().rival.mood), moveTo(review.m));
+      });
       line?.stop(); line = null; answer = null;
       following = choiceMade === 'follow';
       return choiceMade;
@@ -505,6 +537,9 @@ export function startApp({ root, workerSource, offline }) {
       analyze(game.startFen, [...game.moves]);
       store.save();
       next();
+      const { ply } = pos;
+      if (!isOver) glanceAt(moveTo(m));
+      setTimeout(() => { if (isOpen(me) && pos.ply === ply && !isOver) { settledPly = ply; showFaces(); } }, REACT_MS);
     }
     async function next() {
       const end = pos.outcome();
@@ -537,7 +572,7 @@ export function startApp({ root, workerSource, offline }) {
     function takeBack() {
       const count = pos.turn === game.side ? 2 : 1;
       game.moves.splice(-count); game.takebacks++;
-      pos = replay(game.startFen, game.moves); last = 0; hint = -1; hints = null; note = null; check = null; following = false; thinking = false;
+      pos = replay(game.startFen, game.moves); last = 0; settledPly = pos.ply; hint = -1; hints = null; note = null; check = null; following = false; thinking = false;
       store.save(); next();
     }
     function finish(result, why) {

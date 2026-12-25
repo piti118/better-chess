@@ -137,4 +137,4 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
 @media(pointer:coarse){.line li button{min-height:40px}.moves button{min-height:40px}}
 
 /* Parts that only some looks use. */
-.cast,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}
+.cast,.rival,.form,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}

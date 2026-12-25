@@ -1,0 +1,59 @@
+// What the coach's horse and the rival feel about the last move. Both come from the same moment, so they react as
+// opposites. It only uses what the player can see, unless the coach may talk: a face must not say what the coach won't.
+import { POINTS, countMaterial, exchangeGain } from './coach.js';
+import { moveTo, movePromo } from './chess.js';
+
+const feel = (coach, rival, power = 1) => ({ coach: { mood: coach, power }, rival: { mood: rival, power } });
+// Moods that mean the same, so a face doesn't repeat itself move after move.
+const VARIANTS = { calm: ['calm', 'hum'], proud: ['proud', 'wink'], greedy: ['greedy', 'feast'] };
+const RIVAL_VARIANTS = { greedy: ['greedy', 'gloat'], calm: ['calm', 'side'] };
+const powerOf = (points) => (points >= 5 ? 3 : points >= 3 ? 2 : 1);
+
+// Points `side` won in the captures on one square that end with the last move. In a trade they cancel out.
+export function lastExchange(pos, side) {
+  let points = 0, i = pos.ply - 1, mover = pos.turn ^ 1;
+  const square = i < 0 ? -1 : moveTo(pos.undoMove[i]);
+  for (; i >= 0 && pos.undoCaptured[i] && moveTo(pos.undoMove[i]) === square; i--, mover ^= 1) points += POINTS[pos.undoCaptured[i] & 7] * (mover === side ? 1 : -1);
+  return points;
+}
+
+function afterMine(pos, verdict) {
+  const taken = POINTS[pos.undoCaptured[pos.ply - 1] & 7], isPromotion = movePromo(pos.undoMove[pos.ply - 1]) > 0;
+  const seen = taken ? feel('greedy', taken >= 9 ? 'stunned' : taken >= 3 ? 'teary' : 'wince', powerOf(taken))
+    : isPromotion ? feel('greedy', 'stunned', 3) : pos.inCheck() ? feel('proud', 'sweat', 2) : feel('calm', 'think');
+  if (['brilliant', 'great'].includes(verdict)) return feel('spark', 'stunned', 3);
+  if (['mistake', 'blunder'].includes(verdict)) return feel('shock', verdict === 'blunder' ? 'gloat' : 'smug', 3);
+  if (verdict === 'slip') return feel('side', 'smug');
+  if (verdict === 'hard') return feel('think', 'calm');
+  if (['best', 'good'].includes(verdict) && !taken && !isPromotion) return feel('proud', pos.inCheck() ? 'sweat' : 'side');
+  return seen;
+}
+
+function afterTheirs(pos, side, knowsMore) {
+  if (pos.undoCaptured[pos.ply - 1]) {
+    // A piece that can be won back right away is a trade, not a loss.
+    const cost = -lastExchange(pos, side) - (knowsMore ? exchangeGain(pos, moveTo(pos.undoMove[pos.ply - 1])) : 0);
+    if (cost <= 0) return feel('hum', 'side');
+    return feel(cost >= 6 ? 'dizzy' : cost >= 3 ? 'teary' : 'wince', 'greedy', powerOf(cost));
+  }
+  return pos.inCheck() ? feel('gulp', 'smug', 2) : null;
+}
+
+// The mood between the moves follows the pieces on the board, which everyone can count.
+function standing(pos, side) {
+  if (pos.inCheck()) return feel('gulp', 'smug');
+  const total = countMaterial(pos), lead = total[side] - total[side ^ 1];
+  return lead >= 3 ? feel('cool', 'sweat') : lead <= -3 ? feel('nervous', 'smug') : feel('calm', 'calm');
+}
+
+// `verdict`: what the coach thinks of the player's last move, if known. `coach`: 'full', 'marks' or 'off'.
+// `isSettled`: the reaction to the last move is over.
+export function feelingsOf({ pos, side, coach, verdict, isSettled }) {
+  const end = pos.outcome();
+  if (end) return end.winner === null ? feel('think', 'calm') : end.winner === side ? feel('win', 'meltdown', 3) : feel('lose', 'gloat', 3);
+  const isMine = pos.turn !== side && pos.ply > 0;
+  const mine = isMine && afterMine(pos, coach === 'off' ? undefined : verdict);
+  const now = isMine ? { coach: mine.coach, rival: (coach === 'full' ? mine : afterMine(pos)).rival } : (!isSettled && pos.ply > 0 && afterTheirs(pos, side, coach !== 'off')) || standing(pos, side);
+  const vary = (face, variants) => { const list = variants[face.mood]; return list ? { ...face, mood: list[(pos.ply >> 1) % list.length] } : face; };
+  return { coach: vary(now.coach, VARIANTS), rival: vary(now.rival, RIVAL_VARIANTS) };
+}

@@ -39,19 +39,31 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 - Outlines are 2.5 to 3 px, and corners are slightly uneven.
 - No soft shadows, gradients or see-through panels. Depth is a flat shade, lines or a solid offset.
 
-## The coach's face
+## The faces
 
-An ink-drawn knight with a scarf (`src/cast.js`), always looking at the words. It has six moods, and each has a cause:
+Two characters share the page. The **coach** is a pale knight with a scarf (`src/cast.js`), next to the words. The **rival** is Baron Brick, a dark rook who thinks very highly of himself (`src/rival.js`), behind the far edge of the board. Easy, challenging and hard are the same Baron with more on: a flag, a mustache and cape, then horns and flames.
 
-| Mood | When |
-| --- | --- |
-| calm | Nothing to say, or a reason for an ordinary move |
-| think | They are thinking, a puzzle, a hint, a danger check |
-| shock | Your mistake or blunder |
-| spark | A great or brilliant move, a puzzle solved |
-| win / lose | The game is over |
+`src/feelings.js` decides both faces from the same moment, so they react as opposites:
 
-It only takes space that is left over. Words and buttons come first, so on a small screen with a long reason it is not there. It never blinks, waves or moves by itself.
+| Moment | Coach | Rival |
+| --- | --- | --- |
+| Your great or brilliant move | spark | stunned |
+| Your mistake or blunder | shock | smug, gloat |
+| A small slip | side | smug |
+| You take something | greedy, feast | wince, teary, stunned |
+| They take something | wince, teary, dizzy | greedy, gloat |
+| A fair trade | hum | side |
+| You are in check | gulp | smug |
+| Well ahead, well behind | cool, nervous | sweat, smug |
+| Checkmate | win, lose | meltdown, gloat |
+
+- The bigger the loss, the bigger the face. A trade is not a loss.
+- A reaction lasts about two seconds, then the face follows who has more pieces.
+- A face never says what the coach may not. On Silent both use only what is visible on the board, and the rival also ignores the coach's marks on Marks only.
+- The feeling is in the eyes. Text and big effects stay for the big moments.
+- A blunder, a great move and a brilliant move also get a cut-in: the rival's face on a strip across the board, away from the piece it is about.
+- They blink now and then and glance at the last move. Nothing else moves by itself, and with reduced motion they are still.
+- The coach only takes space that is left over, and the rival only the room the header has. The board never gets smaller for them.
 
 ## Motion
 
@@ -59,7 +71,7 @@ It only takes space that is left over. Words and buttons come first, so on a sma
 - An ordinary move gets four short speed lines, for less than half a second.
 - A check, a promotion and a brilliant move get one burst.
 - Checkmate gets the splash page, about 3 seconds. A tap skips it.
-- Nothing flashes, and nothing loops. With reduced motion everything is still.
+- Nothing flashes, and nothing loops except a blink. With reduced motion everything is still.
 
 ## Sound
 

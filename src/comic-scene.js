@@ -3,7 +3,7 @@ import { h, s } from './dom.js';
 import { MateScene, bits, shake } from './drama.js';
 import { moveFrom, moveTo } from './chess.js';
 
-const OPENING = 112, LINES = 84, SIZE = 800; // OPENING: the round window that keeps the real board around the king in view
+const OPENING = 112, LINES = 84, SIZE = 800, CUT_IN_MS = 1500; // OPENING: the round window that keeps the real board around the king in view
 const page = (...parts) => s('svg', { viewBox: `0 0 ${SIZE} ${SIZE}` }, ...parts);
 const turnAround = (el, x, y) => { el.style.transformOrigin = `${x / 8}% ${y / 8}%`; return el; };
 const point = (x, y, r, angle) => `${(x + Math.cos(angle) * r).toFixed(1)} ${(y + Math.sin(angle) * r).toFixed(1)}`;
@@ -34,6 +34,17 @@ export function comicSlide(board, svg, m) {
 }
 
 export const comicAccent = (board, layer, q) => popBurst(layer, board.center(q), 62, 112, 560);
+
+// A strip across the board with the rival's face, away from the square that matters. It never holds the player up.
+export function comicCutIn(board, face, q) {
+  const layer = h('div', { class: 'drama', 'aria-hidden': 'true' }), strip = h('div', { class: `cut-in ${board.center(q)[1] < SIZE / 2 ? 'low' : 'high'}` });
+  strip.innerHTML = face;
+  layer.append(strip); board.el.append(layer);
+  const timing = { duration: CUT_IN_MS, easing: 'steps(30)', fill: 'both' };
+  strip.animate([{ clipPath: 'polygon(0 50%,100% 50%,100% 50%,0 50%)' }, { clipPath: 'polygon(0 14%,100% 0,100% 86%,0 100%)', offset: 0.1 }, { clipPath: 'polygon(0 14%,100% 0,100% 86%,0 100%)', offset: 0.88 }, { clipPath: 'polygon(0 50%,100% 50%,100% 50%,0 50%)' }], timing);
+  strip.firstChild.animate([{ transform: 'translateX(120%)' }, { transform: 'translateX(-6%)', offset: 0.14 }, { transform: 'none', offset: 0.2 }, { transform: 'translateX(4%)' }], timing);
+  setTimeout(() => layer.remove(), CUT_IN_MS + 20);
+}
 
 export class ComicScene extends MateScene {
   add(...parts) { const el = page(...parts); this.layer.append(el); return el; }

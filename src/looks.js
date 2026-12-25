@@ -1,12 +1,12 @@
 // The looks the app can wear. The colors and shapes of a look are in the stylesheets under [data-look], and what
 // it does on the board is here. A new look needs a stylesheet, an entry in LOOKS and, if it moves differently, a scene.
 import { MateScene, accent, slide, reducedMotion } from './drama.js';
-import { ComicScene, comicAccent, comicSlide } from './comic-scene.js';
+import { ComicScene, comicAccent, comicCutIn, comicSlide } from './comic-scene.js';
 import { COMIC_SOUNDS } from './comic-sounds.js';
 import { CLASSIC_SOUNDS } from './sound.js';
 import { DEFAULT_LOOK } from './store.js';
 
-const COMIC = { style: 'comic', sounds: COMIC_SOUNDS, Scene: ComicScene, slide: comicSlide, accent: comicAccent };
+const COMIC = { style: 'comic', sounds: COMIC_SOUNDS, Scene: ComicScene, slide: comicSlide, accent: comicAccent, cutIn: comicCutIn };
 export const LOOKS = {
   sky: { name: 'Clear sky', note: 'Blue, with a yellow sun', page: ['#d3eeff', '#0f1b3d'], colors: 'sky', ...COMIC },
   festival: { name: 'Festival', note: 'Violet, pink and gold', page: ['#ffe0f0', '#1c0d36'], colors: 'festival', ...COMIC },
@@ -27,4 +27,6 @@ export function wearLook(name) {
 export const playMate = (options) => new (current().Scene)(options);
 export const lookSounds = () => current().sounds;
 export const slideIn = (board, svg, m) => { if (!reducedMotion()) current().slide(board, svg, m); };
+// A close-up of the rival, for looks that have one.
+export const playCutIn = (board, face, q) => { if (!reducedMotion()) current().cutIn?.(board, face, q); };
 export const playAccent = (board, kind, q) => accent(board, kind, q, current().accent);
