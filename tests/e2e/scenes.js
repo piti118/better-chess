@@ -7,6 +7,16 @@ const CASTLES = 'r3k2r/pppqbppp/2n2n2/3pp3/3PP3/2N2N2/PPPQBPPP/R3K2R w KQkq - 0 
 const FREE_QUEEN = '4k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/3RK3 w - - 0 1', LOOSE_QUEEN = '4k3/ppp2ppp/5n2/8/6Q1/8/PPP2PPP/4K3 w - - 0 1';
 const TRADE = '3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK3 w - - 0 1';
 const LAST_ROW = '3qk3/2P3pp/8/8/8/8/2p3PP/3QK3 w - - 0 1'; // a pawn takes the queen and becomes one
+// Runs in the page, so that a slow test machine doesn't count: how long the last scene stayed up, in ms, and its words.
+const timeScenes = () => {
+  let began = null;
+  new MutationObserver(() => {
+    const isUp = Boolean(document.querySelector('.scene'));
+    if (isUp && began === null) { began = performance.now(); window.sceneWords = ''; }
+    if (isUp) window.sceneWords = document.querySelector('.scene .word')?.textContent || window.sceneWords;
+    if (!isUp && began !== null) { window.sceneTime = performance.now() - began; began = null; }
+  }).observe(document.body, { childList: true, subtree: true });
+};
 const PAWNS = '8/1P1P2pp/6k1/8/8/8/p5PP/6K1 w - - 0 1';
 const SACRIFICE = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1'; // smothered mate
 const LEFTOVERS = '.scene, .staged, .offstage, .lit, .flying, .actor';
@@ -59,13 +69,14 @@ await Promise.all([
   // A pawn that walks to the last row: both sides, the piece that was chosen, and shorter the second time.
   ...['sky', 'classic'].map((look) => async () => {
     const { page, play } = await game({ fen: PAWNS, coach: 'off', look, reply: replyTo(PAWNS, 'b7b8n', 'h7h5') });
+    await page.evaluate(timeScenes);
     const promote = async (from, to, piece) => {
-      await play(from, to); await page.getByRole('button', { name: piece, exact: true }).click(); await page.locator('.scene').waitFor(); const began = Date.now();
-      return { over: async () => { await isOver(page); return Date.now() - began; } };
+      await play(from, to); await page.getByRole('button', { name: piece, exact: true }).click(); await page.locator('.scene').waitFor();
+      return { over: async () => { await isOver(page); return page.evaluate(() => window.sceneTime); } };
     };
     const first = await promote('b7', 'b8', 'knight');
-    if (look === 'sky') await page.locator('.scene .word').getByText('KNIGHT!!').waitFor();
-    const long = await first.over(); assert.equal(await pieceOn(page, 'b8'), 'b8, white knight'); assert.ok(long < 2800, `${long} ms`);
+    const long = await first.over(); if (look === 'sky') assert.match(await page.evaluate(() => window.sceneWords), /KNIGHT!!/);
+    assert.equal(await pieceOn(page, 'b8'), 'b8, white knight'); assert.ok(long < 2800, `${long} ms`);
     await page.locator('.sq.mine').first().waitFor();
     const short = await (await promote('d7', 'd8', 'queen')).over();
     assert.ok(short < long - 500, `again in ${short} ms, after ${long} ms`); assert.equal(await pieceOn(page, 'd8'), 'd8, white queen');
