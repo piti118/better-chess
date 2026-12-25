@@ -11,7 +11,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     npm test         # rules, engine, coach, level and placement tests
     npm run serve    # try the web app at http://localhost:8080
     node tests/e2e/offline.js   # full offline check in Chromium (needs Playwright)
-    node tests/e2e/layout.js    # looks for anything cut off, on every screen at desktop and phone sizes
+    node tests/e2e/layout.js    # looks for anything cut off, on every screen at desktop and phone sizes (add `classic` for the other look)
 
 ## How it fits together
 
@@ -30,6 +30,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/rules.js` | Why a move is not allowed: castling, checks and pins |
 | `src/captured.js` | The pieces each side has taken, and the lead |
 | `src/drama.js` | The checkmate scene and small accents, as a layer over the board that can be removed at any moment |
+| `src/looks.js` | The looks the app can wear. The rules are in [DESIGN.md](DESIGN.md) |
+| `src/comic-scene.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js` | The comic look: big moments, everything else, its color sets, and the coach's face |
 | `src/sw.js` | Stores the whole app for offline use as one unit |
 
 `tools/calibrate.js` measures opponent strength by self-play (about 15 minutes). Run it and `tools/make-placement.js` again after changing the engine or `opponent.js`, and copy the calibration figures into `src/player.js`.

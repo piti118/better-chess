@@ -7,9 +7,9 @@ export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)'
 const SLAM_MS = 620, HOP_MS = 420, BEAM_MS = 260, COVER_MS = 560, COVER_STEP_MS = 140, FALL_MS = 560, HOLD_MS = 850, FADE_MS = 240, PARTY_MS = 1500, SWALLOW_MS = 500;
 const COLORS = ['#ffd666', '#7cc4f5', '#5fe0d3', '#ff8463', '#ffffff'];
 const place = (board, q) => { const [x, y] = board.center(q); return `left:${x / 8}%;top:${y / 8}%`; };
-const bits = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+export const bits = (count, make) => Array.from({ length: count }, (_, i) => make(i));
 
-function shake(board, size) {
+export function shake(board, size) {
   const at = (x, y, turn) => ({ transform: `translate(${x * size}px, ${y * size}px) rotate(${turn * size * 0.06}deg)` });
   return board.el.animate([at(0, 0, 0), at(-1, 0.8, -1), at(0.9, -0.7, 1), at(-0.6, 0.5, -0.6), at(0.4, -0.3, 0.4), at(0, 0, 0)], { duration: 340, easing: 'ease-out' });
 }
@@ -29,16 +29,25 @@ function sparks(board, layer, q, count = 10) {
 }
 
 // A short accent that never holds the player up: a pulse for a check, sparks for a brilliant move or a promotion.
-export function accent(board, kind, q) {
+// `extra` draws what a look adds.
+export function accent(board, kind, q, extra) {
   if (reducedMotion()) return;
   const layer = h('div', { class: 'drama', 'aria-hidden': 'true' });
   board.el.append(layer);
   ring(board, layer, q, kind, kind === 'check' ? 1.7 : 2.4);
   if (kind !== 'check') sparks(board, layer, q);
+  extra?.(board, layer, q);
   if (kind === 'slam') shake(board, 4);
   setTimeout(() => layer.remove(), 750);
 }
 
+// An ordinary move.
+export function slide(board, svg, m) {
+  const [x1, y1] = board.center(moveFrom(m)), [x2, y2] = board.center(moveTo(m));
+  svg.animate([{ transform: `translate(${x1 - x2}%, ${y1 - y2}%)` }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+}
+
+// A look can extend this and draw its own land, beams, close and word. The order and the timing stay the same.
 // The checkmate scene: the piece lands, the attack reaches the king, the ways out close one by one, the king falls.
 export class MateScene {
   // mate: { won, checkers, king, covered }. m is the last move; wasDropped: the player's own hand already put it there.
@@ -51,16 +60,20 @@ export class MateScene {
 
     const land = this.landing(m, wasDropped), beam = land + 90, covers = beam + BEAM_MS, step = Math.min(COVER_STEP_MS, COVER_MS / Math.max(1, mate.covered.length));
     const fall = covers + step * mate.covered.length + 60, word = fall + FALL_MS - 40, end = word + HOLD_MS + (mate.won ? 500 : 0);
-    this.at(land, () => { sound.play('slam'); this.keep(shake(board, 9)); ring(board, this.layer, moveTo(m), 'slam', 3.4); });
+    this.at(land, () => { sound.play('slam'); this.land(moveTo(m)); });
     this.at(beam, () => { sound.play('beam'); this.beams(); });
-    this.at(beam + BEAM_MS * 0.8, () => { this.light(mate.king); ring(board, this.layer, mate.king, 'check', 2); });
-    mate.covered.forEach((q, i) => this.at(covers + step * i, () => { sound.play('shut'); this.light(q); }));
+    this.at(beam + BEAM_MS * 0.8, () => { this.light(mate.king); this.hit(mate.king); });
+    mate.covered.forEach((q, i) => this.at(covers + step * i, () => { sound.play('shut'); this.light(q); this.close(q); }));
     this.at(fall, () => this.topple());
     this.at(fall + FALL_MS * 0.55, () => sound.play('fall'));
     this.at(word, () => this.word());
     this.at(end, () => this.layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' }));
     this.at(end + FADE_MS, () => this.stop());
   }
+
+  land(q) { this.keep(shake(this.board, 9)); ring(this.board, this.layer, q, 'slam', 3.4); }
+  hit(q) { ring(this.board, this.layer, q, 'check', 2); }
+  close() {}
 
   at(ms, run) { this.timers.push(setTimeout(run, ms)); }
   keep(animation) { this.moves.push(animation); return animation; }

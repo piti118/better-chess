@@ -1,0 +1,93 @@
+/* The comic look: a printed page where one strong color means "look here". The rules are in DESIGN.md.
+   --paper and --pen are the inside of a drawing, --sky and --ink are the page around it, which turns dark at night.
+   The colors here are the black-and-white version. The others are in comic-colors.css. */
+:root[data-look=comic]{
+  --paper:light-dark(#fff,#f3f1ea);--pen:#121212;--pen-soft:#4a4a4a;--blood:#d8220f;--blush:#ffd3ca;--pop:var(--blood);--star:polygon(50% 0,59% 20%,78% 6%,77% 28%,99% 27%,85% 46%,100% 62%,79% 66%,83% 90%,63% 79%,50% 100%,40% 79%,18% 92%,22% 68%,0 65%,16% 48%,1% 28%,24% 29%,21% 7%,41% 20%);
+  --sky:light-dark(#fcfcfa,#121212);--card:var(--paper);--ink:light-dark(#121212,#f3f1ea);--soft:light-dark(#4a4a4a,#c9c6bd);--line:light-dark(#121212,#f3f1ea);--key:light-dark(#121212,#f3f1ea);--on-key:light-dark(#fff,#121212);--key-edge:var(--key);
+  --light:var(--paper);--dark:light-dark(#c4c2bb,#b3b0a7);--last-light:#ffd3ca;--last-dark:#f3ab9d;
+  --field:var(--sky);--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--praise:var(--pen);--on-praise:#fff;
+  --coat:#fff;--mane:var(--pen);--scarf:var(--blood);--iris:var(--pen);--base:#fff;--tone:url(#tone);--base-tone:url(#tone);--glint:var(--blood);--cheer:#fff;--strip:#e4e4e0;
+  --ground:var(--paper);--ground-rays:var(--pen);--ground-rays-2:var(--pen);--word:var(--blood);--burst:#fff;
+  --halo:13;--red:var(--blood);--blue:light-dark(#121212,#f3f1ea);--ring:var(--blood);
+  body{font-family:"Shantell Sans",ui-rounded,sans-serif;font-weight:500}
+  h1,h2,h3,legend{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spacing:0}
+  h2,.why h2,.focus h2{font-size:21px;line-height:1.2}h3{font-size:16px}
+  h1{font-size:19px;transform:skewX(-8deg);text-transform:uppercase}
+  /* Everything drawn on paper uses the pen, also at night. */
+  :is(.panel,.says,.why,.note,.line,.sheet,.tally-note,nav,.promo){--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen);color:var(--pen)}
+  .focus .panel{--ink:light-dark(var(--pen),#f3f1ea);--soft:light-dark(var(--pen-soft),#c9c6bd);--line:light-dark(var(--pen),#f3f1ea);--key:var(--focus-key,light-dark(var(--pen),#f3f1ea));--on-key:var(--focus-on-key,light-dark(#fff,var(--pen)));--blue:light-dark(var(--pen),#f3f1ea);color:var(--ink)}
+
+  /* Drawings run to the edge of the panel, across its padding. */
+  .focus .panel{--gutter:8px;background:var(--field)}
+
+  /* Board and pieces */
+  .grid{border-radius:0}.board{outline:3px solid var(--line)}
+  .sq.check{background:#ff6b57}.sq:is(.selected,.pick){background:var(--blush);box-shadow:inset 0 0 0 4px var(--pen)}
+  .sq.covered{box-shadow:none}.board:not(.staged) .sq.covered,.sq.covered.lit{background:repeating-linear-gradient(45deg,var(--blood) 0 2px,var(--blush) 2px 7px)}
+  .staged .light.check:not(.lit){background:var(--light)}.staged .dark.check:not(.lit){background:var(--dark)}
+  .sq.free{box-shadow:inset 0 0 0 3px var(--pen),inset 0 0 0 6px #fff,inset 0 0 0 9px var(--pen)}
+  .halo{display:inline}.halo :is(.p,.l,.d){fill:var(--paper);stroke:var(--paper);stroke-width:var(--halo)}
+  .w>.p,.b>.p{stroke:var(--pen);stroke-width:4.6}.w>.p{fill:#fff}.b>.p{fill:var(--pen)}
+  .stroke{display:inline;fill:none;stroke-width:3.4;stroke-linecap:round}.w .stroke{stroke:var(--pen)}.b .stroke{stroke:#fff}
+  .labels span{color:var(--pen);opacity:1;font-weight:800;background:var(--paper);padding:1px 2px;border-radius:2px}
+  .arrow{opacity:1;stroke:#fff}.arrow .head{fill:#fff}.arrow .edge{display:inline;stroke:var(--pen);fill:var(--pen);stroke-linejoin:round}.arrow:is(.bad,.check){stroke:var(--blood);opacity:1}.arrow:is(.bad,.check) .head{fill:var(--blood)}
+  .stamp{border-radius:0;box-shadow:none;background:#fff;color:#fff;width:52px;height:52px;font:400 17px "Dela Gothic One";clip-path:var(--star)}.stamp::before{content:"";position:absolute;inset:4px;z-index:-1;background:var(--pen);clip-path:var(--star)}
+  .stamp:is(.great,.brilliant)::before{background:var(--praise)}.stamp:is(.mistake,.blunder)::before{background:var(--blood)}.stamp:is(.good,.okay,.book,.best,.slip,.hard){width:34px;height:34px;clip-path:circle();font-size:14px}.stamp:is(.good,.okay,.book,.best,.slip,.hard)::before{inset:2px;clip-path:circle()}
+  .promo{border-radius:4px}.promo button{background:var(--blush);border-radius:4px}
+
+  /* Words: balloons for the coach, boxes for lists, lettering for the big ones */
+  em{color:var(--pop)}:is(.panel:has(.mood-shock),.bad) em{color:var(--blood)}
+  .count{color:#fff}
+  .badge{border-radius:0;border:2px solid var(--pen);background:#fff;color:var(--pen);font-weight:700;transform:rotate(-1.5deg)}.badge:is(.mistake,.blunder){background:var(--blood);color:#fff}.badge:is(.great,.brilliant,.best){background:var(--praise);color:var(--on-praise)}
+  .says{display:grid;gap:6px;width:fit-content;max-width:100%}
+  .says,.focus .panel :is(.why,.note){position:relative;background:var(--paper);border:2.5px solid var(--pen);border-radius:26px 30px 24px 32px/28px 24px 32px 26px;padding:11px 16px 12px}
+  .focus .panel .says:has(.turn){padding:9px 20px 10px}.focus h2.turn{font-size:19px;font-weight:400}
+  .shout{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.shout em{font-size:clamp(22px,6.9vw,30px);line-height:1.08;text-transform:uppercase;transform:rotate(-3deg) skewX(-8deg);transform-origin:0 100%;-webkit-text-stroke:7px var(--pen);paint-order:stroke fill;padding:2px 8px 4px 5px;color:var(--cheer)}.shout.bad em{font-size:clamp(30px,10.2vw,44px);color:#ff3b24}
+  .line,.line.bad{border:2.5px solid var(--pen);border-radius:0;background:var(--paper)}.line.bad{background:var(--blush)}.line li [aria-current]{background:var(--pen);color:#fff}
+  :is(.notice,.ask,.today){background:var(--blush);border:2.5px solid var(--pen);border-radius:0;color:var(--pen)}
+  :is(.standing,.habit){border-top-width:3px}
+  .checklist li{border-left-color:var(--blood)}.checklist .free{border-left-color:var(--pen)}
+
+  /* Buttons: a printed box with its tone slipped out of place */
+  .btn{border:2.5px solid var(--line);border-radius:3px 6px 4px 7px;font-weight:700}
+  .panel .btn:not(.main){background:var(--paper);color:var(--pen)}.btn.main{background:var(--key);color:var(--on-key);border-color:var(--key-edge)}.btn.on,.panel .btn.on{background:var(--blush)}
+  .focus .actions .btn:not(.main){background:var(--sky);color:var(--ink)}
+  .btn:active{transform:translate(2px,2px)}
+  .choice button{border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.choice [aria-pressed=true]{background:var(--tag);color:var(--on-tag);box-shadow:none}.choice [aria-pressed=true] span{color:inherit}
+  .games button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}
+  .icon{stroke-width:2.4;stroke-linecap:square;stroke-linejoin:miter}.i-more{stroke-width:4.5;stroke-linecap:round}.tool{color:var(--ink);font-weight:700}
+  .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.has-more .actions::before{background:linear-gradient(#0000,var(--field))}
+  .panel,.sheet,.today{border-radius:0}.panel{border:3px solid var(--pen)}.focus .panel{border:0}.sheet{border:3px solid var(--pen)}
+  nav [aria-current]{border-radius:0;transform:skewX(-8deg)}
+  .tally .set{background:light-dark(#e4e4e0,#8d8b85);border-radius:2px}.tally-note{border-radius:0;border-width:2.5px}
+  .marks{background:var(--strip);outline:2px solid var(--pen)}.marks polygon{fill:var(--pen);opacity:1}.marks .down{fill:var(--blood)}.marks line{stroke:var(--pen)}.marks polyline{stroke:var(--pen)}.marks .at{background:var(--pen);box-shadow:0 0 0 2px #fff}
+  .chart svg{border-radius:0;background:var(--strip)}.chart polygon{fill:var(--pen)}
+  .dot{background:var(--blood)}.dot.great{background:var(--pen)}
+
+  /* The coach's face */
+  .cast{display:block;position:relative;flex:1 1 0;min-height:0;container-type:size;margin:0 calc(var(--gutter)*-1) -8px;z-index:0}
+  .cast svg{transform-origin:50% 100%;position:absolute;right:14px;bottom:0;height:min(100% + 12px,250px);aspect-ratio:1;overflow:visible;filter:drop-shadow(2px 0 0 var(--paper)) drop-shadow(-2px 0 0 var(--paper)) drop-shadow(0 2px 0 var(--paper)) drop-shadow(0 -2px 0 var(--paper))}
+  .cast::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,var(--rays) 1.1px,#0000 1.4px) 0 0/6px 6px;mask:linear-gradient(#0000 25%,#0008)}
+  .cast:is(.mood-shock,.mood-spark,.mood-win)::after{background:repeating-conic-gradient(from 3deg at calc(100% - 130px) 62%,var(--rays) 0 .9deg,#0000 1.1deg 5deg,var(--rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 130px) 62%,#0000 105px,#000 190px)}
+  .cast::before{content:"";position:absolute;z-index:1;top:-11px;left:58px;width:46px;height:27px;background:var(--pen);clip-path:polygon(0 0,70% 0,100% 100%)}
+  .cast .tail{position:absolute;z-index:2;top:-13px;left:64px;width:30px;height:20px;background:var(--paper);clip-path:polygon(0 0,66% 0,100% 100%)}
+  @container (max-height:58px){svg,.tail{display:none}.cast::before,.cast::after{display:none}}
+  :is(.skin,.paper,.base,.mane,.scarf,.iris){fill:#fff;stroke:var(--pen);stroke-width:5;stroke-linejoin:round}.fill{fill:var(--pen)}.skin{fill:var(--coat)}.base{fill:var(--base)}.mane{fill:var(--mane)}.scarf{fill:var(--scarf)}.iris{fill:var(--iris);stroke-width:4}.cast .red{fill:var(--blood)}.cast .glint{fill:var(--glint)}.cast :is(.red,.glint){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.shine{fill:#fff}.tone{fill:var(--tone)}.base-tone{fill:var(--base-tone)}.mouth{fill:var(--pen);stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.cast :is(path.line,.thick){fill:none;stroke:var(--pen);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;background:none;border:0}.cast .thick{stroke-width:8}
+  .staging .panel{position:relative}.staging .panel>.cast{visibility:visible;position:absolute;inset:0;margin:0}.staging .cast::before,.staging .tail{display:none}
+  /* On the other screens the title and the face share a panel of their own. */
+  .banner{display:grid;align-items:center;position:relative;overflow:hidden;height:132px;margin:-20px -20px 0;padding:0 150px 0 20px;border-bottom:3px solid var(--pen);background:var(--banner)}
+  .banner h2{position:relative;z-index:1;justify-self:start;font-size:21px;background:var(--tag);color:var(--on-tag);padding:7px 14px 8px;transform:rotate(-3deg) skewX(-6deg);box-shadow:5px 5px 0 var(--slip,var(--blood))}.banner h2 em{color:inherit}
+  .banner .cast{position:absolute;inset:0;margin:0;z-index:0}.banner .cast svg{height:142px;bottom:-20px;right:6px}.banner .cast::before,.banner .tail{display:none}
+  .banner .cast::after{inset:0;background:repeating-conic-gradient(from 3deg at calc(100% - 76px) 55%,var(--banner-rays) 0 .9deg,#0000 1.1deg 5deg,var(--banner-rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 76px) 55%,#0000 70px,#000 150px)}
+
+  /* Big moments on the board */
+  .streaks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.streaks path{stroke:var(--pen);fill:none;stroke-linecap:round}
+  .drama :is(.ring,.spark){display:none}.drama path{stroke:none}.drama .burst{fill:var(--burst);stroke:var(--pen);stroke-width:7}.drama .bolt{fill:var(--blood);stroke:var(--pen);stroke-width:7}.drama .cross{stroke:var(--blood);stroke-width:15}
+  .drama .ground{fill:var(--ground);stroke:var(--pen);stroke-width:8}.focus-lines{fill:var(--ground-rays)}.focus-lines~.focus-lines{fill:var(--ground-rays-2)}.lost .ground{fill:var(--pen)}.lost .focus-lines{fill:var(--lost-rays,var(--paper))}
+  .word{display:grid;line-height:.98;width:96%;font-family:"Dela Gothic One";font-weight:400;font-size:16.4cqw;color:var(--word);-webkit-text-stroke:3cqw var(--pen);paint-order:stroke fill;text-shadow:none;transform:translate(-50%,-50%) rotate(-7deg)}.word.low{top:63%}.word.high{top:37%}.word span:last-child{justify-self:end}.lost .word{color:#fff}
+}
+@media(prefers-reduced-motion:no-preference){[data-look=comic] .cast svg{animation:pop .24s steps(4)}}
+@keyframes pop{from{transform:scale(.86)}60%{transform:scale(1.04)}}
+@media(max-width:1000px) and (max-aspect-ratio:1/1){
+  :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{border-width:3px 0 0}nav{border-top-width:3px}}
+}

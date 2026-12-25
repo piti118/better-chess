@@ -1,6 +1,7 @@
 // Opens every screen at laptop, large and phone window sizes and looks for text, badges or focus rings that are
 // cut off, and for missing space at the edges. Needs Playwright with Chromium.
-// Usage: node tests/e2e/layout.js [folder for screenshots]
+// Usage: node tests/e2e/layout.js [look, sky by default] [folder for screenshots]
+import { LOOKS } from '../../src/looks.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const here = dirname(fileURLToPath(import.meta.url)), shots = process.argv[2];
+const here = dirname(fileURLToPath(import.meta.url)), [,, wanted = 'sky', shots] = process.argv;
 const APP = pathToFileURL(join(here, '..', '..', 'dist', 'better-chess.html')).href;
 const PGN = readFileSync(join(here, 'offline.js'), 'utf8').match(/^const PGN = '(.*)';$/m)[1].replaceAll('\\n', '\n');
 const SIZES = [[1440, 900], [1024, 700], [1280, 640], [1512, 860], [1920, 1080], [2560, 1300], [1100, 1000], [820, 1100], [390, 700], [320, 568]];
@@ -100,6 +101,9 @@ async function newPage() {
   page.setDefaultTimeout(30000);
   page.on('pageerror', (e) => problems.set(e.stack, []));
   await page.goto(APP);
+  await page.evaluate((name) => localStorage.setItem('better-chess', JSON.stringify({ version: 1, look: name })), wanted);
+  await page.reload();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.colors), LOOKS[wanted].colors);
   return page;
 }
 // A page on the given position, with the player to move.
@@ -209,4 +213,4 @@ const queue = journeys.reverse();
 await Promise.all([0, 1].map(async () => { while (queue.length) await queue.shift()(); }));
 await browser.close();
 assert.equal(problems.size, 0, `\n${[...problems].map(([text, sizes]) => `${text} (${sizes.join(', ')})`).join('\n')}`);
-console.log(`Layout: nothing is cut off on ${screens} screens at ${SIZES.length} window sizes`);
+console.log(`Layout, ${wanted} look: nothing is cut off on ${screens} screens at ${SIZES.length} window sizes`);

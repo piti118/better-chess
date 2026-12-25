@@ -10,5 +10,9 @@ const SHAPES = [
   `<path class="p" d="M46 8h8v8h8v8h-8v9h-8v-9h-8v-8h8z"/><path class="p" d="M32 78C20 66 16 56 20 46c4-11 20-13 30-1 10-12 26-10 30 1 4 10 0 20-12 32z"/><path class="l" d="M50 46v20M34 68h32"/>${BASE}`,
 ];
 
+// Brush strokes for the comic look: shadow on the white pieces, shine on the black ones.
+const STROKES = ['', 'M58 31q5 7 1 14M60 70l5 6M62 84h8', 'M64 40q5 12 1 26M58 84h12', 'M60 32q6 10 1 20M62 84h8', 'M60 34h7M59 50l2 22M62 84h8', 'M66 58l-4 14M62 84h8', 'M70 48q3 9-4 18M62 84h8'];
+
+// The halo and the strokes only show in looks that use them.
 export const pieceSvg = (piece) =>
-  `<svg class="pc ${piece >> 3 ? 'b' : 'w'}" viewBox="0 0 100 100" aria-hidden="true">${SHAPES[piece & 7]}</svg>`;
+  `<svg class="pc ${piece >> 3 ? 'b' : 'w'}" viewBox="0 0 100 100" aria-hidden="true"><g class="halo">${SHAPES[piece & 7]}</g>${SHAPES[piece & 7]}<path class="stroke" d="${STROKES[piece & 7]}"/></svg>`;
