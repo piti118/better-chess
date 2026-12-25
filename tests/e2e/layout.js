@@ -158,7 +158,10 @@ const journeys = [
     await tap(page, 'Hint'); await page.locator('.hint').waitFor(); await look(page, 'hint');
     await tap(page, 'Danger check'); await look(page, 'danger check');
     await tap(page, /^More$/); await look(page, 'more while playing'); await tap(page, 'Resign'); await look(page, 'resign question'); await tap(page, 'Close');
-    await page.getByRole('button', { name: 'Leave' }).click(); await look(page, 'game waiting');
+    await square(page, 'e2'); await square(page, 'e4');
+    await page.getByRole('button', { name: 'Leave' }).click(); await look(page, 'leave question');
+    await tap(page, 'Resign'); await look(page, 'resign from the way out'); await tap(page, 'Keep playing');
+    await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Save it for later'); await look(page, 'game waiting');
   },
   async () => {
     const page = await playing(QUEEN_OUT);

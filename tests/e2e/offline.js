@@ -41,7 +41,11 @@ const tap = (page, name) => page.locator('nav, .panel, dialog[open]').getByRole(
 // While playing there are no tabs, only a way out. Leaving twice gets from a review to its summary to the tabs.
 async function goToTab(page, name) {
   const leave = page.getByRole('button', { name: 'Leave' });
-  for (let i = 0; i < 3 && await leave.isVisible(); i++) await leave.click();
+  for (let i = 0; i < 3 && await leave.isVisible(); i++) {
+    await leave.click();
+    const save = page.getByRole('button', { name: 'Save it for later' });
+    if (await save.isVisible()) await save.click();
+  }
   await tap(page, name);
 }
 const openMore = (page) => tap(page, /^More$/);
@@ -102,10 +106,14 @@ async function playAndReview(page, label) {
   await tap(page, 'Hint');
   await page.locator('.hint').waitFor();
   // Leaving keeps the game for later.
-  await page.getByRole('button', { name: 'Leave' }).click();
+  await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Save it for later');
   await page.getByRole('heading', { name: 'Your game is waiting' }).waitFor();
   await tap(page, 'Continue');
-  await openMore(page); await tap(page, 'Resign'); await tap(page, 'Yes, resign');
+  // The way out also offers to resign. One tap too many never ends the game.
+  await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign');
+  await tap(page, 'Keep playing'); await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  await openMore(page); await tap(page, 'Resign'); await tap(page, 'Keep playing'); await tap(page, 'Close');
+  await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign'); await tap(page, 'Yes, resign');
   await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 25000 });
 
   await goToTab(page, 'Progress'); await tap(page, 'Bring in a game');
@@ -253,6 +261,20 @@ async function checkRefused(page, checkFit) {
   await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
   assert.equal(await page.locator('.tip').count(), 0);
   console.log('A move that is not allowed says why, and the king castles onto its rook');
+}
+
+async function checkLeaving(page) {
+  await coachMoment(page, 'off', 'r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
+  const leave = page.getByRole('button', { name: 'Leave' });
+  await leave.click(); await page.getByRole('heading', { name: 'Your game is waiting' }).waitFor(); // nothing played, nothing to ask
+  await tap(page, 'Continue'); await move(page, 'h2', 'h3'); await leave.click(); await shot(page, 'phone-leave');
+  await page.waitForTimeout(1500); // the computer answers behind the question, which stays
+  const spot = await page.locator('dialog').getByRole('button', { name: 'Resign' }).boundingBox();
+  await page.mouse.dblclick(spot.x + spot.width / 2, spot.y + spot.height / 2); // an accident: still playing
+  await page.locator('dialog[open]').waitFor({ state: 'detached' }); await leave.click();
+  await tap(page, 'Resign'); await shot(page, 'phone-resign'); await tap(page, 'Yes, resign');
+  await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 25000 });
+  console.log('Leaving a game asks to save it or resign, and resigning leads to the review');
 }
 
 async function checkDanger(page, checkFit) {
@@ -613,4 +635,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkLooks, checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkLooks, checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkLeaving), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
