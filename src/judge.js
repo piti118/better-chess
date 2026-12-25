@@ -3,6 +3,7 @@
 // say. A criticism without such a proof is dropped here, so no screen can show one.
 import { whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
+import { isStalemating } from './mate.js';
 
 export const isBad = (judgement) => ['slip', 'mistake', 'blunder'].includes(judgement?.verdict);
 // Anything that lost ground, also when the coach can't show why.
@@ -26,6 +27,7 @@ function isProven(pos, m, { why, best, reply }) {
   if (!best.length || best[0] === m || !good.isLegal || !bad.isLegal) return false;
   // "But they can just take it!" A suggestion that leaves this open is not explained.
   if (why.side === 'best' && why.taking?.kind === 'unclear') return false;
+  if (why.tag === 'stalemate') return isStalemating(pos, m);
   if (why.tag === 'missedmate') return good.wins;
   if (why.tag === 'mated' || why.tag === 'backrank') return bad.loses;
   if (why.tag === 'quiet') return true; // compares two moves on the board now, and promises nothing
@@ -60,7 +62,7 @@ export function judgeMove(pos, m, before, after, options) {
     else Object.assign(review, { verdict: 'okay', why: better.length ? unclear(pos, best) : { ...why, tag: 'unclear' } });
   }
   // True, but too small to be the whole story: say that too.
-  if (isBad(review) && isCostly(review) && !isFullStory(pos, m, review)) why.text = `${why.text} It hurts more than the pieces alone show.`;
+  if (isBad(review) && isCostly(review) && why.tag !== 'stalemate' && !isFullStory(pos, m, review)) why.text = `${why.text} It hurts more than the pieces alone show.`;
   // General advice is for small things. explainLoss never gives it for a big drop.
   if (isBad(review) && why.tag === 'quiet') review.verdict = 'slip';
   // A better move that is a check or a threat is introduced as one, unless the reason says so already.
@@ -122,6 +124,7 @@ export function judgeSwing(pos, moves, side, judgement) {
     return end.wins ? 'They let you force checkmate here' : lost ? `They lost ${lost} here` : `Here you could win ${end.won}`;
   }
   const { why: { tag, side: from }, best, reply } = judgement;
+  if (tag === 'stalemate') return 'Stalemate threw the win away here';
   if (tag === 'missedmate') return 'You missed a checkmate here';
   if (tag === 'quiet' || tag === 'unclear') return null;
   if (from === 'best') { const end = endOf(pos, best, side); return end.wins ? 'You missed a checkmate here' : `Here you could win ${end.won}`; }

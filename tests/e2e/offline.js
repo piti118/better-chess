@@ -263,6 +263,33 @@ async function checkRefused(page, checkFit) {
   console.log('A move that is not allowed says why, and the king castles onto its rook');
 }
 
+// Reported by a player: two queens up, one careless move, and it was a draw.
+async function checkStalemate(page, checkFit) {
+  const fen = '8/p1k4p/8/7K/4q3/4q3/8/8 b - - 0 60', warned = page.getByRole('heading', { name: 'That would be a draw' });
+  await coachMoment(page, 'full', fen, 'e4', 'f4', { side: 1 });
+  await warned.waitFor({ timeout: 1000 }); await checkFit(page, 'stalemate warning', '.panel p'); await shot(page, 'phone-stalemate');
+  await square(page, 'e4, black queen').waitFor(); // still where it was
+  await tap(page, 'Another move'); await warned.waitFor({ state: 'detached' });
+  await move(page, 'e4', 'f4'); await warned.waitFor(); await tap(page, 'Play it anyway');
+  await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await page.getByText('You had checkmate in 2').waitFor();
+  await tap(page, 'Go over the game'); await tap(page, 'Walk through the game');
+  await page.getByRole('heading', { name: 'Stalemate threw the win away' }).waitFor({ timeout: 20000 }); await shot(page, 'phone-stalemate-review');
+  // It waits under Practice, to be won this time.
+  await goToTab(page, 'Practice'); await page.getByText('One of your games ended in stalemate.').waitFor(); await shot(page, 'phone-practice');
+  // Silent means silent.
+  await coachMoment(page, 'off', fen, 'e4', 'f4', { side: 1 });
+  await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor({ timeout: 3000 });
+  // Practice: a stalemate can be taken back, and a checkmate leads to the next ending.
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.endings = 1; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {}; });
+  await page.reload(); await tap(page, 'Practice'); await page.getByText('Next: king on the edge.').waitFor();
+  await tap(page, 'Play an ending'); await shot(page, 'phone-ending');
+  await move(page, 'e4', 'f4'); await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await tap(page, 'Take it back');
+  await move(page, 'e3', 'c5'); await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
+  await move(page, 'e4', 'g6'); await page.getByRole('heading', { name: 'You finished it' }).waitFor({ timeout: 20000 }); await tap(page, 'Next ending');
+  await page.getByText('Queen and king, up close').waitFor();
+  console.log('A stalemate that throws a win away gets a warning, a review and practice');
+}
+
 async function checkLeaving(page) {
   await coachMoment(page, 'off', 'r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
   const leave = page.getByRole('button', { name: 'Leave' });
@@ -635,4 +662,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkLooks, checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkLeaving), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkLooks, checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkLeaving), small(checkStalemate), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);

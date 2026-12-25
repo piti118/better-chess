@@ -32,6 +32,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/store.js` | Saved progress, backup and restore |
 | `src/app.js`, `src/board.js`, `src/line.js` | Screens |
 | `src/graph.js` | The graph of who was ahead, and the way through the game |
+| `src/mate.js` | Exact answers from the legal moves: is it stalemate, is there a checkmate in one or two |
+| `src/endings.js` | Won endings to practice, and which one is next |
 | `src/rules.js` | Why a move is not allowed: castling, checks and pins |
 | `src/captured.js` | The pieces each side has taken, and the lead |
 | `src/drama.js` | The checkmate scene and small accents, as a layer over the board that can be removed at any moment |

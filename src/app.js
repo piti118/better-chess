@@ -17,7 +17,7 @@ import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, 
 import { replay } from './engine.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
-import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, capital, HABITS, VERDICTS } from './coach.js';
+import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, stalemateWarning, capital, HABITS, VERDICTS } from './coach.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
@@ -25,6 +25,7 @@ import { Store, freshGame } from './store.js';
 import { GENTLE } from './opponent.js';
 import { lessonScreens } from './lesson-screen.js';
 import { firstTip } from './first-tips.js';
+import { ENDINGS, nextEnding, gradeEnding } from './endings.js';
 import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
 
 const BIG_SWING = 15, BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
@@ -419,27 +420,28 @@ export function startApp({ root, workerSource, offline }) {
     let note = null, answer = null, line = null, following = false, turnId = 0, tipAt = null, stoppedAt = -GENTLE_QUIET;
     const tipsAt = {}, isGentle = game.feel === 'gentle';
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
+    let warning = null; // a move that would throw the win away by stalemate, held back until the player decides
     let check = null, isOver = false, looking = false, settledPly = pos.ply; // settledPly: the faces are done reacting to this move; looking: a line about the last move is on the board, the game waits behind it
     const me = {
-      tab: 'play', side: game.side, close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !looking && !answer && !check && hint < 0 && !sheet.open,
+      tab: 'play', side: game.side, close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !looking && !answer && !check && !warning && hint < 0 && !sheet.open,
       form: RIVAL_FORMS.includes(game.feel) ? game.feel : null,
       feelings: () => {
         const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && hasRemark());
-        return { rival: both.rival, coach: isOver ? both.coach : check || hint >= 0 ? { mood: 'think' } : isTalking ? { mood: moodOf(note.review.verdict) } : both.coach };
+        return { rival: both.rival, coach: isOver ? both.coach : warning ? { mood: 'gulp', power: 2 } : check || hint >= 0 ? { mood: 'think' } : isTalking ? { mood: moodOf(note.review.verdict) } : both.coach };
       },
       // The rival talks while it is his turn and right after he took something. The coach's words always go first.
       rivalSays: () => {
-        const isCoachBusy = isOver || answer || looking || check || hint >= 0 || hasRemark() || lessonTip();
+        const isCoachBusy = isOver || answer || warning || looking || check || hint >= 0 || hasRemark() || lessonTip();
         if (!me.form || !hasCharacters() || isCoachBusy || (!thinking && (pos.inCheck() || settledPly === pos.ply))) return null;
         return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
       leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())), resign: () => finish(0, 'you resigned'),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
-        pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
-        marks: hint >= 0 ? hints[hint].squares : [], arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
+        pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || warning || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay,
+        marks: warning ? [squareName(warning.king)] : hint >= 0 ? hints[hint].squares : [], arrows: warning ? [{ from: moveFrom(warning.m), to: moveTo(warning.m), kind: 'bad' }] : hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
-      panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
+      panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : warning ? [h('h2', {}, warning.title), h('p', {}, warning.text), actions(button('Another move', () => { warning = null; draw(me); }, 'main'), button('Play it anyway', () => play(warning.m)))] : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
         hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? (!thinking && pos.inCheck() ? [h('h2', { class: 'turn' }, 'You are in check'), h('p', {}, checkReason(pos)), coachNote()]
           : coachNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), lessonTip() ?? castleTip()]),
@@ -586,7 +588,16 @@ export function startApp({ root, workerSource, offline }) {
       following = choiceMade === 'follow';
       return choiceMade;
     }
+    // A stalemate can't be undone in a real game, so the coach speaks before the move is played. That counts as help.
+    function tryPlay(m) {
+      warning = store.data.coach === 'off' ? null : stalemateWarning(pos, m);
+      if (!warning) return play(m);
+      game.takebacks++; hint = -1; check = null; store.save();
+      sound.play('wrong'); say(warning.title);
+      draw(me); toTop();
+    }
     function play(m) {
+      warning = null;
       if (pos.turn === game.side) { note = null; if (isCastle(m)) store.data.hasCastled = true; }
       check = null;
       game.moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null;
@@ -942,27 +953,36 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- finish a winning position ----------
-  function finishScreen({ startFen, moves: from, side, back }) {
-    let moves = [...from], pos = replay(startFen, moves), last = 0, stage = 'play', slip = null, line = null, hint = -1, hints = null, tries = 1;
+  // `ending` is set when it comes from the practice endings.
+  function finishScreen({ startFen, moves: from, side, back, ending = null }) {
+    let moves = [...from], pos = replay(startFen, moves), last = 0, stage = 'play', slip = null, line = null, hint = -1, hints = null, tries = 1, isClean = true;
     const skill = skillForRating(opponentRating(store.data.player ?? newPlayer(STARTS.some.rating, START_SPREAD), 'hard'));
     const me = {
-      tab: 'play', side, start: next, close: () => line?.stop(), leave: back, where: () => 'Finish it', mood: () => ({ won: 'win', over: 'lose', slip: 'shock', thinking: 'think' }[stage] ?? 'calm'),
-      view: () => (line ? { ...line.boardView(), flip: side === 1 } : stage === 'won' || stage === 'over' ? { pos, last, flip: side === 1, ...endMarks(pos, side) } : {
+      tab: 'play', side, start: next, close: () => line?.stop(), leave: back, where: () => ending?.name ?? 'Finish it', mood: () => ({ won: 'win', over: 'lose', stale: 'dizzy', slip: 'shock', thinking: 'think' }[stage] ?? 'calm'),
+      view: () => (line ? { ...line.boardView(), flip: side === 1 } : ['won', 'over', 'stale'].includes(stage) ? { pos, last, flip: side === 1, ...endMarks(pos, side) } : {
         pos, last, flip: side === 1, canMove: stage === 'play' && pos.turn === side, onMove: play, marks: hint >= 0 ? hints[hint].squares : [],
         arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
       panel: () => {
-        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, explainEnd(pos, side).text), h('p', {}, tries === 1 ? 'You turned a winning position into a win.' : `It took ${tries} tries, and now you know the way.`), actions(button('Done', back, 'main'), button('Do it again', restart))];
+        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, explainEnd(pos, side).text), h('p', {}, tries === 1 ? 'You turned a winning position into a win.' : `It took ${tries} tries, and now you know the way.`), ending ? actions(button('Next ending', startEnding, 'main'), button('Done', back)) : actions(button('Done', back, 'main'), button('Do it again', restart))];
+        if (stage === 'stale') return [endBox(pos, side), actions(button('Take it back', undo, 'main'), button('Start over', restart))];
         if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, explainEnd(pos, side).text), actions(button('Start over', restart, 'main'), button('Leave', back))];
         if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), coachBox(slip, { did: `You played ${describeMove(slip.base, slip.m)}.`, onShow: show, shown: line?.label }), line?.render(), actions(button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
-        return [hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : moves.length === from.length ? h('p', {}, 'You have the better position. Win it. The coach stops you if a move throws the lead away.') : null,
+        return [hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : moves.length === from.length ? h('p', {}, ending ? `${ending.tip} Win it without a stalemate.` : 'You have the better position. Win it. The coach stops you if a move throws the lead away.') : null,
           stage === 'thinking' ? h('h2', { class: 'turn' }, 'They are thinking') : me.seen === undefined ? null : standingBox(pos, side, me.seen).el,
           actions(tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2), tool('replay', 'Start over', restart, stage === 'thinking'))];
       },
     };
     async function next(skipCheck = false) {
       const end = pos.outcome();
-      if (end) { stage = end.winner === side ? 'won' : 'over'; if (end.reason !== 'checkmate') sound.play('lose'); return draw(me); }
+      if (end) {
+        const wasPlaying = stage !== 'won';
+        stage = end.winner === side ? 'won' : end.reason === 'stalemate' ? 'stale' : 'over';
+        if (stage !== 'won') isClean = false; else if (ending && wasPlaying) gradeEnding(store, ending, isClean);
+        if (end.reason !== 'checkmate') sound.play('lose');
+        say(explainEnd(pos, side).title);
+        return draw(me);
+      }
       draw(me);
       if (pos.turn === side) {
         const at = moves.length, seen = await analyze(startFen, [...moves], true);
@@ -974,7 +994,7 @@ export function startApp({ root, workerSource, offline }) {
       if (moves.length > from.length && skipCheck !== true) {
         const judged = await judge(startFen, now);
         if (!isOpen(me)) return;
-        if (isBad(judged) && judged.loss >= 10) { slip = judged; stage = 'slip'; sound.play('wrong'); return show(judged.proofs[0]); }
+        if (isBad(judged) && judged.loss >= 10) { isClean = false; slip = judged; stage = 'slip'; sound.play('wrong'); return show(judged.proofs[0]); }
       }
       const [m] = await Promise.all([brain.run({ kind: 'play', startFen, moves: now, skill }, true), new Promise((done) => setTimeout(done, BOT_PAUSE_MS))]);
       if (!isOpen(me) || stage !== 'thinking') return;
@@ -985,7 +1005,7 @@ export function startApp({ root, workerSource, offline }) {
     function apply(m) { moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null; }
     function play(m) { apply(m); next(); }
     function undo() { line?.stop(); line = null; moves.pop(); pos = replay(startFen, moves); last = 0; stage = 'play'; next(); }
-    function restart() { if (stage === 'thinking') return; line?.stop(); line = null; tries++; moves = [...from]; pos = replay(startFen, moves); last = 0; hint = -1; hints = null; stage = 'play'; next(); }
+    function restart() { if (stage === 'thinking') return; line?.stop(); line = null; tries++; isClean = false; moves = [...from]; pos = replay(startFen, moves); last = 0; hint = -1; hints = null; stage = 'play'; next(); }
     async function showHint() {
       if (!hints) {
         const { pv } = await analyze(startFen, [...moves], true);
@@ -996,6 +1016,18 @@ export function startApp({ root, workerSource, offline }) {
       draw(me); toTop();
     }
     return me;
+  }
+
+  // Won endings to practice, starting with the player's own stalemates.
+  function startEnding() {
+    const ending = nextEnding(store);
+    open(finishScreen({ startFen: ending.fen, moves: [], side: ending.side, back: () => open(mistakesScreen()), ending }));
+  }
+  function endingBox() {
+    const { card, name } = nextEnding(store), done = store.data.endings;
+    return h('section', { class: 'habit' }, h('h3', {}, 'Win without a stalemate'),
+      h('p', {}, card ? 'One of your games ended in stalemate. Play it again from there, and win it.' : `Play a won ending to checkmate. Next: ${name.toLowerCase()}.`),
+      button('Play an ending', startEnding), done ? h('p', { class: 'quiet' }, done >= ENDINGS.length ? `You have won all ${ENDINGS.length}. They start again from the first.` : `${done} of ${ENDINGS.length} won.`) : null);
   }
 
   // ---------- mistakes to practice ----------
@@ -1021,6 +1053,7 @@ export function startApp({ root, workerSource, offline }) {
         h('p', {}, isDailyDone(store) ? 'Done for today. Come back tomorrow, or do some more now.' : 'A few minutes a day: spot free pieces, give checkmate in one, and fix mistakes from your own games.'),
         button(isDailyDone(store) ? `Do ${DAILY_SIZE} more` : "Start today's puzzles", startDaily, isDailyDone(store) ? '' : 'main wide'),
         days ? h('p', { class: 'quiet' }, `You have done this on ${days} ${days === 1 ? 'day' : 'days'}.`) : null,
+        endingBox(),
         h('section', { class: 'habit' }, h('h3', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : cards.length ? 'No mistakes to fix today' : 'No mistakes yet'),
           h('p', {}, due.length ? 'These come from your own games. Solve one and it comes back later, until it sticks.' : cards.length ? 'Your fixed mistakes come back in a few days to check that they stuck.' : 'Play a game, or bring in one you played elsewhere. The coach collects your biggest mistakes here.'),
           cards.length ? button(due.length ? `Practice ${Math.min(PRACTICE_SIZE, due.length)}` : 'Practice anyway', practice(due.length ? due : cards)) : button('Bring in a game', () => open(importScreen())),

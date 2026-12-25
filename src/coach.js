@@ -5,6 +5,7 @@ import {
   moveFrom, moveTo, movePromo, isCastle, isEnPassant, squareName,
 } from './chess.js';
 import { Engine, MATE, mateIn } from './engine.js';
+import { isStalemating, shortMate } from './mate.js';
 import { moveLoss, winChance } from './player.js';
 
 export const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
@@ -234,6 +235,7 @@ export const HABITS = {
   pin: ['Pieces stuck in a line', 'Watch for your pieces standing in a row with an enemy bishop, rook or queen looking down that row.'],
   mated: ['Leaving the king open', 'Before each move, check every way your opponent could give check next.'],
   backrank: ['Back-rank trouble', 'Once you castle, give your king an escape square by moving one pawn in front of it when you have time.'],
+  stalemate: ['Stalemating a won game', 'When you are far ahead, ask before every move: is it check, or do they still have a move?'],
   missedmate: ['Missing checkmate', 'When the enemy king is short of squares, look at every check you have first.'],
   missedwin: ['Missing free pieces', 'Each turn, scan for enemy pieces that nobody is protecting.'],
   line: ['Longer tactics', 'Check forcing moves first: checks, then captures, then threats.'],
@@ -505,6 +507,10 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
   const played = lineResult(pos, [m, ...reply], us), wanted = lineResult(pos, best, us);
   const out = (tag, title, text, squares, certain = true) => ({ tag, title, text, squares, certain, side: 'reply', isCovered: ['hanging', 'ignored', 'badtrade'].includes(tag) });
 
+  if (winChance(before) >= 75 && isStalemating(pos, m)) {
+    const win = tellShortMate(pos);
+    return out('stalemate', 'Stalemate threw the win away', `After ${describeMove(pos, m)} they have no legal move, and their king is not in check. That is a draw. ${win ?? `You were winning. ${capital(describeMove(pos, b))} keeps the win.`}`, mark(pos.kings[us ^ 1]));
+  }
   if (opponentMate && r !== undefined) {
     const line = reply.slice(0, opponentMate * 2 - 1);
     const reply1 = afterMove(() => describeMove(pos, r));
@@ -784,12 +790,32 @@ export function hintsFor(pos, line) {
 
 // Why the game is over, once it is. For checkmate: who attacks the king, and why it cannot get away.
 // `covered` are the empty or enemy squares next to the king that it could not step to.
+// "You had checkmate in 2", with the moves, or null when there is no win that short.
+function tellShortMate(pos) {
+  const line = shortMate(pos);
+  if (!line) return null;
+  const [m, r, c] = line, name = describeMove(pos, m);
+  if (c === undefined) return `You had checkmate in 1: ${name}.`;
+  return `You had checkmate in 2: ${name}${withMoves(pos, [m], () => pos.inCheck()) ? ', check' : ''}. After ${withMoves(pos, [m], () => describeMove(pos, r))}, ${withMoves(pos, [m, r], () => describeMove(pos, c))} is checkmate.`;
+}
+
+// Before a move is played: does it throw a won game away by stalemate? Read off the board, so there is no wait.
+// null if not, or if there is no other move.
+const WINNING_LEAD = 3;
+export function stalemateWarning(pos, m) {
+  const us = pos.turn;
+  if (!isStalemating(pos, m) || withMoves(pos, [m], () => balance(pos, us)) < WINNING_LEAD || pos.legalMoves().every((x) => isStalemating(pos, x))) return null;
+  return { m, king: pos.kings[us ^ 1], title: 'That would be a draw', text: `After ${describeMove(pos, m)} they can't move and aren't in check. That is stalemate. Give check, or leave their king a square.` };
+}
+
 export function explainEnd(pos, side) {
   const { reason } = pos.outcome(), loser = pos.turn, isMe = loser === side;
   if (reason === 'stalemate') {
-    const isWaste = !isMe && balance(pos, side) >= 5;
+    const isWaste = !isMe && balance(pos, side) >= WINNING_LEAD;
+    let win = null;
+    if (isWaste && pos.ply) { const m = pos.undoMove[pos.ply - 1]; pos.undo(); win = tellShortMate(pos); pos.make(m); }
     return { title: 'Stalemate, a draw', covered: [], checkers: [], king: pos.kings[loser],
-      text: `${isMe ? 'You have' : 'They have'} no legal move, but the king is not in check. That makes it a draw.${isWaste ? ' When you are far ahead, check that they still have a move.' : ''}` };
+      text: `${isMe ? 'You have' : 'They have'} no legal move, but the king is not in check. That makes it a draw.${win ? ` ${win}` : ''}${isWaste ? ' When you are far ahead, check that they still have a move.' : ''}` };
   }
   if (reason !== 'checkmate') return { title: 'A draw', text: `Why it ended: ${reason}.`, covered: [], checkers: [], king: pos.kings[loser] };
   const king = pos.kings[loser], checkers = pos.attackersOf(king, loser ^ 1), [mine, theirs] = isMe ? ['your', 'their'] : ['their', 'your'];

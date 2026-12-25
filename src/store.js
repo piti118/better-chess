@@ -9,7 +9,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const INTERVALS = [1, 3, 7, 21];
 
 export const DEFAULT_LOOK = 'sky', LOOK_NAMES = ['sky', 'festival', 'forest', 'ink', 'classic'];
-export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, player: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, player: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -58,6 +58,7 @@ export function cleanData(raw) {
   if ([0, 1, 'random'].includes(raw.side)) data.side = raw.side;
   if (['full', 'marks', 'off'].includes(raw.coach)) data.coach = raw.coach;
   if (Number.isInteger(raw.checks) && isNumber(raw.checks, 0, 1e6)) data.checks = raw.checks;
+  if (Number.isInteger(raw.endings) && isNumber(raw.endings, 0, 1e6)) data.endings = raw.endings;
   if (isObject(raw.daily)) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw.daily.day)) data.daily.day = raw.daily.day;
     for (const key of ['days', 'free', 'mate']) if (Number.isInteger(raw.daily[key]) && isNumber(raw.daily[key], 0, 1e6)) data.daily[key] = raw.daily[key];

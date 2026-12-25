@@ -184,15 +184,15 @@ async function newPage() {
   return page;
 }
 // A page on the given position, with the player to move.
-async function playing(fen, coach = 'full') {
+async function playing(fen, coach = 'full', side = 0) {
   const page = await newPage();
   await tap(page, 'I know the rules');
-  await page.evaluate(([startFen, setting]) => {
+  await page.evaluate(([startFen, setting, color]) => {
     const d = JSON.parse(localStorage.getItem('better-chess'));
     d.coach = setting; d.checks = 0;
-    d.current = { id: 'c', date: 1, startFen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
+    d.current = { id: 'c', date: 1, startFen, moves: [], side: color, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
     localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
-  }, [fen, coach]);
+  }, [fen, coach, side]);
   await page.reload();
   await page.locator('.sq.mine').first().waitFor();
   return page;
@@ -263,6 +263,11 @@ const journeys = [
     const page = await playing('r1bqk1nr/pppp1ppp/2n5/8/1b2P3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 5');
     await look(page, 'in check');
     await square(page, 'e1'); await square(page, 'h1'); await page.locator('.refused').waitFor(); await look(page, 'not allowed');
+    const stale = await playing('8/p1k4p/8/7K/4q3/4q3/8/8 b - - 0 60', undefined, 1);
+    await square(stale, 'e4'); await square(stale, 'f4'); await look(stale, 'stalemate warning');
+    await tap(stale, 'Play it anyway'); await stale.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await look(stale, 'stalemate');
+    const practice = await playing('8/p1k4p/8/7K/4q3/4q3/8/8 b - - 0 60', undefined, 1);
+    await practice.getByRole('button', { name: 'Leave' }).click(); await tap(practice, 'Practice'); await tap(practice, 'Play an ending'); await look(practice, 'practice ending');
     const tip = await playing('r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
     await tip.locator('.tip').waitFor(); await look(tip, 'castling tip');
   },

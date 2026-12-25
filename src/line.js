@@ -2,6 +2,7 @@
 import { h, button } from './dom.js';
 import { moveFrom, moveTo } from './chess.js';
 import { describeMove, winnings } from './coach.js';
+import { isStalemate } from './mate.js';
 
 const STEP_MS = 1100;
 export const PASS = 0;
@@ -22,7 +23,7 @@ export class LinePlayer {
       this.words.push(m !== PASS && pos.inCheck() ? `${words}, ${pos.legalMoves().length ? 'check' : 'checkmate'}` : words);
     }
     const end = pos.clone(), mate = pos.inCheck() && !pos.legalMoves().length;
-    this.matedSide = mate ? pos.turn : null;
+    this.matedSide = mate ? pos.turn : null; this.isDraw = isStalemate(pos);
     for (let i = 0; i < moves.length; i++) pos.undo();
     this.won = winnings(pos, end, side); this.lost = winnings(pos, end, side ^ 1);
   }
@@ -58,6 +59,7 @@ export class LinePlayer {
 
   result() {
     if (this.matedSide !== null) return this.matedSide === this.side ? 'You are checkmated.' : 'You checkmate them.';
+    if (this.isDraw) return 'Stalemate. The game is a draw.';
     return this.won ? `You win ${this.won}.` : this.lost ? `You lose ${this.lost}.` : 'The pieces stay level.';
   }
 
