@@ -995,8 +995,9 @@ export function startApp({ root, workerSource, offline }) {
     const steps = [tool('back', 'Previous', () => goTo(ply - 1)), tool('next', 'Next', () => goTo(ply + 1))], back = backToReview(closeLine);
     const onward = button('', goOn, 'main'), bar = h('div', { class: 'row actions walk' }), others = tool('more', 'More', () => { if (forward) goTo(ply); openSheet('More', me.more()); });
     const nextStop = () => highlights.find((x) => x.ply > ply);
+    function skipAhead() { forward?.finish(); arrivedAt = 0; }
     function goOn() {
-      if (forward) { forward.finish(); arrivedAt = 0; return; }
+      if (forward) return skipAhead();
       if (Date.now() - arrivedAt < JUST_ARRIVED_MS) return; // this tap was meant for "Skip ahead"
       if (ply === last && !line) return open(summaryScreen(game));
       if (ply === last) return closeLine();
@@ -1027,7 +1028,7 @@ export function startApp({ root, workerSource, offline }) {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
         if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
-        if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: () => forward?.finish() };
+        if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: skipAhead };
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, ...pictureOf(review, pos) };
       },
       panel: () => {
