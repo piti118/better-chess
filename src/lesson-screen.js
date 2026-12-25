@@ -12,9 +12,9 @@ const GO_ON = 'The king backs off. Now the other rook, one row further.';
 export function lessonScreens({ store, board, sound, open, draw, isOpen, say, actions, endMarks, playFirstGame }) {
   const stepAt = () => Math.max(0, STEPS.findIndex(({ id }) => id === store.data.lesson.at));
   const isStarted = () => STEPS.some(({ id }) => id === store.data.lesson.at);
-  const start = (back) => open(lessonScreen(stepAt(), back));
+  const start = (back, leaveTo) => open(lessonScreen(stepAt(), back, leaveTo));
 
-  function lessonScreen(first, back) {
+  function lessonScreen(first, back, leaveTo) {
     // stage: 'try', 'wait' while Black answers, 'wrong' until the player tries again, 'right' when the step is done.
     let index, task, stage, text, shown = 0, arrows = [], marks = [], result = null, timer = 0;
     const step = () => STEPS[index], isMated = () => stage === 'right' && ['mate', 'finish'].includes(step().kind);
@@ -29,7 +29,7 @@ export function lessonScreens({ store, board, sound, open, draw, isOpen, say, ac
       open(doneScreen(back));
     }
     const me = {
-      tab: 'play', leave: () => back(), where: () => `${index + 1} of ${STEPS.length}`, close: () => clearTimeout(timer),
+      tab: 'play', leave: () => back(), leaveTo, where: () => `${index + 1} of ${STEPS.length}`, close: () => clearTimeout(timer),
       get form() { return WITH_RIVAL.includes(step().kind) ? 'gentle' : null; },
       feelings: () => {
         const isAttacked = step().kind === 'escape';
@@ -89,12 +89,12 @@ export function lessonScreens({ store, board, sound, open, draw, isOpen, say, ac
 
   // Every part of the lesson, to look something up again.
   function listScreen(back) {
-    const from = (part) => () => open(lessonScreen(STEPS.findIndex((x) => x.part === part), () => open(listScreen(back))));
+    const from = (part) => () => open(lessonScreen(STEPS.findIndex((x) => x.part === part), () => open(listScreen(back)), 'Lessons'));
     return { tab: 'fix', plain: true, idle: () => true, view: () => ({ pos: new Position() }), panel: () => [
       h('h2', {}, 'How the pieces move'),
-      button(isStarted() ? 'Carry on' : 'Start from the beginning', () => start(() => open(listScreen(back))), 'main wide'),
+      button(isStarted() ? 'Carry on' : 'Start from the beginning', () => start(() => open(listScreen(back)), 'Lessons'), 'main wide'),
       h('ul', { class: 'games parts' }, PARTS.map((part) => h('li', {}, h('button', { type: 'button', onclick: from(part) }, h('strong', {}, part))))),
-      button('Back', back)] };
+      button('Back to practice', back)] };
   }
   return { start, isStarted, openList: (back) => open(listScreen(back)) };
 }

@@ -446,7 +446,7 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- placement test ----------
-  function placementScreen() {
+  function placementScreen(leaveTo) {
     const test = new Placement();
     let pos = new Position(test.current.fen), feedback = null, last = 0;
     const answer = (m) => {
@@ -471,10 +471,10 @@ export function startApp({ root, workerSource, offline }) {
         h('p', {}, `Your starting level is ${store.data.player.rating} on this app's own scale, which runs from 0 to ${MAX_RATING}. It is not a chess.com rating.`),
         h('p', {}, 'It is a first guess. Your next few games will settle it.'),
         button('Set up a game', () => open(setupScreen()), 'main wide'),
-        items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game' }))) : null] };
+        items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game', leaveTo: 'Play' }))) : null] };
     }
     const me = {
-      tab: 'play', leave: () => open(setupScreen()), where: () => `${test.answered.length + 1} of ${PLACEMENT_LENGTH}`, mood: () => 'think',
+      tab: 'play', leave: () => open(leaveTo ? progressScreen() : setupScreen()), leaveTo, where: () => `${test.answered.length + 1} of ${PLACEMENT_LENGTH}`, mood: () => 'think',
       view: () => ({ pos, last, flip: pos.turn === 1, canMove: true, onMove: answer }),
       panel: () => [
         h('h2', {}, `You play ${sideName(pos.turn)}. Find the best move.`),
@@ -508,9 +508,9 @@ export function startApp({ root, workerSource, offline }) {
         return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
       get leaveTo() { return looking ? 'Game' : isOver ? 'Summary' : ''; },
-      leave: () => (looking ? stopLooking() : isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())),
+      leave: () => (looking ? stopLooking() : isOver ? openSummary(game, 'play') : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())),
       get hasReview() { return isKept(game); },
-      resign: () => { record(0, 'you resigned'); open(isKept(game) ? summaryScreen(game) : setupScreen()); },
+      resign: () => { record(0, 'you resigned'); if (isKept(game)) openSummary(game, 'play'); else open(setupScreen()); },
       playAgain: () => { record(0, 'you resigned'); if (isKept(game)) countLater(game); startGame(); },
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
@@ -794,11 +794,14 @@ export function startApp({ root, workerSource, offline }) {
     for (const game of store.data.games.filter((g) => g.kind === 'play' && g.result !== null && !g.counted)) await countLater(game);
   }
 
+  // Where the summary was opened from, 'play' after a game or 'progress' from the list. It stays that tab's screen.
+  let summaryTab = 'play';
+  const openSummary = (game, tab) => { summaryTab = tab; open(summaryScreen(game)); };
   function summaryScreen(game) {
     let done = 0, moments = null, note = '';
     const total = game.moves.length + 1;
     const me = {
-      tab: 'play', plain: true, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
+      tab: summaryTab, plain: true, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
       view: () => ({ pos: replay(game.startFen, game.moves), last: 0, flip: game.side === 1 }),
       panel: () => {
         const title = game.kind === 'import' ? game.title || 'Imported game' : game.result === 1 ? 'You won' : game.result === 0 ? 'You lost' : 'A draw';
@@ -810,7 +813,7 @@ export function startApp({ root, workerSource, offline }) {
           moments.length ? h('p', {}, `You had ${countBad(game)} to learn from. Walk through the game: it plays the moves back, slows down at the big moments, and you can try those again.`)
             : h('p', {}, reviewsOf(game).reviews.filter(Boolean).length < 8 ? 'That was too short to find a good lesson.' : 'No big mistakes that a clear lesson could fix. Well played.'),
           button('Walk through the game', () => open(reviewScreen(game)), 'main wide'),
-          button('New game', () => open(setupScreen()), 'wide'),
+          summaryTab === 'progress' ? button('Back to your games', () => open(progressScreen()), 'wide') : button('New game', () => open(setupScreen()), 'wide'),
           highlightList(game),
           main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
           finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `At move ${Math.floor(finishFrom.length / 2) + 1} you had a winning position. Play on from there and bring it home.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)), leaveTo: 'Summary' })))) : null,
@@ -1183,7 +1186,7 @@ export function startApp({ root, workerSource, offline }) {
         endingBox(),
         h('section', { class: 'habit' }, h('h3', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : cards.length ? 'No mistakes to fix today' : 'No mistakes yet'),
           h('p', {}, due.length ? 'These come from your own games. Solve one and it comes back later, until it sticks.' : cards.length ? 'Your fixed mistakes come back in a few days to check that they stuck.' : 'Play a game, or bring in one you played elsewhere. The coach collects your biggest mistakes here.'),
-          cards.length ? button(due.length ? `Practice ${Math.min(PRACTICE_SIZE, due.length)}` : 'Practice anyway', practice(due.length ? due : cards)) : button('Bring in a game', () => open(importScreen())),
+          cards.length ? button(due.length ? `Practice ${Math.min(PRACTICE_SIZE, due.length)}` : 'Practice anyway', practice(due.length ? due : cards)) : button('Bring in a game', () => open(importScreen('fix'))),
           cards.length ? h('p', { class: 'quiet' }, `${cards.length} collected, ${learned} learned.`) : null),
         h('section', { class: 'habit' }, h('h3', {}, 'How the pieces move'), h('p', {}, 'A few minutes, from the first rook move to your own checkmate.'), button(lessons.isStarted() ? 'Carry on' : 'Open the lesson', () => lessons.openList(() => open(mistakesScreen())))),
         tag ? h('section', { class: 'habit' }, h('h3', {}, `Most common: ${HABITS[tag][0].toLowerCase()}`), h('p', {}, HABITS[tag][1])) : null,
@@ -1233,11 +1236,11 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- bring in a game ----------
-  function importScreen() {
+  function importScreen(tab = 'progress') {
     let error = '', side = 0;
     const text = h('textarea', { id: 'pgn', rows: 7, spellcheck: 'false', placeholder: '1. e4 e5 2. Nf3 Nc6 ...' });
     return {
-      tab: 'progress', plain: true, view: () => ({ pos: new Position(), flip: side === 1 }),
+      tab, plain: true, view: () => ({ pos: new Position(), flip: side === 1 }),
       panel: () => [h('h2', {}, 'Bring in a game'), h('label', { for: 'pgn' }, 'Paste the moves (PGN) from chess.com, Lichess or anywhere else.'), text,
         choice('Which side were you?', [[0, 'White'], [1, 'Black']], side, (v) => { side = v; draw(); }),
         error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
@@ -1248,9 +1251,9 @@ export function startApp({ root, workerSource, offline }) {
             const result = { '1-0': 1 - side, '0-1': side, '1/2-1/2': 0.5 }[tags.Result] ?? null;
             const game = freshGame({ kind: 'import', startFen, moves, side, title, result });
             store.data.games.unshift(game); store.save();
-            open(summaryScreen(game));
+            openSummary(game, 'progress');
           } catch (e) { error = e.message; draw(); }
-        }, 'main'), button('Cancel', () => open(progressScreen())))],
+        }, 'main'), button('Cancel', () => open(tab === 'fix' ? mistakesScreen() : progressScreen())))],
     };
   }
 
@@ -1278,8 +1281,8 @@ export function startApp({ root, workerSource, offline }) {
       panel: () => [
         h('h2', {}, 'Your progress'),
         player?.history.length > 1 ? levelChart(player.history) : h('p', {}, 'Your level line starts after two finished games.'),
-        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen())), button('Take the placement test', () => open(placementScreen()))),
-        games.length ? h('ul', { class: 'games' }, games.map((g) => h('li', {}, h('button', { type: 'button', onclick: () => open(summaryScreen(g)) },
+        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen())), button('Take the placement test', () => open(placementScreen('Progress')))),
+        games.length ? h('ul', { class: 'games' }, games.map((g) => h('li', {}, h('button', { type: 'button', onclick: () => openSummary(g, 'progress') },
           h('strong', {}, g.kind === 'import' ? g.title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[g.result] ?? 'Game'),
           h('span', {}, `${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${Math.ceil(g.moves.length / 2)} moves${g.feel ? `, ${FEELS[g.feel].name.toLowerCase()}` : ''}`))))) : null,
         choice('Look', Object.entries(LOOKS).map(([key, { name, note }]) => [key, name, note]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),

@@ -112,6 +112,7 @@ New parts follow the same split. The "who is ahead" graph has one bar for each m
 - The walk-through has one bottom row, and it stays: Previous, Next, the big button, More. While a line plays, only Previous and Next make room for the way back.
 - The top left corner is the way out. An arrow names the screen it goes back to. A cross leaves something that has no screen behind it, like a game.
 - One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. A line that plays has arrows without words, and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
+- A screen goes back to where it was opened from, and its tab stays lit: a game from the list under Progress is still Progress after its review.
 - A side step from the review doesn't repeat what the review explains already.
 
 ## Adding a look
