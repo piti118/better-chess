@@ -45,7 +45,7 @@
   .focus .panel .says:has(.turn){padding:9px 20px 10px}.focus h2.turn{font-size:19px;font-weight:400}
   .shout{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.shout em{font-size:clamp(22px,6.9vw,30px);line-height:1.08;text-transform:uppercase;transform:rotate(-3deg) skewX(-8deg);transform-origin:0 100%;-webkit-text-stroke:7px var(--pen);paint-order:stroke fill;padding:2px 8px 4px 5px;color:var(--cheer)}.shout.bad em{font-size:clamp(30px,10.2vw,44px);color:#ff3b24}
   .line,.line.bad{border:2.5px solid var(--pen);border-radius:0;background:var(--paper)}.line.bad{background:var(--blush)}.line li [aria-current]{background:var(--pen);color:#fff}
-  :is(.notice,.ask,.today){background:var(--blush);border:2.5px solid var(--pen);border-radius:0;color:var(--pen)}
+  :is(.notice,.today){background:var(--blush);border:2.5px solid var(--pen);border-radius:0;color:var(--pen)}
   :is(.standing,.habit){border-top-width:3px}
   .checklist li{border-left-color:var(--blood)}.checklist .free{border-left-color:var(--pen)}
 

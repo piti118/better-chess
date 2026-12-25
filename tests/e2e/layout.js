@@ -156,6 +156,7 @@ const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`).click(
 
 async function look(page, screen) {
   screens++;
+  await page.locator('.scene').waitFor({ state: 'detached' }); // a queen taken just now covers the board for a moment
   for (const [width, height] of SIZES) {
     const size = `${width}x${height}`;
     await page.setViewportSize({ width, height });
@@ -244,7 +245,7 @@ const journeys = [
     await look(page, 'your move');
     await tap(page, 'Hint'); await page.locator('.hint').waitFor(); await look(page, 'hint');
     await tap(page, 'Danger check'); await look(page, 'danger check');
-    await tap(page, /^More$/); await look(page, 'more while playing'); await tap(page, 'Resign'); await look(page, 'resign question'); await tap(page, 'Close');
+    await tap(page, /^More$/); await look(page, 'more while playing'); await tap(page, 'Resign'); await look(page, 'resign question'); await tap(page, 'Keep playing');
     await square(page, 'e2'); await square(page, 'e4');
     await page.getByRole('button', { name: 'Leave' }).click(); await look(page, 'leave question');
     await tap(page, 'Resign'); await look(page, 'resign from the way out'); await tap(page, 'Keep playing');

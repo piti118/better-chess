@@ -112,8 +112,8 @@ async function playAndReview(page, label) {
   // The way out also offers to resign. One tap too many never ends the game.
   await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign');
   await tap(page, 'Keep playing'); await page.locator('dialog[open]').waitFor({ state: 'detached' });
-  await openMore(page); await tap(page, 'Resign'); await tap(page, 'Keep playing'); await tap(page, 'Close');
-  await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign'); await tap(page, 'Yes, resign');
+  await openMore(page); await tap(page, 'Resign'); await tap(page, 'Keep playing');
+  await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign'); await tap(page, 'Resign and go over it');
   await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 25000 });
 
   await goToTab(page, 'Progress'); await tap(page, 'Bring in a game');
@@ -299,7 +299,7 @@ async function checkLeaving(page) {
   const spot = await page.locator('dialog').getByRole('button', { name: 'Resign' }).boundingBox();
   await page.mouse.dblclick(spot.x + spot.width / 2, spot.y + spot.height / 2); // an accident: still playing
   await page.locator('dialog[open]').waitFor({ state: 'detached' }); await leave.click();
-  await tap(page, 'Resign'); await shot(page, 'phone-resign'); await tap(page, 'Yes, resign');
+  await tap(page, 'Resign'); await shot(page, 'phone-resign'); await tap(page, 'Resign and go over it');
   await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 25000 });
   console.log('Leaving a game asks to save it or resign, and resigning leads to the review');
 }

@@ -87,7 +87,8 @@ export function startApp({ root, workerSource, offline }) {
   const live = h('p', { class: 'sr', 'aria-live': 'polite' });
   const leaveButton = h('button', { type: 'button', class: 'leave', 'aria-label': 'Leave', onclick: () => screen.leave() }, icon('close')), where = h('p', { class: 'where' });
   // Everything that is not needed for the next move lives in this sheet, one tap away.
-  const more = h('div', { class: 'extras' }), sheet = h('dialog', { class: 'sheet', 'aria-label': 'More', onclose: () => more.replaceChildren(), onclick: (e) => { if (e.target === sheet) sheet.close(); } }, more, h('div', { class: 'done' }, button('Close', () => sheet.close(), 'wide')));
+  const closing = h('div', { class: 'done' }, button('Close', () => sheet.close(), 'wide'));
+  const more = h('div', { class: 'extras' }), sheet = h('dialog', { class: 'sheet', 'aria-label': 'More', onclose: () => more.replaceChildren(), onclick: (e) => { if (e.target === sheet) sheet.close(); } }, more, closing);
   const captured = new CapturedRow(), readMore = h('button', { type: 'button', class: 'read-more', 'aria-label': 'Read the rest', onclick: () => panel.scrollBy({ top: panel.clientHeight * 0.6, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, icon('down'));
   // Text that runs on behind the buttons fades out, with an arrow to get to the rest.
   const showReadMore = () => panel.classList.toggle('has-more', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 6);
@@ -209,9 +210,23 @@ export function startApp({ root, workerSource, offline }) {
   let isMoreOpen = false; // the sheet shows More, which follows the game, or a question, which stays put until it is answered
   function openSheet(label, elements) {
     isMoreOpen = label === 'More'; sheet.setAttribute('aria-label', label);
+    closing.hidden = !isMoreOpen; // a question has its own way back
     fill(more, elements);
     if (!sheet.open) sheet.showModal();
     sheet.scrollTop = 0;
+  }
+  // Every way to give up asks here. `game` needs resign(), playAgain() and hasReview.
+  function askResign({ resign, playAgain, hasReview }) {
+    openSheet('Resign?', [
+      h('h2', {}, 'Resign?'),
+      h('p', {}, hasReview ? 'This game counts as a loss. It stays under Progress, so you can go over it any time.' : 'This game has only just started, so it will not be kept.'),
+      button('Resign and play again', playAgain, 'wide'),
+      hasReview ? button('Resign and go over it', resign, 'wide') : button('Resign', resign, 'wide'),
+      button('Keep playing', () => sheet.close(), 'main wide'),
+    ]);
+    // The second half of a double tap on Resign must not answer the question. It closes the sheet instead.
+    more.inert = true;
+    setTimeout(() => { more.inert = false; }, 350);
   }
   const moreButton = () => tool('more', 'More', () => openSheet('More', screen.more()));
   const soundChoice = () => button(store.data.sound ? 'Turn sound off' : 'Turn sound on', () => { soundButton.click(); draw(); });
@@ -355,13 +370,11 @@ export function startApp({ root, workerSource, offline }) {
     const learn = () => lessons.start(() => open(setupScreen()));
     const isNewcomer = () => !data.lesson.isDone && (lessons.isStarted() || (data.player.rating < 200 && data.player.games < 3));
     const pick = (key) => (value) => { data[key] = value; store.save(); draw(); };
-    let asking = false;
     const waiting = (game) => [
       h('h2', {}, 'Your game is waiting'),
       h('p', {}, `You play ${sideName(game.side)}, and it is move ${moveNumber(game, game.moves.length)}.`),
       button('Continue', () => open(playScreen(game)), 'main wide'),
-      asking ? h('div', { class: 'ask' }, h('p', {}, 'End this game as a loss?'), h('div', { class: 'row' }, button('Yes, resign', () => playScreen(game).resign()), button('Keep it', () => { asking = false; draw(); })))
-        : button('Resign and start another', () => { asking = true; draw(); }, 'wide'),
+      button('Resign', () => askResign(playScreen(game)), 'wide'),
       today(),
       h('p', { class: 'offline' }, offline.text()),
     ];
@@ -431,7 +444,7 @@ export function startApp({ root, workerSource, offline }) {
 
   // ---------- play ----------
   function playScreen(game) {
-    let pos = replay(game.startFen, game.moves), last = pos.ply ? pos.undoMove[pos.ply - 1] : 0, thinking = false, hint = -1, hints = null, asking = false;
+    let pos = replay(game.startFen, game.moves), last = pos.ply ? pos.undoMove[pos.ply - 1] : 0, thinking = false, hint = -1, hints = null;
     // note: the coach's view of the player's last move. While `answer` is set, the game waits for the player.
     let note = null, answer = null, line = null, following = false, turnId = 0, tipAt = null, stoppedAt = -GENTLE_QUIET;
     const tipsAt = {}, isGentle = game.feel === 'gentle';
@@ -451,7 +464,10 @@ export function startApp({ root, workerSource, offline }) {
         if (!me.form || !hasCharacters() || isCoachBusy || (!thinking && (pos.inCheck() || settledPly === pos.ply))) return null;
         return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
-      leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())), resign: () => finish(0, 'you resigned'),
+      leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())),
+      get hasReview() { return isKept(game); },
+      resign: () => { record(0, 'you resigned'); open(isKept(game) ? summaryScreen(game) : setupScreen()); },
+      playAgain: () => { record(0, 'you resigned'); if (isKept(game)) countLater(game); startGame(); },
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
         pos, last, flip: game.side === 1, isLive: true, isSacrifice: Boolean(note && isSpecial(note.review)), danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || warning || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay,
@@ -473,13 +489,12 @@ export function startApp({ root, workerSource, offline }) {
           h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.takebacks ? ' You used help, so this game will not change your level.' : ''}`)),
         game.moves.length ? moveList(game) : null,
         coachChoice((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; draw(me); }),
-        asking ? h('div', { class: 'ask' }, h('p', {}, 'End this game as a loss?'), h('div', { class: 'row' }, button('Yes, resign', me.resign), button('Keep playing', () => { asking = false; draw(me); })))
-          : h('div', { class: 'row' }, soundChoice(), button('Resign', () => { asking = true; draw(me); })),
+        h('div', { class: 'row' }, soundChoice(), button('Resign', () => askResign(me))),
       ],
     };
-    // The way out of a game that has started. Saving is one tap, giving up takes two, and a double tap on Resign lands on Keep playing.
+    // The way out of a game that has started. Saving is one tap, giving up takes two.
     const leaving = () => [h('h2', {}, 'Leave this game?'), button('Save it for later', () => open(setupScreen()), 'main wide'),
-      button('Resign', () => openSheet('Resign?', [h('h2', {}, 'Resign?'), h('p', {}, 'This ends the game as a loss. Then we can go over it together.'), button('Yes, resign', me.resign, 'wide'), button('Keep playing', () => sheet.close(), 'main wide')]), 'wide')];
+      button('Resign', () => askResign(me), 'wide'), button('Keep playing', () => sheet.close(), 'wide')];
     // Ordinary moves pass without a word. The reason for them is under More, and behind the mark on the board.
     const speaksUp = () => isSpecial(note.review) || isDrop(note.review) || note.followed || following;
     // A remark about the player's move stays until their next move, whatever the computer answers.
@@ -665,14 +680,16 @@ export function startApp({ root, workerSource, offline }) {
       pos = replay(game.startFen, game.moves); last = 0; settledPly = pos.ply; hint = -1; hints = null; note = null; check = null; following = false; thinking = false;
       store.save(); next();
     }
-    function finish(result, why) {
+    function record(result, why) {
       turnId++;
       Object.assign(game, { result, reason: why });
       if (pos.outcome()?.reason !== 'checkmate') sound.play(result === 1 ? 'win' : result === 0 ? 'lose' : 'draw'); // a checkmate has its own scene
       store.data.current = null;
-      if (game.moves.length >= 2) store.data.games.unshift(game);
+      if (isKept(game)) store.data.games.unshift(game);
       store.save();
-      if (why === 'you resigned') return open(game.moves.length >= 2 ? summaryScreen(game) : setupScreen());
+    }
+    function finish(result, why) {
+      record(result, why);
       // The last move and the final board stay up until the player moves on.
       isOver = true; looking = false; line?.stop(); line = null; thinking = false; note = null; check = null; hint = -1; sheet.close();
       say(explainEnd(pos, game.side).title);
@@ -695,6 +712,39 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   // ---------- after the game ----------
+  const isKept = (game) => game.moves.length >= 2;
+  // Scores a finished game, and the first time also counts it: the level, and the mistakes to practice.
+  async function reviewGame(game, onStep = () => {}) {
+    const { data } = store;
+    if (!game.scores) {
+      const scores = await Promise.all(Array.from({ length: game.moves.length + 1 }, (_, i) => analyze(game.startFen, game.moves.slice(0, i)).then((r) => { onStep(); return r; })));
+      game.scores ??= scores; // the summary and the background may be at it together
+    }
+    if (!game.isChecked) {
+      // A second, longer look around every move that seems to lose something. A new score can change how the move
+      // next to it looks, so go on until every one of those has had it too.
+      for (const looked = new Set(); ;) {
+        const plies = [...new Set(reviewsOf(game).reviews.flatMap((review, ply) => (isDrop(review) ? [ply, ply + 1] : [])))].filter((i) => !looked.has(i));
+        if (!plies.length) break;
+        await Promise.all(plies.map(async (i) => { looked.add(i); game.scores[i] = await analyze(game.startFen, game.moves.slice(0, i), false, true); }));
+        reviewsByGame.delete(game);
+      }
+      game.isChecked = true;
+    }
+    // A backup restored in the meantime has its own games and level.
+    if (game.counted || store.data !== data) return '';
+    game.counted = true;
+    const note = game.kind === 'play' ? updateLevel(game) : '';
+    for (const m of momentsOf(game)) store.addCard(replay(m.startFen, m.moves).fen(), m.played, m.tag);
+    store.save();
+    return note;
+  }
+  // Counts a game nobody is looking at. The computer's moves go first, and what a closed app cuts short is picked up at the next start.
+  const countLater = (game) => reviewGame(game).catch((error) => console.error(error));
+  async function countLeftovers() {
+    for (const game of store.data.games.filter((g) => g.kind === 'play' && g.result !== null && !g.counted)) await countLater(game);
+  }
+
   function summaryScreen(game) {
     let done = 0, moments = null, note = '';
     const total = game.moves.length + 1;
@@ -720,31 +770,9 @@ export function startApp({ root, workerSource, offline }) {
       },
     };
     async function work() {
-      if (!game.scores) {
-        const scores = await Promise.all(Array.from({ length: total }, (_, i) => analyze(game.startFen, game.moves.slice(0, i)).then((r) => { done++; if (done % 3 === 0) draw(me); return r; })));
-        game.scores = scores;
-      }
-      if (!game.isChecked) {
-        // A second, longer look around every move that seems to lose something. A new score can change how the move
-        // next to it looks, so go on until every one of those has had it too.
-        for (const looked = new Set(); ;) {
-          const plies = [...new Set(reviewsOf(game).reviews.flatMap((review, ply) => (isDrop(review) ? [ply, ply + 1] : [])))].filter((i) => !looked.has(i));
-          if (!plies.length) break;
-          await Promise.all(plies.map(async (i) => { looked.add(i); game.scores[i] = await analyze(game.startFen, game.moves.slice(0, i), false, true); }));
-          reviewsByGame.delete(game);
-        }
-        game.isChecked = true;
-      }
+      note = await reviewGame(game, () => { done++; if (done % 3 === 0) draw(me); });
       moments = momentsOf(game);
-      if (game.kind === 'play' && !game.counted) {
-        game.counted = true;
-        note = updateLevel(game);
-        for (const m of moments) store.addCard(replay(m.startFen, m.moves).fen(), m.played, m.tag);
-      } else if (game.kind === 'import' && !game.counted) {
-        game.counted = true;
-        for (const m of moments) store.addCard(replay(m.startFen, m.moves).fen(), m.played, m.tag);
-      }
-      store.save(); draw(me);
+      draw(me);
     }
     return me;
   }
@@ -1198,5 +1226,6 @@ export function startApp({ root, workerSource, offline }) {
 
   offline.isIdle = () => screen?.idle?.() === true;
   offline.onChange(() => { if (['play', 'progress'].includes(screen?.tab)) draw(); });
+  countLeftovers();
   open(store.data.current ? playScreen(store.data.current) : setupScreen());
 }

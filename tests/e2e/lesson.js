@@ -66,7 +66,7 @@ async function wholeLesson(viewport, label) {
   assert.equal(current.feel, 'gentle'); assert.equal(current.side, 0); assert.equal(lesson.isDone, true); assert.equal(player.rating, 100);
   await named(page, 'e2'); await named(page, 'e4');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length === 2);
-  await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign'); await tap(page, 'Yes, resign');
+  await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign'); await tap(page, 'Resign and go over it');
   await page.locator('.panel').getByText('your level stays the same').waitFor();
   await tap(page, 'New game'); await page.locator('.choice').getByText('Gentle').waitFor(); await shot(page, `${label}-set-up`);
 }
