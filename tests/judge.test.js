@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { Position, moveToUci, moveTo } from '../src/chess.js';
 import { Engine } from '../src/engine.js';
 import { whyNotTake } from '../src/coach.js';
-import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isSpecial } from '../src/judge.js';
+import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from '../src/judge.js';
 
 let state = 11;
 const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
@@ -41,6 +41,15 @@ function checkJudgement(j, pos, side) {
     const after = pos.clone(), captures = (after.make(subject), after.legalMoves().filter((x) => moveTo(x) === moveTo(subject)));
     if (taking.kind === 'illegal') assert.equal(captures.length, 0, `${taking.text}, yet it is possible`);
     if (taking.kind === 'trade') assert.ok(captures.length);
+  }
+  // The label and the kind of reason fit the size of the drop that the graph shows.
+  if (j.loss >= 10 && j.verdict !== 'book') assert.ok(['mistake', 'blunder', 'hard'].includes(j.verdict), `lost ${j.loss.toFixed(0)} but says ${j.verdict}: ${text}`);
+  if (j.loss >= 10) assert.ok(!['quiet', 'subtle', 'unclear'].includes(j.why.tag), `lost ${j.loss.toFixed(0)} but only says: ${text}`);
+  if (j.verdict === 'hard') assert.match(text, /hard to see/);
+  // A better move that is a check is called one, in the reason or beside its button.
+  if (isBad(j) && j.best[0] !== j.m) {
+    const after = pos.clone(); after.make(j.best[0]);
+    if (after.inCheck()) assert.match(`${text} ${j.proofs.find(({ title }) => title === 'The better move').note}`, /check/i);
   }
   j.proofs.forEach((proof, i) => checkProof(proof, pos, side, i === 0 && isBad(j) && j.why.tag !== 'quiet'));
 }
@@ -108,6 +117,18 @@ test('a discovered check is named first, with why the pawn cannot be taken', asy
     assert.match(why.text, /your queen on h5 attacks their king\. They must answer that first, so they can't take the pawn\. If they answer with .*your pawn takes rook on h8/);
     assert.deepEqual(why.line, ['h5', 'e8']);
   }
+});
+
+// Reported by a player: "A new piece could join in" and "Small slip" for a move that loses a knight five moves later.
+test('a late loss is found and told step by step, and general advice never covers for it', async () => {
+  const pos = new Position('2bq1b1r/rppp1kp1/p1n2n2/4pP1P/5N2/2N2P2/PPPP3P/R1BQKB1R w KQ - 0 9'), engine = new Engine();
+  const look = (moves, isLong) => { const at = pos.clone(); for (const m of moves) at.make(at.findUci(m)); return engine.search(at, { nodes: isLong ? 450000 : 150000 }); };
+  const j = await judgeWithCare(pos, ['f4d5'], look);
+  assert.equal(j.verdict, 'blunder');
+  assert.equal(j.why.title, 'This ends up costing a knight');
+  assert.match(j.why.text, /With the knight gone from f6, queen to h4 is check\. After king to e2, queen to c4 is check again and also attacks your knight on d5\..*their queen takes knight on d5\. In all, they win a knight\.$/);
+  assert.match(j.proofs.find(({ title }) => title === 'The better move').note, /^Bishop to c4 is check, so they have to answer that first\./);
+  assert.ok(isDrop(j));
 });
 
 test('says why a piece that looks loose cannot be taken', () => {

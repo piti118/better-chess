@@ -5,7 +5,7 @@ import { castleOnto } from './rules.js';
 import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
-const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', okay: '–', book: '✓', slip: '?!', mistake: '?', blunder: '??' };
+const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', okay: '–', hard: '?', book: '✓', slip: '?!', mistake: '?', blunder: '??' };
 
 export class Board {
   constructor() {

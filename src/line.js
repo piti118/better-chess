@@ -17,8 +17,9 @@ export class LinePlayer {
     const pos = start;
     for (const m of moves) {
       const who = pos.turn === side ? 'You' : 'They';
-      this.words.push(m === PASS ? `${who === 'You' ? 'You do' : 'They do'} something else` : `${who === 'You' ? 'You' : 'They'}: ${describeMove(pos, m)}`);
+      const words = m === PASS ? `${who} do something else` : `${who}: ${describeMove(pos, m)}`;
       playOn(pos, m);
+      this.words.push(m !== PASS && pos.inCheck() ? `${words}, ${pos.legalMoves().length ? 'check' : 'checkmate'}` : words);
     }
     const end = pos.clone(), mate = pos.inCheck() && !pos.legalMoves().length;
     this.matedSide = mate ? pos.turn : null;

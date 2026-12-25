@@ -10,7 +10,7 @@ import { MateScene, accent, reducedMotion } from './drama.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
-import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isSpecial } from './judge.js';
+import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, capital, HABITS, VERDICTS } from './coach.js';
 import { findOpening } from './openings.js';
@@ -423,7 +423,7 @@ export function startApp({ root, workerSource, offline }) {
     const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.`, onShow: look, shown: line?.label });
     // Plays a line about the last move, even after the computer has answered. The game itself does not change.
     function look(proof) {
-      if (!isBad(note.review) && note.review.verdict !== 'okay') { game.takebacks++; store.save(); } // it gives the plan away
+      if (!isDrop(note.review) && note.review.verdict !== 'okay') { game.takebacks++; store.save(); } // it gives the plan away
       sheet.close(); line?.stop();
       line = playProof(proof, { start: note.review.base, history: replay(game.startFen, game.moves.slice(0, note.ply)), side: game.side, onChange: () => draw(me) });
       looking = !answer;
@@ -568,10 +568,14 @@ export function startApp({ root, workerSource, offline }) {
         game.scores = scores;
       }
       if (!game.isChecked) {
-        // A second, longer look at every move the coach would criticise.
-        const plies = reviewsOf(game).reviews.flatMap((review, ply) => (isBad(review) ? [ply, ply + 1] : []));
-        await Promise.all(plies.map(async (i) => { game.scores[i] = await analyze(game.startFen, game.moves.slice(0, i), false, true); }));
-        reviewsByGame.delete(game);
+        // A second, longer look around every move that seems to lose something. A new score can change how the move
+        // next to it looks, so go on until every one of those has had it too.
+        for (const looked = new Set(); ;) {
+          const plies = [...new Set(reviewsOf(game).reviews.flatMap((review, ply) => (isDrop(review) ? [ply, ply + 1] : [])))].filter((i) => !looked.has(i));
+          if (!plies.length) break;
+          await Promise.all(plies.map(async (i) => { looked.add(i); game.scores[i] = await analyze(game.startFen, game.moves.slice(0, i), false, true); }));
+          reviewsByGame.delete(game);
+        }
         game.isChecked = true;
       }
       moments = momentsOf(game);
@@ -708,7 +712,7 @@ export function startApp({ root, workerSource, offline }) {
       const at = index, judged = await judge(item.startFen, [...item.moves, moveToUci(m)]);
       if (!isOpen(me) || at !== index) return;
       attempt.review = judged;
-      const solved = m !== original && !isBad(attempt.review);
+      const solved = m !== original && !isDrop(attempt.review);
       sound.play(solved ? 'right' : 'wrong');
       if (solved) { stage = 'right'; grade(clean); }
       else { stage = 'wrong'; clean = false; const [proof] = attempt.review.proofs; if (proof?.kind === 'bad') show(proof); } // a better move is only shown on request
@@ -757,7 +761,7 @@ export function startApp({ root, workerSource, offline }) {
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
         if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
         if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: () => forward?.finish() };
-        const best = isBad(review) ? review.best[0] : 0;
+        const best = isDrop(review) ? review.best[0] : 0;
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, marks: review?.why.squares ?? [], arrows: [...lineArrow(review), ...(best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [])] };
       },
       panel: () => {

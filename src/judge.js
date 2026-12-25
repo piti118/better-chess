@@ -1,10 +1,12 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { whyNotTake, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
 
 export const isBad = (judgement) => ['slip', 'mistake', 'blunder'].includes(judgement?.verdict);
+// Anything that lost ground, also when the coach can't show why.
+export const isDrop = (judgement) => isBad(judgement) || judgement?.verdict === 'hard';
 export const isSpecial = (judgement) => ['brilliant', 'great'].includes(judgement?.verdict);
 
 // What someone sees at the end of a line on the board: who is checkmated, or what `side` has won or lost by then.
@@ -31,18 +33,43 @@ function isProven(pos, m, { why, best, reply }) {
   return Boolean(bad.lost || bad.loses);
 }
 
+// Do the lines on the board account for a good part of what the engine saw?
+function isFullStory(pos, m, { best, reply, ...scores }) {
+  const good = lineResult(pos, best, pos.turn), bad = lineResult(pos, [m, ...reply], pos.turn);
+  return good.outcome === 'checkmate' || bad.outcome === 'checkmate' || good.change - bad.change >= costOf(scores) * EXPLAINS;
+}
+
 const unclear = (pos, best) => ({ tag: 'unclear', title: 'Nothing clear to learn here', squares: [], side: 'best',
   text: `The engine likes ${describeMove(pos, best[0])} a little better, but there is no simple reason I can show you. Don't worry about this move.` });
+
+// What there is to say about the better move when its button is used: that it is a check or a threat, and why it is safe.
+function noteOn(pos, m) {
+  const taking = whyNotTake(pos, m)?.text;
+  return [forcingNote(pos, m), taking].filter(Boolean).join(' ') || null;
+}
 
 // `before` and `after` are engine results for the positions around the move.
 export function judgeMove(pos, m, before, after, options) {
   const review = reviewMove(pos, m, before, after, options), { best, reply, why } = review;
-  const better = best.length && best[0] !== m ? [{ label: 'Better move', title: 'The better move', kind: 'best', moves: best, note: whyNotTake(pos, best[0])?.text }] : [];
+  const better = best.length && best[0] !== m ? [{ label: 'Better move', title: 'The better move', kind: 'best', moves: best, note: noteOn(pos, best[0]) }] : [];
   const played = (label, title, kind) => ({ label, title, kind, moves: [m, ...reply] });
-  if (isBad(review) && !isProven(pos, m, review)) Object.assign(review, { verdict: 'okay', why: better.length ? unclear(pos, best) : { ...why, tag: 'unclear' } });
-  // A reason that costs nothing you can see is never more than a small slip.
+  // Without a proof there is no criticism. But a big drop is on the graph for everyone to see, so then the coach says
+  // that something went wrong and that it can't show why. Only a small one is waved away.
+  if (isBad(review) && !isProven(pos, m, review)) {
+    if (isCostly(review)) Object.assign(review, { verdict: 'hard', why: hardToSee(pos, best[0]) });
+    else Object.assign(review, { verdict: 'okay', why: better.length ? unclear(pos, best) : { ...why, tag: 'unclear' } });
+  }
+  // True, but too small to be the whole story: say that too.
+  if (isBad(review) && isCostly(review) && !isFullStory(pos, m, review)) why.text = `${why.text} It hurts more than the pieces alone show.`;
+  // General advice is for small things. explainLoss never gives it for a big drop.
   if (isBad(review) && why.tag === 'quiet') review.verdict = 'slip';
+  // A better move that is a check or a threat is introduced as one, unless the reason says so already.
+  if (isBad(review) && why.side === 'best' && better.length) {
+    const forcing = forcingNote(pos, best[0]);
+    if (forcing && !(/ is check/.test(forcing) ? /\bcheck/i : /\battack|chase|threat/i).test(why.text)) why.text = `${why.text} ${forcing}`;
+  }
   if (isBad(review)) review.proofs = why.side === 'reply' ? [played('What goes wrong', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
+  else if (review.verdict === 'hard') review.proofs = [...(reply.length > 1 ? [played('What happens next', 'What happens next', 'bad')] : []), ...better];
   else if (review.verdict === 'okay') review.proofs = better;
   else review.proofs = why.strong && reply.length ? [played('How it works', 'How it works', 'best')] : [];
   // Praise for a plan needs the plan, and an answer to "but they can just take it".
@@ -59,7 +86,7 @@ export function judgeMove(pos, m, before, after, options) {
 export async function judgeWithCare(pos, moves, look, options) {
   const m = pos.findUci(moves.at(-1)), views = (isLong) => Promise.all([look(moves.slice(0, -1), isLong), look(moves, isLong)]);
   const first = judgeMove(pos, m, ...await views(false), options);
-  return isBad(first) ? judgeMove(pos, m, ...await views(true), options) : first;
+  return isDrop(first) ? judgeMove(pos, m, ...await views(true), options) : first;
 }
 
 // The opponent gave something away: what could be done about it? null if there is no gain to show.

@@ -178,12 +178,20 @@ export function lineResult(pos, line, side) {
 }
 
 // The first few moves of a line that carry its point: stop when the material has settled, or at mate.
-export function trimLine(pos, line, side, limit = 7) {
-  const goal = lineResult(pos, line.slice(0, limit), side).change;
-  const start = balance(pos, side);
+// `need` is how much the line has to win to explain what the engine saw. A line that wins less is followed further,
+// as far as the engine gave it, because the point may come late.
+const SHORT_LINE = 7;
+export function trimLine(pos, line, side, need = 0) {
   if (withMoves(pos, line, () => !pos.legalMoves().length)) return line;
+  let limit = Math.min(SHORT_LINE, line.length), goal = lineResult(pos, line.slice(0, limit), side).change;
+  for (let n = limit + 1; n <= line.length && goal < need; n++) {
+    const { change } = lineResult(pos, line.slice(0, n), side);
+    if (change > goal) [limit, goal] = [n, change];
+  }
+  const start = balance(pos, side);
   if (goal === 0) return line.slice(0, Math.min(3, line.length));
-  for (let n = 1; n <= Math.min(limit, line.length); n++) {
+  // Stop when it is really off the board, even if that takes a move or two more.
+  for (let n = 1; n <= line.length; n++) {
     const reached = withMoves(pos, line.slice(0, n), () => balance(pos, side) - start);
     if (reached === goal && lineResult(pos, line.slice(0, n), side).change === goal) return line.slice(0, n);
   }
@@ -333,13 +341,15 @@ export function findIdea(pos, line, ownerOfVictim) {
   }
   const opened = discoveredCheck(pos, line, isMe);
   if (opened) return opened;
+  // A pattern is only the reason if the line goes on to take one of the pieces it names.
+  const taken = takenOn(pos, line), pays = (...squares) => squares.some((s) => taken.has(s));
   const targets = forkTargets(pos, m);
-  if (targets.length) {
+  if (targets.length && pays(...targets)) {
     const names = targets.map((s) => `the ${nameAt(pos, s)} on ${squareName(s)}`);
     return { tag: 'fork', text: `This is a fork: the ${piece} on ${squareName(to)} attacks ${listWords(names)} at the same time, and only one can be saved.`, squares: mark(to, ...targets) };
   }
   const row = withMoves(pos, [m], () => linedUp(pos, to));
-  if (row && result.change > 0) {
+  if (row && pays(row.front, row.back)) {
     const [front, back] = [row.front, row.back].map((s) => `${nameAt(pos, s)} on ${squareName(s)}`);
     const text = row.kind === 'pin'
       ? `This is a pin: the ${front} can't step aside without exposing the ${back} behind it.`
@@ -347,18 +357,31 @@ export function findIdea(pos, line, ownerOfVictim) {
     return { tag: 'pin', text, squares: mark(to, row.front, row.back) };
   }
   const uncovered = discoveredTarget(pos, m);
-  if (uncovered) {
+  if (uncovered && pays(uncovered.target)) {
     return { tag: 'discovered', text: `This is a discovered attack: moving the ${piece} opens the line for the ${nameAt(pos, uncovered.attacker)} on ${squareName(uncovered.attacker)}, which now attacks the ${nameAt(pos, uncovered.target)} on ${squareName(uncovered.target)}.`, squares: mark(uncovered.attacker, uncovered.target) };
   }
   if (movePromo(m)) return { tag: 'promotion', text: `The pawn reaches the last row and becomes a ${NAMES[movePromo(m)]}.`, squares: mark(to) };
   const prey = withMoves(pos, [m], () => (pos.inCheck() ? [] : withPass(pos, () => pos.attacksFrom(to)
     .filter((s) => pos.board[s] && colorAt(pos, s) !== us && typeAt(pos, s) !== KING && exchangeGain(pos, s) > 0))));
-  const taken = new Set(line.filter((_, i) => i % 2 === 0).map(moveTo));
   const lost = prey.find((s) => taken.has(s));
   if (lost !== undefined) {
     return { tag: 'attack', prey: nameAt(pos, lost), text: `It attacks the ${nameAt(pos, lost)} on ${squareName(lost)}, which has no good way out in this line.`, squares: mark(to, lost) };
   }
   return twoStep(pos, line, ownerOfVictim);
+}
+
+// The squares where the side that starts `line` takes a piece that stands there now.
+function takenOn(pos, line) {
+  const squares = new Set(), moved = new Set();
+  let played = 0;
+  for (const m of line) {
+    const to = moveTo(m);
+    if (played % 2 === 0 && capturedType(pos, m) && !moved.has(to)) squares.add(to);
+    moved.add(moveFrom(m)).add(to);
+    pos.make(m); played++;
+  }
+  while (played--) pos.undo();
+  return squares;
 }
 
 // Moving one piece opens the line for another one, which gives check. That check is what makes the move work, so it
@@ -411,21 +434,70 @@ function twoStep(pos, [m, r, c], ownerOfVictim) {
     text: `${name === 'pawn' ? `It attacks ${their} pawn` : `It chases ${their} ${name} away`} first. ${revenge ? `If you took ${piece} straight away, that ${name} would take your ${revenge}. ` : ''}${gone}` };
 }
 
-// The moves of a line told in order, for when no pattern has a name.
+const MOST_STEPS = 5;
+// The moves of a line told in order, for when no single pattern explains it: trades, checks, and what each move hits.
+// The side to move is the one the line works out for. Everything said is read off the board.
 export function tellLine(pos, line, side) {
-  const [m, r, c] = line, isMe = pos.turn === side, prize = lineWinnings(pos, line, pos.turn);
-  const start = `${isMe ? 'You could start with' : 'They can start with'} ${describeMove(pos, m)}.`;
-  const end = prize ? `${isMe ? 'you win' : 'they win'} ${prize}` : `${isMe ? 'you come' : 'they come'} out ahead`;
-  if (c === undefined) return `${start} That way ${end}.`;
-  const answer = withMoves(pos, [m], () => describeMove(pos, r));
-  const next = isCastle(c) ? `${isMe ? 'you' : 'they'} castle` : `${isMe ? 'your' : 'their'} ${withMoves(pos, [m, r], () => describeMove(pos, c)).replace(/^(\w+) to /, '$1 goes to ')}`;
-  return `${start} If ${isMe ? 'they' : 'you'} answer with ${answer}, ${next}${line.length <= 4 ? `, and ${end}` : `. A few moves later, ${end}`}.`;
+  const isMe = pos.turn === side, [mine, their] = isMe ? ['your', 'their'] : ['their', 'your'], us = pos.turn;
+  const prize = lineWinnings(pos, line, us), steps = [], moved = new Map();
+  let checks = 0, lead = '', i = 0;
+  const step = (m) => { moved.set(moveFrom(m), nameAt(pos, moveFrom(m))); pos.make(m); i++; };
+  while (i < line.length) {
+    const m = line[i], next = line[i + 1], name = describeMove(pos, m), opened = openedBy(m, moved);
+    if (next !== undefined && capturedType(pos, m) && moveTo(next) === moveTo(m)) {
+      const taker = withMoves(pos, [m], () => nameAt(pos, moveFrom(next)));
+      steps.push({ lead, isKey: true, said: i ? `${mine} ${name}, and ${their} ${taker} takes back.` : `${isMe ? 'you could start with' : 'they can start with'} ${name}. ${capital(their)} ${taker} takes back.` });
+      step(m); step(next); lead = '';
+      continue;
+    }
+    // Which piece does this move attack that the line takes later, where it stands?
+    const later = line.slice(i + 2).filter((_, k) => k % 2 === 0).map(moveTo), standing = takenOn(pos, line.slice(i));
+    step(m);
+    const isCheck = pos.inCheck(), isMate = isCheck && !pos.legalMoves().length;
+    const prey = pos.attacksFrom(moveTo(m)).find((s) => later.includes(s) && standing.has(s) && pos.board[s] && colorAt(pos, s) !== us);
+    const facts = [isMate ? 'is checkmate' : isCheck ? `is check${checks++ ? ' again' : ''}` : null, prey === undefined ? null : `${isCheck ? 'also ' : ''}attacks ${their} ${nameAt(pos, prey)} on ${squareName(prey)}`].filter(Boolean).join(' and ');
+    const why = opened ? `with the ${opened.name} gone from ${squareName(opened.square)}, ` : '';
+    const isCapture = / takes /.test(name), what = isCapture || !facts ? `${mine} ${isCastle(m) ? 'king castles' : name.replace(/^(\w+) to /, '$1 goes to ')}` : name;
+    const said = facts ? (isCapture ? `${what}, which ${facts}` : `${what} ${facts}`) : what;
+    const isKey = i === 1 || i === line.length || prey !== undefined || isCapture && Boolean(facts);
+    steps.push({ lead, isKey, isDull: !isKey && !facts && !isCapture, said: i === 1 ? `${isMe ? 'you could start with' : 'they can start with'} ${name}${facts ? `, which ${facts}` : ''}.` : `${why}${said}.` });
+    lead = '';
+    if (next !== undefined) { lead = `after ${describeMove(pos, next)}, `; step(next); }
+  }
+  while (i--) pos.undo();
+  // A long line keeps the moves that matter. The button beside the words plays all of it.
+  const kept = steps.filter(({ isKey, isDull }) => isKey || !isDull && steps.length <= MOST_STEPS);
+  const text = kept.map((one, k) => capital(`${k && steps.indexOf(kept[k - 1]) < steps.indexOf(one) - 1 ? 'a little later, ' : one.lead}${one.said}`));
+  return [...text, prize ? `In all, ${isMe ? 'you win' : 'they win'} ${prize}.` : ''].filter(Boolean).join(' ');
 }
 
+// The piece whose earlier move cleared the way for this one, if it stood between here and there.
+function openedBy(m, moved) {
+  const from = moveFrom(m), to = moveTo(m), rows = (to >> 4) - (from >> 4), files = (to & 7) - (from & 7);
+  if (rows && files && Math.abs(rows) !== Math.abs(files)) return null;
+  const step = Math.sign(rows) * 16 + Math.sign(files);
+  for (let s = from + step; s !== to; s += step) if (moved.has(s)) return { square: s, name: moved.get(s) };
+  return null;
+}
+
+// The first thing to say about a move that forces matters: a check, or a piece it attacks. null for a calm move.
+export function forcingNote(pos, m) {
+  const us = pos.turn, name = capital(describeMove(pos, m)), isCapture = Boolean(capturedType(pos, m));
+  return withMoves(pos, [m], () => {
+    if (!pos.legalMoves().length) return pos.inCheck() ? `${name} is checkmate.` : null;
+    if (pos.inCheck()) return `${name} is check, so they have to answer that first.`;
+    if (isCapture) return null;
+    const prey = withPass(pos, () => pos.attacksFrom(moveTo(m)).find((s) => pos.board[s] && colorAt(pos, s) !== us && typeAt(pos, s) !== KING && exchangeGain(pos, s) > 0));
+    return prey === undefined ? null : `${name} attacks their ${nameAt(pos, prey)} on ${squareName(prey)}.`;
+  });
+}
+
+// tellLine has already said what happens when the piece that just moved is taken.
+const takesBack = ([m, r]) => r !== undefined && moveTo(m) === moveTo(r);
 const ideaExtras = ({ line, isCovered = false }) => ({ line, isCovered });
 
 // Why was the user's move `m` bad? `reply` is the engine line after it, `best` the line it should have started.
-function explainLoss(pos, m, best, reply, before, after) {
+function explainLoss(pos, m, best, reply, before, after, isBig) {
   const us = pos.turn, to = moveTo(m), piece = nameAt(pos, moveFrom(m));
   const opponentMate = mateIn(after) < 0 ? -mateIn(after) : 0, ownMate = mateIn(before) > 0 ? mateIn(before) : 0;
   const [r] = reply, [b] = best;
@@ -444,7 +516,7 @@ function explainLoss(pos, m, best, reply, before, after) {
       ? out('backrank', 'Back-rank checkmate', `${text} Your king is boxed in by its own pawns on the back row.`, mark(pos.kings[us]))
       : out('mated', 'This allows checkmate', text, mark(afterMove(() => pos.kings[us])));
   }
-  if (ownMate && ownMate <= 3 && !(mateIn(after) > 0)) {
+  if (ownMate && (ownMate <= 3 || isBig) && !(mateIn(after) > 0)) {
     const text = ownMate === 1 ? `You had checkmate on the board: ${describeMove(pos, b)}.` : `You could force checkmate in ${ownMate} moves, starting with ${describeMove(pos, b)}.`;
     return { ...out('missedmate', 'You missed checkmate', text, mark(pos.kings[us ^ 1])), side: 'best' };
   }
@@ -490,7 +562,7 @@ function explainLoss(pos, m, best, reply, before, after) {
   }
   if (b !== undefined && moveTo(b) === to && moveFrom(b) !== moveFrom(m) && capturedType(pos, m)) {
     const own = explainPlacement(pos, m, b);
-    return { ...out('quiet', 'Right idea, different piece', `Taking on ${squareName(to)} was right, but take with the ${nameAt(pos, moveFrom(b))} instead. ${own ? own.text : tellLine(pos, best, us)}`, mark(moveFrom(b), to)), side: 'best' };
+    if (!isBig || wanted.change > played.change) return { ...out(isBig ? 'line' : 'quiet', 'Right idea, different piece', `Taking on ${squareName(to)} was right, but take with the ${nameAt(pos, moveFrom(b))} instead. ${own ? own.text : tellLine(pos, best, us)}`, mark(moveFrom(b), to)), side: 'best' };
   }
   if (b !== undefined && wanted.change > 0 && wanted.change > played.change) {
     const idea = findIdea(pos, best, "your opponent's"), prize = lineWinnings(pos, best, us) ?? 'material';
@@ -501,10 +573,14 @@ function explainLoss(pos, m, best, reply, before, after) {
   }
   if (played.change < 0 && wanted.change > played.change) {
     const cost = afterMove(() => lineWinnings(pos, reply, us ^ 1));
-    return out('line', `This ends up costing ${cost ?? 'material'}`, afterMove(() => tellLine(pos, reply, us)), [], false);
+    return { ...out('line', `This ends up costing ${cost ?? 'material'}`, afterMove(() => tellLine(pos, reply, us)), [], false), isCovered: takesBack(reply) };
   }
   if (wanted.change > 0 && wanted.change > played.change) {
-    return { ...out('line', `There was a way to win ${lineWinnings(pos, best, us) ?? 'material'}`, tellLine(pos, best, us), [], false), side: 'best' };
+    return { ...out('line', `There was a way to win ${lineWinnings(pos, best, us) ?? 'material'}`, tellLine(pos, best, us), [], false), side: 'best', isCovered: takesBack(best) };
+  }
+  // General advice can't be the reason for a big drop. Then it is better to say that there is no simple one.
+  if (isBig) {
+    return hardToSee(pos, b);
   }
   const position = explainPlacement(pos, m, b);
   if (position) return { ...out('quiet', position.title, position.text, position.squares), side: 'best' };
@@ -559,12 +635,21 @@ function explainGood(pos, m, line, before) {
 }
 
 export const VERDICTS = {
-  brilliant: 'Brilliant', great: 'Great move', best: 'Best move', good: 'Good move', okay: 'Okay move', slip: 'Small slip', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
+  brilliant: 'Brilliant', great: 'Great move', best: 'Best move', hard: 'Hard to see', good: 'Good move', okay: 'Okay move', slip: 'Small slip', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
 };
 
 // Losing a whole piece is worth a lesson even when the game is already decided.
 const PIECE_SWING = 250;
+// The lines on the board should account for a good part of what the engine saw, and never need more than a queen.
+export const EXPLAINS = 0.4;
+const MOST_SHOWN = 900;
 const clamp = (score) => Math.max(-1500, Math.min(1500, score));
+
+// A drop that needs a real reason: a mistake or worse, or a whole piece in a game that is decided anyway.
+export const costOf = ({ scoreBefore, scoreAfter }) => Math.min(MOST_SHOWN, clamp(scoreBefore) - clamp(scoreAfter)) / 100;
+export const isCostly = ({ loss, scoreBefore, scoreAfter }) => loss >= 10 || clamp(scoreBefore) - clamp(scoreAfter) >= PIECE_SWING;
+export const hardToSee = (pos, better) => ({ tag: 'hard', title: 'This one is hard to see', squares: [], side: 'best',
+  text: `Your chances dropped here, but the reason is many moves deep and I can't show you a simple one.${better === undefined ? '' : ` The engine wanted ${describeMove(pos, better)}.${forcingNote(pos, better) ? ` ${forcingNote(pos, better)}` : ''}`}` });
 
 // Praise has to be earned. "Great" is the best move with a tactic behind it that still needs following through.
 const TACTICS = ['mate', 'backrank', 'fork', 'pin', 'discovered', 'opencheck', 'attack'];
@@ -596,9 +681,11 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   if (inBook && verdict !== 'mistake' && verdict !== 'blunder') verdict = 'book';
   const isBad = verdict === 'slip' || verdict === 'mistake' || verdict === 'blunder';
   // Play the punishing line far enough to show the damage; the verdict text is based on that same line.
-  const reply = withMoves(pos, [m], () => trimLine(pos, after.pv, pos.turn ^ 1));
-  const best = trimLine(pos, before.pv, pos.turn);
-  const why = isBad ? explainLoss(pos, m, best, reply, scoreBefore, scoreAfter) : explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
+  const taken = POINTS[capturedType(pos, m)], need = isBad ? costOf({ scoreBefore, scoreAfter }) * EXPLAINS : 0;
+  const reply = withMoves(pos, [m], () => trimLine(pos, after.pv, pos.turn, need + taken));
+  const played = lineResult(pos, [m, ...reply], pos.turn).change;
+  const best = trimLine(pos, before.pv, pos.turn, need + played);
+  const why = isBad ? explainLoss(pos, m, best, reply, scoreBefore, scoreAfter, isCostly({ loss, scoreBefore, scoreAfter })) : explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
   if (isBest && scoreBefore < DECIDED || isBest && mate > 1) {
     if (offersPiece(pos, m, scoreAfter)) {
       verdict = 'brilliant';
@@ -608,13 +695,14 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   }
   // Without a reason a beginner could use there is nothing to learn, and the engine may simply be wrong.
   if (isBad && why.tag === 'subtle') verdict = 'okay';
+  if (why.tag === 'hard') verdict = 'hard';
   if (!isBad && !why.strong && why.safe === false) why.text = 'The engine sees no real harm in it. There was no big chance here to miss.';
   const tests = isBad ? {} : withMoves(pos, [m], () => ({
     // The opponent can take the piece that just moved: worth showing why that is fine.
     bait: exchangeGain(pos, moveTo(m)) > 0 ? capturesOn(pos, moveTo(m)).sort((a, b) => typeAt(pos, moveFrom(a)) - typeAt(pos, moveFrom(b)))[0] : null,
     threat: Boolean(why.threat),
   }));
-  answerTaking(pos, m, why, { isBad: isBad && why.tag !== 'subtle', best, reply, verdict });
+  answerTaking(pos, m, why, { isBad: isBad && !['subtle', 'hard'].includes(why.tag), best, reply, verdict });
   return { verdict, loss, why, reply, best, scoreBefore, scoreAfter, ...tests };
 }
 

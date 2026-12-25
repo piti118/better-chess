@@ -20,7 +20,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/chess.js` | Rules, notation, PGN |
 | `src/engine.js` | The engine. Written for this app, so there is no GPL code (Stockfish is GPLv3) |
 | `src/coach.js` | Turns engine lines into reasons. Each claim is checked on the board; if no pattern fits, it says so |
-| `src/judge.js` | The only way for a screen to get an opinion about a move. A criticism whose line does not end as claimed is dropped, and each one gets a second, longer engine look |
+| `src/judge.js` | The only way for a screen to get an opinion about a move. A criticism whose line does not end as claimed is dropped, the label and reason have to fit the size of the drop, and each one gets a second, longer engine look |
 | `src/coachbox.js` | The only place that draws the coach's words, always with a button that plays the proof |
 | `src/opponent.js`, `src/player.js` | Adaptive opponent and the estimate of the player's level |
 | `src/placement.js` | Placement test |
