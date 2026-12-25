@@ -7,6 +7,7 @@ const CASTLES = 'r3k2r/pppqbppp/2n2n2/3pp3/3PP3/2N2N2/PPPQBPPP/R3K2R w KQkq - 0 
 const FREE_QUEEN = '4k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/3RK3 w - - 0 1', LOOSE_QUEEN = '4k3/ppp2ppp/5n2/8/6Q1/8/PPP2PPP/4K3 w - - 0 1';
 const TRADE = '3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK3 w - - 0 1';
 const LAST_ROW = '3qk3/2P3pp/8/8/8/8/2p3PP/3QK3 w - - 0 1'; // a pawn takes the queen and becomes one
+const PAWNS = '8/1P1P2pp/6k1/8/8/8/p5PP/6K1 w - - 0 1';
 const SACRIFICE = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1'; // smothered mate
 const LEFTOVERS = '.scene, .staged, .offstage, .lit, .flying, .actor';
 const isOver = async (page) => { await page.locator('.scene').waitFor({ state: 'detached', timeout: 5000 }); assert.equal(await page.locator(LEFTOVERS).count(), 0, 'the scene leaves nothing behind'); };
@@ -55,6 +56,25 @@ await Promise.all([
     await play('h2', 'h3'); await page.locator('.scene .word').getByText('THEIR').waitFor(); await isOver(page);
     assert.equal(await pieceOn(page, 'd1'), 'd1, black queen');
   },
+  // A pawn that walks to the last row: both sides, the piece that was chosen, and shorter the second time.
+  ...['sky', 'classic'].map((look) => async () => {
+    const { page, play } = await game({ fen: PAWNS, coach: 'off', look, reply: replyTo(PAWNS, 'b7b8n', 'h7h5') });
+    const promote = async (from, to, piece) => {
+      await play(from, to); await page.getByRole('button', { name: piece, exact: true }).click(); await page.locator('.scene').waitFor(); const began = Date.now();
+      return { over: async () => { await isOver(page); return Date.now() - began; } };
+    };
+    const first = await promote('b7', 'b8', 'knight');
+    if (look === 'sky') await page.locator('.scene .word').getByText('KNIGHT!!').waitFor();
+    const long = await first.over(); assert.equal(await pieceOn(page, 'b8'), 'b8, white knight'); assert.ok(long < 2800, `${long} ms`);
+    await page.locator('.sq.mine').first().waitFor();
+    const short = await (await promote('d7', 'd8', 'queen')).over();
+    assert.ok(short < long - 500, `again in ${short} ms, after ${long} ms`); assert.equal(await pieceOn(page, 'd8'), 'd8, white queen');
+  }),
+  async () => {
+    const { page, play } = await game({ fen: PAWNS, coach: 'off', reply: replyTo(PAWNS, 'h2h3', 'a2a1r') });
+    await play('h2', 'h3'); await page.locator('.scene .word').getByText('ROOK…').waitFor(); await isOver(page);
+    assert.equal(await pieceOn(page, 'a1'), 'a1, black rook');
+  },
   // A button beside the board works right away. A line that the coach plays out has no scene, and a queen given up for a win is no disaster.
   async () => {
     const { page, play } = await game({ fen: LOOSE_QUEEN, coach: 'full', reply: replyTo(LOOSE_QUEEN, 'a2a3', 'f6g4') });
@@ -75,4 +95,4 @@ await Promise.all([
   async () => { const { page, play } = await game({ fen: CASTLES, coach: 'marks' }); await play('e1', 'c1'); await page.locator('.scene').waitFor(); await page.getByRole('button', { name: 'Leave' }).click(); await isOver(page); },
 ].map((run) => run()));
 await browser.close();
-console.log('Castling and a lost queen: the scene is short, a tap ends it, the words stay, and nothing is left behind');
+console.log('Castling, a promotion and a lost queen: the scene is short, a tap ends it, the words stay, and nothing is left behind');

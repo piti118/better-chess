@@ -1,6 +1,6 @@
 // Castling and the loss of a queen in the comic look: a splash page, a word, and the character who enjoys it or suffers.
 import { h, s } from './dom.js';
-import { CastleScene, QueenScene, shake } from './drama.js';
+import { CastleScene, QueenScene, PromotionScene, shake } from './drama.js';
 import { OPENING, page, focusLines, popBurst, splashPage } from './comic-scene.js';
 import { moveFrom, moveTo, KNIGHT, BISHOP, ROOK, QUEEN } from './chess.js';
 import { drawFace } from './cast.js';
@@ -23,6 +23,10 @@ function shout(layer, lines, top) {
   layer.append(word);
   [...word.children].forEach((el, i) => el.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 230, delay: i * 150, easing: 'steps(5)', fill: 'backwards' }));
 }
+
+// The same, clear of the square at height `y` that the page leaves open.
+const shoutBeside = (layer, y, lines) => shout(layer, lines, y < 300 ? Math.min(60, Math.max(46, (y + OPENING) / 8 + 16)) : Math.min(32, (y - OPENING) / 8 - 14));
+const helloWords = (type, isMine) => (isMine ? ['HELLO,', `${PROMOTED[type]}!!`] : ['THEIR', `${PROMOTED[type]}…`]);
 
 // The page covers all but the row the king and the rook are on, so both moves stay easy to follow.
 // The rival is a castle himself, so when he castles he does the rook's jump in person.
@@ -76,16 +80,36 @@ export class ComicQueen extends QueenScene {
 
   word() {
     this.hero.innerHTML = this.face('teary', 'teary'); pop(this.hero);
-    const y = this.board.center(this.square)[1]; // the word keeps clear of the square
-    shout(this.layer, ['BYE-BYE,', this.isMine ? 'QUEEN!!' : 'QUEEN…'], y < 300 ? 60 : Math.min(32, (y - OPENING) / 8 - 14));
+    shoutBeside(this.layer, this.board.center(this.square)[1], ['BYE-BYE,', this.isMine ? 'QUEEN!!' : 'QUEEN…']);
   }
 
   crown(type) {
-    const { board, layer, square } = this, y = board.center(square)[1], name = PROMOTED[type];
+    const { board, layer, square } = this, y = board.center(square)[1];
     this.keep(shake(board, 8)); popBurst(layer, board.center(square), 70, 150, 500);
     this.hero.innerHTML = this.face('dizzy', 'meltdown'); pop(this.hero);
     layer.querySelector('.word').remove();
-    shout(layer, this.isMine ? ['HELLO,', `${name}!!`] : ['THEIR', `${name}…`], y < 300 ? 60 : Math.min(32, (y - OPENING) / 8 - 14));
+    shoutBeside(layer, y, helloWords(type, this.isMine));
   }
 }
 ComicQueen.prototype.easing = FRAMES;
+
+// Whoever promotes enjoys it. Pon is a pawn too, so nobody is happier about yours.
+export class ComicPromotion extends PromotionScene {
+  face(mood, theirs) { return this.isMine ? drawFace(mood) : drawRival(this.form, theirs); }
+
+  open() {
+    const [x, y] = this.board.center(this.square);
+    this.keep(shake(this.board, 6));
+    splashPage(this.layer, x, y);
+    this.hero = hero(this.layer, this.face('gulp', 'smug'), x < 400 ? 'right' : 'left', 44);
+  }
+
+  crown(type) {
+    const { board, layer, square } = this;
+    this.keep(shake(board, 8)); popBurst(layer, board.center(square), 70, 150, 500);
+    if (this.isAgain) return;
+    this.hero.innerHTML = this.face('win', 'gloat'); pop(this.hero);
+    shoutBeside(layer, board.center(square)[1], helloWords(type, this.isMine));
+  }
+}
+ComicPromotion.prototype.easing = FRAMES;

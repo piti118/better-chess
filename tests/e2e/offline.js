@@ -230,12 +230,13 @@ async function checkShowMe(page, checkFit) {
   console.log('A better move can be played out on the board, even after the computer has answered');
 }
 
-// Small accents for a promotion and a check, gone again within a second.
+// A promotion gets its scene, and the check it gives a small accent after that. Then both are gone.
 async function checkAccents(page) {
   await coachMoment(page, 'off', '7k/P7/8/8/8/8/8/K7 w - - 0 1', 'a7', 'a8');
   await page.locator('.promo').getByRole('button', { name: 'queen' }).click();
-  await page.locator('.ring.promotion').waitFor({ state: 'attached' });
-  await page.waitForFunction(() => !document.querySelector('.drama')); // the new queen also gives check, so there are two
+  await page.locator('.scene').waitFor(); await page.locator('.scene').waitFor({ state: 'detached' });
+  await page.locator('.ring.check').waitFor({ state: 'attached' });
+  await page.waitForFunction(() => !document.querySelector('.drama'));
   await page.locator('.sq.mine').first().waitFor();
 }
 
