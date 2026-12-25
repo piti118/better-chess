@@ -17,14 +17,24 @@ const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 // The buttons for `proofs`. `onShow(proof)` must play that proof out. `shown` is the title of the one on the board.
 function proofButtons({ verdict, proofs }, { onShow, shown, extra = [] }) {
   if (isBad({ verdict }) && !proofs.length || proofs.length && !onShow) throw new Error('The coach has to be able to show this');
-  const all = [...proofs.map((proof) => button(proofs.length === 1 && !extra.length ? `Show ${lower(proof.title)}` : proof.label, () => onShow(proof), shown === proof.title ? 'on' : '')), ...extra];
+  const all = [...proofs.map((proof) => button(proofs.length === 1 && !extra.length ? `Show ${lower(proof.title)}` : proof.label, () => onShow(proof), shown === proof.title ? 'on' : '')), ...extra.map((el) => { el.classList.add('extra'); return el; })];
   return all.length ? h('div', { class: 'row looks' }, all) : null;
 }
 
 // `did` says which move this is about. The buttons come before the text, so a long reason can't push them out of view.
+// Where the room is short (fitWords in app.js), the text and the extra buttons wait behind "Why?".
 export function coachBox(judgement, { did, ...options }) {
   const { verdict, why } = judgement;
-  return h('section', { class: 'why' }, h('p', {}, verdict ? [badge(verdict), ' '] : null, did), h('h2', {}, lettered(why.title)), proofButtons(judgement, options), h('p', {}, why.text));
+  return h('section', { class: 'why' }, h('p', {}, verdict ? [badge(verdict), ' '] : null, did), h('div', { class: 'claim' }, h('h2', {}, lettered(why.title)), whyButton()), proofButtons(judgement, options), h('p', { class: 'reason' }, why.text));
+}
+function whyButton() {
+  const el = button('Why?', () => {
+    const isOpen = el.closest('.why').classList.toggle('open');
+    el.textContent = isOpen ? 'Hide' : 'Why?'; el.setAttribute('aria-expanded', isOpen);
+    el.dispatchEvent(new Event('refit', { bubbles: true }));
+  }, 'small ask');
+  el.setAttribute('aria-expanded', false);
+  return el;
 }
 
 // The one-line version during a game. The reason opens with a tap.

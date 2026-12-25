@@ -24,6 +24,14 @@ const worth = (more, less) => (POINTS[more] > POINTS[less] && more !== PAWN ? `,
 const capturedType = (pos, m) => (isEnPassant(m) ? PAWN : typeAt(pos, moveTo(m)));
 
 // "knight takes pawn on e5"
+// What the last move of `pos` took, in words, for the player whose piece it was. Null if it took nothing.
+export function lossWords(pos) {
+  const m = pos.ply ? pos.undoMove[pos.ply - 1] : 0, taken = pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0;
+  if (!taken) return null;
+  const by = movePromo(m) ? PAWN : pos.board[moveTo(m)] & 7;
+  return isEnPassant(m) ? `Their pawn took your pawn in passing, on its way to ${squareName(moveTo(m))}.` : `Their ${NAMES[by]} took your ${NAMES[taken]} on ${squareName(moveTo(m))}.`;
+}
+
 export function describeMove(pos, m) {
   if (isCastle(m)) return moveTo(m) > moveFrom(m) ? 'castles kingside' : 'castles queenside';
   const captured = capturedType(pos, m), piece = nameAt(pos, moveFrom(m)), to = squareName(moveTo(m));

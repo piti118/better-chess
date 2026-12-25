@@ -6,6 +6,7 @@ import { Sound } from './sound.js';
 import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { gameGraph, chancesOf, sign, KINDS } from './graph.js';
 import { CapturedRow } from './captured.js';
+import { Taken, lastCapture } from './taken.js';
 import { reducedMotion } from './drama.js';
 import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
 import { feelingsOf, isQueenLost } from './feelings.js';
@@ -13,11 +14,11 @@ import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
-import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
+import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
-import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, stalemateWarning, capital, HABITS, VERDICTS } from './coach.js';
+import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
@@ -40,6 +41,7 @@ export function startApp({ root, workerSource, offline }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
+  const captured = new CapturedRow(() => showCapture()), taken = new Taken(board, captured);
   wearLook(store.data.look);
   for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
   board.onShown = (pos, m) => {
@@ -49,6 +51,17 @@ export function startApp({ root, workerSource, offline }) {
     else if ((pos.undoCaptured[pos.ply - 1] & 7) === QUEEN) playAccent(board, 'queen', moveTo(m));
     if (pos.inCheck()) playAccent(board, pos.outcome() ? 'slam' : 'check', pos.kings[pos.turn]);
   };
+  // Every capture is shown leaving the board, wherever a move is played: by the player, the computer or the coach.
+  board.onTaken = (pos, wasDropped) => {
+    const capture = lastCapture(pos);
+    if (capture) taken.fly(capture, { isLoss: pieceColor(capture.piece) === screen.side, wasDropped }); else taken.stop();
+  };
+  // Plays the capture on the board once more. Nothing changes: it is only the picture of it.
+  function showCapture() {
+    const { pos } = board.view, capture = lastCapture(pos);
+    if (!capture || scene || reducedMotion()) return;
+    board.slide(capture.m); sound.play('capture'); board.onTaken(pos, false);
+  }
   board.onBrilliant = (square) => playAccent(board, 'brilliant', square);
   // The words wait until the scene is over; `mate` is null when the board has moved on.
   let scene = null;
@@ -57,7 +70,7 @@ export function startApp({ root, workerSource, offline }) {
     if (!mate) return;
     if (!m || reducedMotion()) return sound.play(mate.won ? 'win' : 'lose');
     root.classList.add('staging');
-    scene = playScene('mate', { board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); showReadMore(); } });
+    scene = playScene('mate', { board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); fitWords(); } });
   };
   // Castling and a lost queen get a scene too, but only in a game that is being played: going over one keeps its pace.
   // Giving the queen up on purpose, for something better, is no disaster.
@@ -68,9 +81,11 @@ export function startApp({ root, workerSource, offline }) {
     const kind = isCastle(m) ? 'castle' : isQueenLost(pos) && (isMine || !isSacrifice) ? 'queen' : null;
     if (!kind || !isLive || reducedMotion()) return false;
     scene?.stop();
+    if (kind === 'queen') { taken.stop(); captured.wait(true); } // she flies to the pile too, the long way round
     sceneOver = new Promise((resolve) => {
       scene = playScene(kind, { board, sound, m, wasDropped, isMine, form: screen.form ?? 'challenging', onEnd: () => {
         scene = null; resolve();
+        if (kind === 'queen') { captured.wait(false); captured.land(); }
         if (pos.inCheck()) { sound.play('check'); playAccent(board, 'check', pos.kings[pos.turn]); }
       } });
     });
@@ -89,10 +104,18 @@ export function startApp({ root, workerSource, offline }) {
   // Everything that is not needed for the next move lives in this sheet, one tap away.
   const closing = h('div', { class: 'done' }, button('Close', () => sheet.close(), 'wide'));
   const more = h('div', { class: 'extras' }), sheet = h('dialog', { class: 'sheet', 'aria-label': 'More', onclose: () => more.replaceChildren(), onclick: (e) => { if (e.target === sheet) sheet.close(); } }, more, closing);
-  const captured = new CapturedRow(), readMore = h('button', { type: 'button', class: 'read-more', 'aria-label': 'Read the rest', onclick: () => panel.scrollBy({ top: panel.clientHeight * 0.6, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, icon('down'));
+  const readMore = h('button', { type: 'button', class: 'read-more', 'aria-label': 'Read the rest', onclick: () => panel.scrollBy({ top: panel.clientHeight * 0.6, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, icon('down'));
   // Text that runs on behind the buttons fades out, with an arrow to get to the rest.
   const showReadMore = () => panel.classList.toggle('has-more', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 6);
-  panel.addEventListener('scroll', showReadMore, { passive: true }); new ResizeObserver(showReadMore).observe(panel);
+  // Beside a board, words should fit without scrolling. Each step gives something up until they do: a lower graph, a line
+  // that shows one step at a time, the long reason behind "Why?", no graph, no name of the move. style.css has the details.
+  function fitWords() {
+    const isFitting = () => panel.scrollHeight - panel.clientHeight <= 2 && [...panel.querySelectorAll('.looks')].every((el) => el.scrollWidth <= el.clientWidth + 1);
+    delete panel.dataset.room;
+    if (screen?.leave) for (const step of ['snug', 'steps', 'brief', 'bare', 'least']) { if (isFitting()) break; panel.dataset.room = `${panel.dataset.room ?? ''} ${step}`; }
+    showReadMore();
+  }
+  panel.addEventListener('scroll', showReadMore, { passive: true }); new ResizeObserver(fitWords).observe(panel); panel.addEventListener('refit', () => { toTop(); fitWords(); });
   // With room for both, the rival stands beside the coach instead of in the header.
   const showDuet = () => root.classList.toggle('duet', Boolean(cast.other) && cast.el.isConnected && cast.el.clientHeight > FACE_HEIGHT);
   new ResizeObserver(showDuet).observe(cast.el);
@@ -164,7 +187,7 @@ export function startApp({ root, workerSource, offline }) {
     // The reason stands in for the text; the buttons stay.
     fill(panel, arrange([screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements], rule)); // a notice never interrupts a game
     if (screen.leave) panel.querySelector('.actions')?.append(readMore);
-    showReadMore(); showDuet();
+    fitWords(); showDuet();
   }
   // A screen with an opponent has feelings(): how the coach and the rival look. Other screens only have a mood().
   function showFaces(isRefused = false) {
@@ -328,7 +351,15 @@ export function startApp({ root, workerSource, offline }) {
     return { covered, mate: checkers.length ? { won, checkers, king, covered } : null, arrows: checkers.map((from) => ({ from, to: king, kind: pos.turn === side ? 'bad' : 'best' })) };
   }
   // The line that a discovered check runs along.
-  const lineArrow = (review) => (review?.why.line ? [{ from: parseSquare(review.why.line[0]), to: parseSquare(review.why.line[1]), kind: 'check' }] : []);
+  // What the board shows beside a judgement: only the one idea its title is about. What they can do now gets its arrow. A
+  // move the player missed gets none, because its piece may have left: "Better move" shows it from where it stood.
+  function pictureOf(review, pos) {
+    if (!review) return {};
+    const { side, squares, line } = review.why, reply = side === 'reply' && isBad(review) ? review.reply?.[0] : 0;
+    if (reply) return { marks: squares, arrows: [{ from: moveFrom(reply), to: moveTo(reply), kind: 'bad' }] };
+    const isThere = (name) => pos.board[parseSquare(name)] && (side !== 'best' || parseSquare(name) !== moveTo(review.m));
+    return { marks: squares.filter(isThere), arrows: line?.every(isThere) ? [{ from: parseSquare(line[0]), to: parseSquare(line[1]), kind: 'check' }] : [] };
+  }
   // What happens if they take the offered piece, or ignore the threat. The engine works out the rest.
   async function followUpLine(base, m, first) {
     const next = base.clone(), side = base.turn;
@@ -476,7 +507,7 @@ export function startApp({ root, workerSource, offline }) {
       panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : warning ? [h('h2', {}, warning.title), h('p', {}, warning.text), actions(button('Another move', () => { warning = null; draw(me); }, 'main'), button('Play it anyway', () => play(warning.m)))] : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
         hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? (!thinking && pos.inCheck() ? [h('h2', { class: 'turn' }, 'You are in check'), h('p', {}, checkReason(pos)), coachNote()]
-          : coachNote() ?? castleNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), lessonTip() ?? castleTip()]),
+          : hasRemark() ? [coachNote(), lossNote()] : castleNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), lossNote() ?? lessonTip() ?? castleTip()]),
         actions(
           tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2),
           tool('danger', 'Danger check', startCheck, thinking || check || pos.turn !== game.side),
@@ -556,6 +587,11 @@ export function startApp({ root, workerSource, offline }) {
       return h('p', { class: 'tip' }, tip.text);
     }
     // Castling is the one move with two pieces, so say what happened.
+    // Which piece the rival just took, until the player moves. It is easy to miss, and then hard to remember.
+    function lossNote() {
+      const words = !thinking && last && pos.turn === game.side ? lossWords(pos) : null;
+      return words && h('p', { class: 'loss' }, words, ' ', button('Show again', showCapture, 'small'));
+    }
     function castleNote() {
       if (store.data.coach === 'off' || !last || !isCastle(last)) return null;
       return [h('h2', { class: 'turn' }, thinking ? 'You castled' : 'They castled'), h('p', {}, 'The king took two steps, and the rook jumped over it to stand guard.')];
@@ -864,7 +900,7 @@ export function startApp({ root, workerSource, offline }) {
       },
     };
     const told = ({ base: start, m }, did = 'You played') => ({ did: `${did} ${describeMove(start, m)}.`, onShow: show, shown: line?.label });
-    function show(proof) { line?.stop(); line = playProof(proof, { start: base, side: base.turn, onChange: () => draw(me) }); draw(me); }
+    function show(proof) { const isShown = line?.label === proof.title; line?.stop(); line = isShown ? null : playProof(proof, { start: base, side: base.turn, onChange: () => draw(me) }); draw(me); }
     const nextButton = (kind = '') => (index + 1 < items.length ? button('Next mistake', () => load(index + 1), kind) : button(backLabel, back, kind));
     // Plays the moves that led up to the mistake, so it is clear what was going on.
     function playLead() {
@@ -939,7 +975,7 @@ export function startApp({ root, workerSource, offline }) {
         onDone: () => { forward = null; draw(me); } });
       draw(me);
     }
-    const showFrom = (start) => (proof) => { sheet.close(); line?.stop(); line = playProof(proof, { start, side: game.side, onChange: () => draw(me) }); draw(me); };
+    const showFrom = (start) => (proof) => { const isShown = line?.label === proof.title; sheet.close(); line?.stop(); line = isShown ? null : playProof(proof, { start, side: game.side, onChange: () => draw(me) }); draw(me); };
     const me = {
       tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => open(summaryScreen(game)),
       mood: () => { const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
@@ -949,8 +985,7 @@ export function startApp({ root, workerSource, offline }) {
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
         if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
         if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: () => forward?.finish() };
-        const best = isDrop(review) ? review.best[0] : 0;
-        return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, marks: review?.why.squares ?? [], arrows: [...lineArrow(review), ...(best ? [{ from: moveFrom(best), to: moveTo(best), kind: 'best' }] : [])] };
+        return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, ...pictureOf(review, pos) };
       },
       panel: () => {
         if (forward) {
@@ -1053,7 +1088,7 @@ export function startApp({ root, workerSource, offline }) {
       stage = 'play';
       apply(m); next();
     }
-    function show(proof) { line?.stop(); line = playProof(proof, { start: slip.base, history: replay(startFen, moves.slice(0, -1)), side, onChange: () => draw(me) }); draw(me); }
+    function show(proof) { const isShown = line?.label === proof.title; line?.stop(); line = isShown ? null : playProof(proof, { start: slip.base, history: replay(startFen, moves.slice(0, -1)), side, onChange: () => draw(me) }); draw(me); }
     function apply(m) { moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null; }
     function play(m) { apply(m); next(); }
     function undo() { line?.stop(); line = null; moves.pop(); pos = replay(startFen, moves); last = 0; stage = 'play'; next(); }

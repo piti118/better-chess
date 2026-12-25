@@ -1,7 +1,7 @@
 // Big moments on the board. The board below already shows the true position, so a scene is only a layer on top:
 // stopping it at any time leaves everything right.
 import { h, s } from './dom.js';
-import { moveFrom, moveTo, castledRook, pieceColor, QUEEN } from './chess.js';
+import { moveFrom, moveTo, castledRook, pieceColor, movePromo, PAWN, QUEEN } from './chess.js';
 import { pieceSvg } from './pieces.js';
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -211,14 +211,14 @@ export class CastleScene extends Scene {
 CastleScene.prototype.easing = 'linear';
 
 // A queen is taken for a real gain: the piece lands, and she flies off, spinning, until only a twinkle is left.
-const STRIKE_MS = 300, FLIGHT_MS = 780, GONE_MS = 1000, EDGE = 95;
+const STRIKE_MS = 300, FLIGHT_MS = 780, GONE_MS = 1000, CROWN_MS = 850, EDGE = 95;
 export class QueenScene extends Scene {
   // m is the capture. isMine: the player took the rival's queen.
   constructor({ board, sound, m, wasDropped, isMine, form, onEnd }) {
     super({ board, sound, onEnd }, isMine ? 'won' : 'lost');
-    const to = moveTo(m), piece = board.view.pos.board[to], [x, y] = board.center(to);
-    Object.assign(this, { isMine, form, square: to, sky: [x < 400 ? 800 - EDGE : EDGE, EDGE] });
-    const queen = this.actor(to, pieceSvg(QUEEN | ((pieceColor(piece) ^ 1) << 3))), taker = this.actor(to, pieceSvg(piece)), [dx, dy] = wasDropped ? [0, 0] : board.center(moveFrom(m)).map((v, i) => v - [x, y][i]);
+    const to = moveTo(m), piece = board.view.pos.board[to], promoted = movePromo(m), [x, y] = board.center(to);
+    Object.assign(this, { isMine, form, square: to, sky: [800 - EDGE, EDGE] }); // the corner next to the pile of taken pieces
+    const queen = this.actor(to, pieceSvg(QUEEN | ((pieceColor(piece) ^ 1) << 3))), taker = this.actor(to, pieceSvg(promoted ? PAWN | (pieceColor(piece) << 3) : piece)), [dx, dy] = wasDropped ? [0, 0] : board.center(moveFrom(m)).map((v, i) => v - [x, y][i]);
     const at = (part, scale) => `translate(-50%,-50%) translate(${dx * part}%, ${dy * part}%) scale(${scale})`;
     this.keep(taker.animate([{ transform: at(1, 1), easing: 'ease-out' }, { transform: at(0.4, 1.5), offset: 0.55, easing: 'ease-in' }, { transform: at(0, 1) }], { duration: STRIKE_MS, easing: this.easing, fill: 'both' }));
     const fly = (part, turn, scale) => `translate(-50%,-50%) translate(${(this.sky[0] - x) * part}%, ${(this.sky[1] - y) * part}%) rotate(${turn}deg) scale(${scale})`;
@@ -228,7 +228,13 @@ export class QueenScene extends Scene {
     });
     const gone = STRIKE_MS + FLIGHT_MS;
     this.at(gone, () => { queen.remove(); sound.play('twinkle'); this.twinkle(); this.word(); });
-    this.endAt(gone + GONE_MS);
+    // A pawn that took her on the last row becomes a queen itself, once she is gone.
+    if (promoted) this.at(gone + CROWN_MS, () => {
+      sound.play('promotion'); this.crown(promoted);
+      taker.innerHTML = pieceSvg(piece); this.layer.append(taker);
+      this.keep(taker.firstElementChild.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.7)', offset: 0.5 }, { transform: 'none' }], { duration: 420, easing: this.easing }));
+    });
+    this.endAt(gone + GONE_MS + (promoted ? CROWN_MS : 0));
   }
 
   open() { this.keep(shake(this.board, 8)); ring(this.board, this.layer, this.square, 'check', 2.4); }
@@ -238,5 +244,6 @@ export class QueenScene extends Scene {
     this.keep(star.animate([{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1.2) rotate(20deg)', offset: 0.4 }, { transform: 'translate(-50%,-50%) scale(0) rotate(45deg)' }], { duration: 520, easing: this.easing, fill: 'both' }));
   }
   word() {}
+  crown() { ring(this.board, this.layer, this.square, 'brilliant', 3); sparks(this.board, this.layer, this.square); }
 }
 QueenScene.prototype.easing = 'linear';

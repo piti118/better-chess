@@ -74,7 +74,9 @@ Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the
 - An ordinary move gets four short speed lines, for less than half a second.
 - A check, a promotion and a brilliant move get one burst.
 - Checkmate gets the splash page, about 3 seconds. A tap skips it.
-- Castling and a lost queen get a scene of about 2 seconds, only in a game that is being played. When castling, the row with the king and the rook stays in view, because the point is that both move. A lost queen spins off into the sky until only a twinkle is left. An even trade is an ordinary capture with a burst.
+- Castling and a lost queen get a scene of about 2 seconds, only in a game that is being played. When castling, the row with the king and the rook stays in view, because the point is that both move. A lost queen spins off into the sky until only a twinkle is left. When a pawn takes her on the last row, its own crown follows in the same scene. An even trade is an ordinary capture with a burst.
+- One idea on the board at a time. Beside a judgement the only arrow is what its title is about, in red for a threat. A better move is shown from the position before, after a tap.
+- A taken piece is knocked up, shows itself, and flies to the pile at the top. The player's own pieces do it more slowly. The newest piece in the pile stands out until the next move, and the words say what was taken.
 - The game waits for a scene, a tap ends it, and the words beside the board stay as they are.
 - Nothing flashes, and nothing loops except a blink. With reduced motion everything is still.
 

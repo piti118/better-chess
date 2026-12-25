@@ -2,10 +2,11 @@
 import { h, s } from './dom.js';
 import { CastleScene, QueenScene, shake } from './drama.js';
 import { OPENING, page, focusLines, popBurst, splashPage } from './comic-scene.js';
-import { moveFrom, moveTo } from './chess.js';
+import { moveFrom, moveTo, KNIGHT, BISHOP, ROOK, QUEEN } from './chess.js';
 import { drawFace } from './cast.js';
 import { drawRival } from './rival.js';
 
+const PROMOTED = { [KNIGHT]: 'KNIGHT', [BISHOP]: 'BISHOP', [ROOK]: 'ROOK', [QUEEN]: 'QUEEN' };
 const FRAMES = 'steps(14)', RANK = 100;
 const pop = (el, delay = 0) => el.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.12)', offset: 0.6 }, { transform: 'none' }], { duration: 240, delay, easing: 'steps(5)', fill: 'backwards' });
 
@@ -77,6 +78,14 @@ export class ComicQueen extends QueenScene {
     this.hero.innerHTML = this.face('teary', 'teary'); pop(this.hero);
     const y = this.board.center(this.square)[1]; // the word keeps clear of the square
     shout(this.layer, ['BYE-BYE,', this.isMine ? 'QUEEN!!' : 'QUEEN…'], y < 300 ? 60 : Math.min(32, (y - OPENING) / 8 - 14));
+  }
+
+  crown(type) {
+    const { board, layer, square } = this, y = board.center(square)[1], name = PROMOTED[type];
+    this.keep(shake(board, 8)); popBurst(layer, board.center(square), 70, 150, 500);
+    this.hero.innerHTML = this.face('dizzy', 'meltdown'); pop(this.hero);
+    layer.querySelector('.word').remove();
+    shout(layer, this.isMine ? ['HELLO,', `${name}!!`] : ['THEIR', `${name}…`], y < 300 ? 60 : Math.min(32, (y - OPENING) / 8 - 14));
   }
 }
 ComicQueen.prototype.easing = FRAMES;

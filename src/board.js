@@ -68,7 +68,7 @@ export class Board {
     if (mate && !this.isMate) { this.onMate?.(last, mate, this.dropped); this.dropped = false; }
     else if (isNew && !mate) {
       if (this.onScene?.(pos, last, this.dropped)) this.dropped = false;
-      else { this.slide(last); this.onShown?.(pos, last); }
+      else { this.onTaken?.(pos, this.dropped); this.slide(last); this.onShown?.(pos, last); }
     }
     if (!mate && this.isMate) this.onMate?.(0, null);
     this.isMate = Boolean(mate); this.slid = last; this.slidPly = pos.ply;

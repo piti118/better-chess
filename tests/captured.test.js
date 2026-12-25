@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Position } from '../src/chess.js';
+import { Position, squareName } from '../src/chess.js';
+import { lastCapture } from '../src/taken.js';
+import { lossWords } from '../src/coach.js';
 import { capturedSoFar, capturedWords } from '../src/captured.js';
 
 const play = (fen, ...moves) => { const pos = new Position(fen); for (const uci of moves) pos.make(pos.findUci(uci)); return pos; };
@@ -21,4 +23,28 @@ test('a line played out from the middle of a game keeps what was taken before it
   const game = play(undefined, 'e2e4', 'd7d5', 'e4d5'), line = game.clone();
   line.make(line.findUci('d8d5'));
   assert.deepEqual(capturedSoFar([game, line], 0), { yours: [1], theirs: [1], lead: 0 });
+});
+
+test('the last capture says what was taken, from where and by what', () => {
+  const pos = new Position('4k3/8/8/8/3p4/2N5/4P3/4K3 b - - 0 1');
+  pos.make(pos.findUci('d4c3'));
+  assert.deepEqual([lastCapture(pos).piece & 7, squareName(lastCapture(pos).square)], [2, 'c3']);
+  assert.equal(lossWords(pos), 'Their pawn took your knight on c3.');
+  pos.make(pos.findUci('e1d1'));
+  assert.equal(lastCapture(pos), null); assert.equal(lossWords(pos), null);
+});
+
+test('en passant is taken from the square beside', () => {
+  for (const [fen, moves, square] of [['4k3/8/8/8/3p4/8/4P3/4K3 w - - 0 1', 'e2e4 d4e3', 'e4'], ['4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1', 'd7d5 e5d6', 'd5']]) {
+    const pos = new Position(fen);
+    for (const uci of moves.split(' ')) pos.make(pos.findUci(uci));
+    assert.equal(squareName(lastCapture(pos).square), square);
+    assert.match(lossWords(pos), /in passing/);
+  }
+});
+
+test('a pawn that takes on the last row is still called a pawn', () => {
+  const pos = new Position('4k3/8/8/8/8/8/2p5/3Q3K b - - 0 1');
+  pos.make(pos.findUci('c2d1q'));
+  assert.equal(lossWords(pos), 'Their pawn took your queen on d1.');
 });

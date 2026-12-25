@@ -1,7 +1,7 @@
 // What Pon the coach and the rival feel about the last move. Both come from the same moment, so they react as
 // opposites. It only uses what the player can see, unless the coach may talk: a face must not say what the coach won't.
 import { POINTS, countMaterial, exchangeGain } from './coach.js';
-import { QUEEN, moveTo, movePromo, isCastle } from './chess.js';
+import { PAWN, QUEEN, moveTo, movePromo, isCastle } from './chess.js';
 
 const feel = (coach, rival, power = 1) => ({ coach: { mood: coach, power }, rival: { mood: rival, power } });
 // Moods that mean the same, so a face doesn't repeat itself move after move.
@@ -18,10 +18,16 @@ export function lastExchange(pos, side) {
   return points;
 }
 
+// What the other side wins by taking back on the square of the last move. A piece that was a pawn a moment ago costs only the pawn.
+function takenBack(pos) {
+  const m = pos.undoMove[pos.ply - 1], gain = exchangeGain(pos, moveTo(m)), promoted = movePromo(m);
+  return promoted && gain > 0 ? Math.max(0, gain - POINTS[promoted] + POINTS[PAWN]) : gain;
+}
+
 // Did the last move win a queen for real? In a trade both sides lose about the same.
 export function isQueenLost(pos) {
   const taken = pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0;
-  return taken === QUEEN && lastExchange(pos, pos.turn ^ 1) - exchangeGain(pos, moveTo(pos.undoMove[pos.ply - 1])) >= REAL_GAIN;
+  return taken === QUEEN && lastExchange(pos, pos.turn ^ 1) - takenBack(pos) >= REAL_GAIN;
 }
 
 function afterMine(pos, verdict) {
@@ -39,7 +45,7 @@ function afterMine(pos, verdict) {
 function afterTheirs(pos, side, knowsMore) {
   if (pos.undoCaptured[pos.ply - 1]) {
     // A piece that can be won back right away is a trade, not a loss.
-    const cost = -lastExchange(pos, side) - (knowsMore ? exchangeGain(pos, moveTo(pos.undoMove[pos.ply - 1])) : 0);
+    const cost = -lastExchange(pos, side) - (knowsMore ? takenBack(pos) : 0);
     if (cost <= 0) return feel('hum', 'side');
     return feel(cost >= 6 ? 'dizzy' : cost >= 3 ? 'teary' : 'wince', 'greedy', powerOf(cost));
   }

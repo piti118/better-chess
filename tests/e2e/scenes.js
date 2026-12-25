@@ -6,6 +6,7 @@ import { browser, game, replyTo } from './game.js';
 const CASTLES = 'r3k2r/pppqbppp/2n2n2/3pp3/3PP3/2N2N2/PPPQBPPP/R3K2R w KQkq - 0 1';
 const FREE_QUEEN = '4k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/3RK3 w - - 0 1', LOOSE_QUEEN = '4k3/ppp2ppp/5n2/8/6Q1/8/PPP2PPP/4K3 w - - 0 1';
 const TRADE = '3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK3 w - - 0 1';
+const LAST_ROW = '3qk3/2P3pp/8/8/8/8/2p3PP/3QK3 w - - 0 1'; // a pawn takes the queen and becomes one
 const SACRIFICE = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1'; // smothered mate
 const LEFTOVERS = '.scene, .staged, .offstage, .lit, .flying, .actor';
 const isOver = async (page) => { await page.locator('.scene').waitFor({ state: 'detached', timeout: 5000 }); assert.equal(await page.locator(LEFTOVERS).count(), 0, 'the scene leaves nothing behind'); };
@@ -40,6 +41,20 @@ await Promise.all([
     if (words) assert.equal(await note.innerText(), words);
     await play('b2', 'b3'); assert.equal(await pieceOn(page, 'b3'), 'b3, white pawn');
   }),
+  // Reported by a player: this played nothing. Both sides, and the pawn is a queen at the end.
+  ...['sky', 'classic'].map((look) => async () => {
+    const { page, play } = await game({ fen: LAST_ROW, coach: 'marks', look, reply: replyTo(LAST_ROW, 'c7d8q', 'e8d8') });
+    await play('c7', 'd8'); await page.getByRole('button', { name: 'queen', exact: true }).click();
+    await page.locator('.scene').waitFor(); const began = Date.now();
+    if (look === 'sky') await page.locator('.scene .word').getByText('HELLO,').waitFor();
+    assert.equal(await pieceOn(page, 'd8'), 'd8, white queen');
+    await isOver(page); assert.ok(Date.now() - began < 4200, 'the scene is short');
+  }),
+  async () => {
+    const { page, play } = await game({ fen: LAST_ROW, coach: 'off', reply: replyTo(LAST_ROW, 'h2h3', 'c2d1q') });
+    await play('h2', 'h3'); await page.locator('.scene .word').getByText('THEIR').waitFor(); await isOver(page);
+    assert.equal(await pieceOn(page, 'd1'), 'd1, black queen');
+  },
   // A button beside the board works right away. A line that the coach plays out has no scene, and a queen given up for a win is no disaster.
   async () => {
     const { page, play } = await game({ fen: LOOSE_QUEEN, coach: 'full', reply: replyTo(LOOSE_QUEEN, 'a2a3', 'f6g4') });

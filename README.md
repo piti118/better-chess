@@ -17,6 +17,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/coach-timing.js  # the coach's words stay until the next move, however slow the engine is
     node tests/e2e/scenes.js    # the castling and queen scenes are short, can be skipped and leave nothing behind
     node tests/e2e/resign.js    # giving up offers another game or a review, and counts exactly once
+    node tests/e2e/walk.js      # every highlight of a game fits on a phone without scrolling
+    node tests/e2e/taken.js     # taken pieces fly to the pile, and the last one can be seen again
 
 ## How it fits together
 

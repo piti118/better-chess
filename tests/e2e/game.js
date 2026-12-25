@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Position } from '../../src/chess.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const APP = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'better-chess.html')).href;
+export const APP = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'better-chess.html')).href;
 export const browser = await chromium.launch();
 
 // `delays` holds back what the engine is asked, by kind of job. `reply` is the move the computer is made to play.

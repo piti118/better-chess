@@ -65,6 +65,12 @@ test('ordinary moves do not get the same face every time, and every mood can be 
 test('a queen is only lost when it was not a trade', () => {
   assert.ok(isQueenLost(after('c3d5', '4k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/3RK3 w - - 0 1')));
   assert.ok(isQueenLost(after('b4c5', '4k3/1p1p4/3p4/2q5/1P6/8/8/4K3 w - - 0 1')), 'a pawn for a queen, even if it is taken back');
+  // Reported by a player: a pawn took the queen on the last row and became one, and nothing happened.
+  const last = '3qk3/2P5/8/8/8/8/2p5/3QK3 w - - 0 1', theirs = last.replace(' w ', ' b ');
+  assert.ok(isQueenLost(after('c7d8q', last)), 'the king can take back, but that only costs the pawn');
+  assert.ok(isQueenLost(after('c7d8n', last)));
+  assert.ok(isQueenLost(after('c2d1q', theirs)));
+  assert.equal(feelings(after('c2d1q', theirs)).coach.mood, 'dizzy');
   const trade = '3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK3 w - - 0 1';
   assert.ok(!isQueenLost(after('d1d8', trade)));
   assert.ok(!isQueenLost(after('d1d8 e8d8', trade)));

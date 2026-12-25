@@ -165,6 +165,8 @@ async function checkPhoneFit(page, label, text) {
 
 // Reported by a player: after being checkmated, the last move was never shown.
 // Now the move plays out, the board stays, and the walk-through ends on that same move.
+// The graph makes room for the words on a small phone, but its slider still works.
+const toPly = (page, ply) => page.locator('#ply').evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('input')); }, ply);
 async function checkMated(page, checkFit) {
   // The strongest opponent never misses a checkmate in one.
   await coachMoment(page, 'off', 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2', 'g4', { opponent: 1655 });
@@ -183,17 +185,17 @@ async function checkMated(page, checkFit) {
   await shot(page, 'phone-mated');
   await tap(page, 'Go over the game'); await tap(page, 'Walk through the game');
   // The walk-through ends on the same scene. A tap skips it, and presses nothing that was hidden under it.
-  await page.locator('#ply').fill('1');
+  await toPly(page, '1');
   await page.locator('.scene').waitFor();
   const under = await page.locator('.panel .btn.main').boundingBox();
   await page.mouse.click(under.x + under.width / 2, under.y + under.height / 2);
   assert.equal(await page.locator('.scene, .staged, .staging, .lit').count(), 0, 'a tap skips the scene');
   await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor({ timeout: 500 });
   // Going back in the middle of it is fine, and so is less motion.
-  await page.locator('#ply').fill('0'); await page.locator('#ply').fill('1'); await page.locator('.scene').waitFor(); await page.locator('#ply').evaluate((el) => { el.value = '0'; el.dispatchEvent(new Event('input')); });
+  await toPly(page, '0'); await toPly(page, '1'); await page.locator('.scene').waitFor(); await toPly(page, '0');
   assert.equal(await page.locator('.scene, .staged, .fallen').count(), 0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator('#ply').fill('1');
+  await toPly(page, '1');
   await page.getByRole('heading', { name: 'Checkmate, you lost' }).waitFor({ timeout: 500 });
   assert.equal(await page.locator('.drama').count(), 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -424,7 +426,7 @@ async function checkPhones(page) {
     await checkPhoneFit(page, label, '.panel h2');
     await tap(page, 'Show me why');
     await page.locator('.line .result.shown').waitFor();
-    await checkPhoneFit(page, label, '.why h2');
+    await checkPhoneFit(page, label, '.line .result');
     await tap(page, 'Play on');
     await page.getByRole('button', { name: 'Why?' }).waitFor();
     await theyPlayed(page);
@@ -456,7 +458,7 @@ async function checkCoach(page) {
   await move(page, 'h6', 'f7');
   // The final board stays up, with the reason, until the player moves on.
   await page.getByRole('heading', { name: 'Checkmate, you won!' }).waitFor();
-  assert.match(await page.locator('.why').innerText(), /Your knight on f7 attacks their king/);
+  assert.match(await page.locator('.why').textContent(), /Your knight on f7 attacks their king/);
   await tap(page, 'Go over the game');
   await page.getByRole('heading', { name: 'You won' }).waitFor();
 
@@ -465,7 +467,7 @@ async function checkCoach(page) {
   await page.getByRole('heading', { name: 'Great move!' }).waitFor();
   await tap(page, 'Show me why');
   await page.locator('.line .result.shown').waitFor();
-  assert.match(await page.locator('.why').innerText(), /attacks the queen on c8 and the king on g8/);
+  assert.match(await page.locator('.why').textContent(), /attacks the queen on c8 and the king on g8/);
   await shot(page, 'coach-2-why');
   await tap(page, 'Play on');
   await theyPlayed(page);
