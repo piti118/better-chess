@@ -74,6 +74,12 @@ export class Scene {
     return el;
   }
 
+  // An actor turns into another piece.
+  become(el, piece) {
+    el.innerHTML = pieceSvg(piece); this.layer.append(el);
+    this.keep(el.firstElementChild.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.7)', offset: 0.5 }, { transform: 'none' }], { duration: 420, easing: this.easing }));
+  }
+
   // Any tap or key goes straight to the final board. A tap on the scene does nothing else, and a button beside it still works.
   covers(target) { return this.board.el.contains(target); }
   onSkip(e) {
@@ -177,7 +183,7 @@ export class MateScene extends Scene {
 
 // Castling: the king makes his two steps and lands, and then the rook jumps over him and lands beside him.
 // This one only moves the pieces. A look can add a page, a word and a character in open() and word().
-const OPEN_MS = 200, STEP_MS = 400, BREATH_MS = 140, LEAP_MS = 560, CASTLED_MS = 950;
+const OPEN_MS = 200, WALK_MS = 400, BREATH_MS = 140, LEAP_MS = 560, CASTLED_MS = 950;
 export class CastleScene extends Scene {
   // m is the king's move. isMine: the player castled. form: which rival is playing.
   constructor({ board, sound, m, wasDropped, isMine, form, onEnd }) {
@@ -187,8 +193,8 @@ export class CastleScene extends Scene {
     this.rookPicture = pieceOn(moveTo(rook));
     this.open();
     const rookActor = this.actor(moveTo(rook), this.rookPicture), kingActor = this.actor(moveTo(m), pieceOn(moveTo(m)));
-    const landed = OPEN_MS + STEP_MS, leap = landed + BREATH_MS, castled = leap + LEAP_MS;
-    this.hop(kingActor, wasDropped ? moveTo(m) : moveFrom(m), moveTo(m), { delay: OPEN_MS, duration: STEP_MS, lift: 45, size: 1.25 });
+    const landed = OPEN_MS + WALK_MS, leap = landed + BREATH_MS, castled = leap + LEAP_MS;
+    this.hop(kingActor, wasDropped ? moveTo(m) : moveFrom(m), moveTo(m), { delay: OPEN_MS, duration: WALK_MS, lift: 45, size: 1.25 });
     this.hop(rookActor, moveFrom(rook), moveTo(rook), { delay: leap, duration: LEAP_MS, lift: 190, size: 1.9 });
     this.at(OPEN_MS, () => sound.play('dash'));
     this.at(landed, () => { sound.play('stomp'); this.land(moveTo(m), 5); });
@@ -231,8 +237,7 @@ export class QueenScene extends Scene {
     // A pawn that took her on the last row becomes a queen itself, once she is gone.
     if (promoted) this.at(gone + CROWN_MS, () => {
       sound.play('promotion'); this.crown(promoted);
-      taker.innerHTML = pieceSvg(piece); this.layer.append(taker);
-      this.keep(taker.firstElementChild.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.7)', offset: 0.5 }, { transform: 'none' }], { duration: 420, easing: this.easing }));
+      this.become(taker, piece);
     });
     this.endAt(gone + GONE_MS + (promoted ? CROWN_MS : 0));
   }
@@ -247,3 +252,24 @@ export class QueenScene extends Scene {
   crown() { ring(this.board, this.layer, this.square, 'brilliant', 3); sparks(this.board, this.layer, this.square); }
 }
 QueenScene.prototype.easing = 'linear';
+
+// A pawn reaches the last row and becomes what the player chose. Shorter than the end of a queen, and shorter still
+// when the same side has done it before in this game: then it is only the change itself.
+const ARRIVE_MS = 280, WAIT_MS = 330, CHEER_MS = 1000, AGAIN_MS = 450;
+export class PromotionScene extends Scene {
+  constructor({ board, sound, m, wasDropped, isMine, isAgain, form, onEnd }) {
+    super({ board, sound, onEnd }, isMine ? 'won' : 'lost');
+    const to = moveTo(m), piece = board.view.pos.board[to], [x, y] = board.center(to), [x1, y1] = board.center(moveFrom(m));
+    Object.assign(this, { isMine, isAgain, form, square: to });
+    const pawn = this.actor(to, pieceSvg(PAWN | (pieceColor(piece) << 3))), at = (part, scale) => `translate(-50%,-50%) translate(${(x1 - x) * part}%, ${(y1 - y) * part}%) scale(${scale})`;
+    if (!wasDropped) this.keep(pawn.animate([{ transform: at(1, 1) }, { transform: at(0.5, 1.3), offset: 0.5 }, { transform: at(0, 1) }], { duration: ARRIVE_MS, easing: this.easing, fill: 'both' }));
+    const landed = wasDropped ? 0 : ARRIVE_MS, crowned = landed + (isAgain ? 0 : WAIT_MS);
+    if (!isAgain) this.at(landed, () => { sound.play('stomp'); this.open(); this.layer.append(pawn); });
+    this.at(crowned, () => { sound.play('promotion'); this.crown(movePromo(m)); this.become(pawn, piece); });
+    this.endAt(crowned + (isAgain ? AGAIN_MS : CHEER_MS));
+  }
+
+  open() { this.keep(shake(this.board, 5)); }
+  crown() { ring(this.board, this.layer, this.square, 'brilliant', 3); if (this.isMine) sparks(this.board, this.layer, this.square); }
+}
+PromotionScene.prototype.easing = 'linear';

@@ -72,18 +72,21 @@ export function startApp({ root, workerSource, offline }) {
     root.classList.add('staging');
     scene = playScene('mate', { board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); fitWords(); } });
   };
-  // Castling and a lost queen get a scene too, but only in a game that is being played: going over one keeps its pace.
+  // Castling, a lost queen and a promotion get a scene too, but only in a game that is being played: going over one keeps its pace.
   // Giving the queen up on purpose, for something better, is no disaster.
   // The game waits until it is over, and the words beside the board stay as they are.
   let sceneOver = Promise.resolve();
+  // Has the side that just moved promoted before in this game?
+  const hasPromoted = (pos) => { for (let i = pos.ply - 3; i >= 0; i -= 2) if (movePromo(pos.undoMove[i])) return true; return false; };
   board.onScene = (pos, m, wasDropped) => {
     const { isLive, isSacrifice } = board.view, isMine = pos.turn !== screen.side;
-    const kind = isCastle(m) ? 'castle' : isQueenLost(pos) && (isMine || !isSacrifice) ? 'queen' : null;
+    const kind = isCastle(m) ? 'castle' : isQueenLost(pos) && (isMine || !isSacrifice) ? 'queen' : movePromo(m) && !pos.outcome() ? 'promotion' : null;
     if (!kind || !isLive || reducedMotion()) return false;
     scene?.stop();
+    if (kind === 'promotion') board.onTaken(pos, wasDropped);
     if (kind === 'queen') { taken.stop(); captured.wait(true); } // she flies to the pile too, the long way round
     sceneOver = new Promise((resolve) => {
-      scene = playScene(kind, { board, sound, m, wasDropped, isMine, form: screen.form ?? 'challenging', onEnd: () => {
+      scene = playScene(kind, { board, sound, m, wasDropped, isMine, isAgain: hasPromoted(pos), form: screen.form ?? 'challenging', onEnd: () => {
         scene = null; resolve();
         if (kind === 'queen') { captured.wait(false); captured.land(); }
         if (pos.inCheck()) { sound.play('check'); playAccent(board, 'check', pos.kings[pos.turn]); }
