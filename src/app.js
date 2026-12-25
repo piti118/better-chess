@@ -179,7 +179,7 @@ export function startApp({ root, workerSource, offline }) {
     const due = store.dueCards().length;
     nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
     root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave));
-    showLeave(screen); where.textContent = screen.where?.() ?? '';
+    showLeave(screen); where.replaceChildren(...[screen.where?.() ?? ''].flat());
     let view = screen.view();
     const isChecked = view.canMove && view.pos.inCheck(), rule = refusedRule(view);
     if (rule) view = { ...view, marks: rule.squares.map(squareName), arrows: rule.arrows.map(attack) };
@@ -1020,7 +1020,7 @@ export function startApp({ root, workerSource, offline }) {
       tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => (line ? closeLine() : open(summaryScreen(game))),
       get leaveTo() { return line ? 'Review' : 'Summary'; },
       mood: () => { const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
-      where: () => { const at = highlights.findIndex((x) => x.ply === ply); return `${at >= 0 && !forward ? `Highlight ${at + 1} of ${highlights.length}, move` : 'Move'} ${moveNumber(game, ply)}`; },
+      where: () => { const at = highlights.findIndex((x) => x.ply === ply); const number = moveNumber(game, ply); return at >= 0 && !forward ? [`Highlight ${at + 1} of ${highlights.length}`, h('span', {}, `, move ${number}`)] : `Move ${number}`; },
       view: () => {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];

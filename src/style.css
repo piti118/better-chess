@@ -171,6 +171,8 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
   h2,.why h2,.focus h2{font-size:18px}.panel{padding:10px 14px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.graph,.graph:has(+.turn,+.says .turn){--tall:36px;.caption{display:none}}.ticks,.axis{display:none}.sides .mini{display:none}.graph+.says .turn{display:none}
 }
 @media(max-width:350px){nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
+/* The words name the move too, so a narrow header can do without it. Two lines on a button are as tall as the tools beside it. */
+@media(max-width:400px){.where span{display:none}.actions .btn{padding-block:4px;font-size:15px;line-height:1.15}}
 /* A phone held sideways: board and text side by side, with as much board as fits. */
 @media(max-height:500px) and (min-aspect-ratio:1/1){
   header,.focus header{padding:0}main{grid-template-columns:minmax(0,1fr) minmax(280px,1fr);gap:16px}.focus main{flex:1;min-height:0;padding-bottom:4px}
