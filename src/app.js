@@ -983,16 +983,15 @@ export function startApp({ root, workerSource, offline }) {
   // Without `startPly` it plays from the first move to the first highlight. `withLead` plays the moves just before.
   function reviewScreen(game, startPly, { withLead = false } = {}) {
     const highlights = highlightsOf(game), firstStop = startPly ?? highlights[0]?.ply ?? 0;
-    let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null;
+    let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null, arrivedAt = 0;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
-    const goTo = (p) => { forward?.stop(); forward = null; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
+    const goTo = (p) => { forward?.stop(); forward = null; arrivedAt = 0; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
     const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo,
       faces: hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(game.feel) ? game.feel : 'challenging', 'calm') } : {} });
     // These stay the same elements while the moves play, so a tap on them is never lost.
     const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {});
     // The bottom row is one row from start to finish. Only two things ever change in it: while a line plays, the way back
     // stands in for Previous and Next, and while the moves play the big button skips ahead.
-    let arrivedAt = 0;
     const steps = [tool('back', 'Previous', () => goTo(ply - 1)), tool('next', 'Next', () => goTo(ply + 1))], back = backToReview(closeLine);
     const onward = button('', goOn, 'main'), bar = h('div', { class: 'row actions walk' }), others = tool('more', 'More', () => { if (forward) goTo(ply); openSheet('More', me.more()); });
     const nextStop = () => highlights.find((x) => x.ply > ply);
