@@ -1,0 +1,43 @@
+// Opens a game at any position, with a computer that can be told what to play and how long to take.
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Position } from '../../src/chess.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const APP = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'better-chess.html')).href;
+export const browser = await chromium.launch();
+
+// `delays` holds back what the engine is asked, by kind of job. `reply` is the move the computer is made to play.
+export async function game({ fen, coach, delays = {}, reply = null, look = 'sky', reducedMotion = 'no-preference' }) {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion })).newPage();
+  page.setDefaultTimeout(40000);
+  page.on('pageerror', (e) => { console.error(e.stack); process.exitCode = 1; });
+  await page.addInitScript(([wait, forced]) => {
+    window.Worker = class extends window.Worker {
+      set onmessage(listener) { this.listener = listener; }
+      postMessage(job) {
+        super.onmessage = (e) => this.listener(forced && job.kind === 'play' ? { data: { result: forced } } : e);
+        setTimeout(() => super.postMessage(job), wait[job.kind] ?? 0);
+      }
+    };
+  }, [delays, reply]);
+  await page.goto(APP);
+  await page.getByRole('button', { name: 'I know the rules' }).click();
+  await page.evaluate(([startFen, setting, look]) => {
+    const d = JSON.parse(localStorage.getItem('better-chess'));
+    Object.assign(d, { coach: setting, checks: 0, hasCastled: true, look });
+    d.current = { id: 'c', date: 1, startFen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
+    localStorage.setItem('better-chess', JSON.stringify(d));
+  }, [fen, coach, look]);
+  await page.reload();
+  await page.locator('.sq.mine').first().waitFor();
+  return {
+    page, note: page.locator('.panel .note'), stamp: page.locator('.stamp'),
+    play: async (from, to) => { for (const name of [from, to]) await page.locator(`.sq[aria-label^="${name}"]`).click(); },
+    moves: () => page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length),
+    hasReplied: () => page.waitForFunction(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length === 2 && document.querySelector('.sq.mine')),
+  };
+}
+// The move `theirs` as the computer would send it, after `mine`.
+export const replyTo = (fen, mine, theirs) => { const pos = new Position(fen); pos.make(pos.findUci(mine)); return pos.findUci(theirs); };

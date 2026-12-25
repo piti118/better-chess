@@ -1,18 +1,19 @@
 // The looks the app can wear. The colors and shapes of a look are in the stylesheets under [data-look], and what
 // it does on the board is here. A new look needs a stylesheet, an entry in LOOKS and, if it moves differently, a scene.
-import { MateScene, accent, slide, reducedMotion } from './drama.js';
+import { MateScene, CastleScene, QueenScene, accent, slide, reducedMotion } from './drama.js';
 import { ComicScene, comicAccent, comicCutIn, comicSlide } from './comic-scene.js';
+import { ComicCastle, ComicQueen } from './comic-moments.js';
 import { COMIC_SOUNDS } from './comic-sounds.js';
 import { CLASSIC_SOUNDS } from './sound.js';
 import { DEFAULT_LOOK } from './store.js';
 
-const COMIC = { style: 'comic', sounds: COMIC_SOUNDS, Scene: ComicScene, slide: comicSlide, accent: comicAccent, cutIn: comicCutIn, hasCharacters: true };
+const COMIC = { style: 'comic', sounds: COMIC_SOUNDS, scenes: { mate: ComicScene, castle: ComicCastle, queen: ComicQueen }, slide: comicSlide, accent: comicAccent, cutIn: comicCutIn, hasCharacters: true };
 export const LOOKS = {
   sky: { name: 'Clear sky', note: 'Blue, with a yellow sun', page: ['#d3eeff', '#0f1b3d'], colors: 'sky', ...COMIC },
   festival: { name: 'Festival', note: 'Violet, pink and gold', page: ['#ffe0f0', '#1c0d36'], colors: 'festival', ...COMIC },
   forest: { name: 'Forest', note: 'Green, orange and wood', page: ['#e6f3c6', '#10261c'], colors: 'forest', ...COMIC },
   ink: { name: 'Ink', note: 'Black, white and red', page: ['#fcfcfa', '#121212'], ...COMIC },
-  classic: { name: 'Classic', note: 'Soft, blue and quiet', style: 'classic', sounds: CLASSIC_SOUNDS, page: ['#cfe8f7', '#0f2434'], Scene: MateScene, slide },
+  classic: { name: 'Classic', note: 'Soft, blue and quiet', style: 'classic', sounds: CLASSIC_SOUNDS, page: ['#cfe8f7', '#0f2434'], scenes: { mate: MateScene, castle: CastleScene, queen: QueenScene }, slide },
 };
 let worn = LOOKS[DEFAULT_LOOK];
 const current = () => worn;
@@ -25,7 +26,8 @@ export function wearLook(name) {
   document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = worn.page[i]; });
 }
 export const hasCharacters = () => Boolean(current().hasCharacters);
-export const playMate = (options) => new (current().Scene)(options);
+// kind: mate, castle or queen.
+export const playScene = (kind, options) => new (current().scenes[kind])(options);
 export const lookSounds = () => current().sounds;
 export const slideIn = (board, svg, m) => { if (!reducedMotion()) current().slide(board, svg, m); };
 // A close-up of the rival, for looks that have one.

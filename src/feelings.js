@@ -1,12 +1,13 @@
 // What Pon the coach and the rival feel about the last move. Both come from the same moment, so they react as
 // opposites. It only uses what the player can see, unless the coach may talk: a face must not say what the coach won't.
 import { POINTS, countMaterial, exchangeGain } from './coach.js';
-import { moveTo, movePromo } from './chess.js';
+import { QUEEN, moveTo, movePromo, isCastle } from './chess.js';
 
 const feel = (coach, rival, power = 1) => ({ coach: { mood: coach, power }, rival: { mood: rival, power } });
 // Moods that mean the same, so a face doesn't repeat itself move after move.
 const VARIANTS = { calm: ['calm', 'hum'], proud: ['proud', 'wink'], greedy: ['greedy', 'feast'] };
 const RIVAL_VARIANTS = { greedy: ['greedy', 'gloat'], calm: ['calm', 'side'] };
+const REAL_GAIN = 3; // in points
 const powerOf = (points) => (points >= 5 ? 3 : points >= 3 ? 2 : 1);
 
 // Points `side` won in the captures on one square that end with the last move. In a trade they cancel out.
@@ -17,15 +18,21 @@ export function lastExchange(pos, side) {
   return points;
 }
 
+// Did the last move win a queen for real? In a trade both sides lose about the same.
+export function isQueenLost(pos) {
+  const taken = pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0;
+  return taken === QUEEN && lastExchange(pos, pos.turn ^ 1) - exchangeGain(pos, moveTo(pos.undoMove[pos.ply - 1])) >= REAL_GAIN;
+}
+
 function afterMine(pos, verdict) {
   const taken = POINTS[pos.undoCaptured[pos.ply - 1] & 7], isPromotion = movePromo(pos.undoMove[pos.ply - 1]) > 0;
   const seen = taken ? feel('greedy', taken >= 9 ? 'stunned' : taken >= 3 ? 'teary' : 'wince', powerOf(taken))
-    : isPromotion ? feel('greedy', 'stunned', 3) : pos.inCheck() ? feel('proud', 'sweat', 2) : feel('calm', 'think');
+    : isPromotion ? feel('greedy', 'stunned', 3) : isCastle(pos.undoMove[pos.ply - 1]) ? feel('cool', 'side', 2) : pos.inCheck() ? feel('proud', 'sweat', 2) : feel('calm', 'think');
   if (['brilliant', 'great'].includes(verdict)) return feel('spark', 'stunned', 3);
   if (['mistake', 'blunder'].includes(verdict)) return feel('shock', verdict === 'blunder' ? 'gloat' : 'smug', 3);
   if (verdict === 'slip') return feel('side', 'smug');
   if (verdict === 'hard') return feel('think', 'calm');
-  if (['best', 'good'].includes(verdict) && !taken && !isPromotion) return feel('proud', pos.inCheck() ? 'sweat' : 'side');
+  if (['best', 'good'].includes(verdict) && !taken && !isPromotion && !isCastle(pos.undoMove[pos.ply - 1])) return feel('proud', pos.inCheck() ? 'sweat' : 'side');
   return seen;
 }
 
@@ -36,6 +43,7 @@ function afterTheirs(pos, side, knowsMore) {
     if (cost <= 0) return feel('hum', 'side');
     return feel(cost >= 6 ? 'dizzy' : cost >= 3 ? 'teary' : 'wince', 'greedy', powerOf(cost));
   }
+  if (isCastle(pos.undoMove[pos.ply - 1])) return feel('hum', 'gloat', 2);
   return pos.inCheck() ? feel('gulp', 'smug', 2) : null;
 }
 

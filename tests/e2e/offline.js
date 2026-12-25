@@ -428,6 +428,7 @@ async function checkPhones(page) {
     await tap(page, 'Play on');
     await page.getByRole('button', { name: 'Why?' }).waitFor();
     await theyPlayed(page);
+    await page.locator('.scene').waitFor({ state: 'detached' }); // they took the queen, which shakes the board
     await checkPhoneFit(page, label, '.note .badge');
     await tap(page, 'Why?');
     await checkPhoneFit(page, label, '.note');

@@ -1,0 +1,82 @@
+// Castling and the loss of a queen in the comic look: a splash page, a word, and the character who enjoys it or suffers.
+import { h, s } from './dom.js';
+import { CastleScene, QueenScene, shake } from './drama.js';
+import { OPENING, page, focusLines, popBurst, splashPage } from './comic-scene.js';
+import { moveFrom, moveTo } from './chess.js';
+import { drawFace } from './cast.js';
+import { drawRival } from './rival.js';
+
+const FRAMES = 'steps(14)', RANK = 100;
+const pop = (el, delay = 0) => el.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.12)', offset: 0.6 }, { transform: 'none' }], { duration: 240, delay, easing: 'steps(5)', fill: 'backwards' });
+
+// A character on the page. `side` is left or right, `size` the height in percent of the board.
+function hero(layer, picture, side, size, floor = 0) {
+  const el = h('div', { class: 'hero mini', style: `${side}:3%;bottom:${floor}%;height:${size}%` });
+  el.innerHTML = picture;
+  layer.append(el); pop(el);
+  return el;
+}
+// Big letters, one line after the other.
+function shout(layer, lines, top) {
+  const word = h('b', { class: 'word shorter', style: `top:${top}%` }, lines.map((line) => h('span', {}, line)));
+  layer.append(word);
+  [...word.children].forEach((el, i) => el.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 230, delay: i * 150, easing: 'steps(5)', fill: 'backwards' }));
+}
+
+// The page covers all but the row the king and the rook are on, so both moves stay easy to follow.
+// The rival is a castle himself, so when he castles he does the rook's jump in person.
+export class ComicCastle extends CastleScene {
+  get isLow() { return this.inward < 0; }
+  face(mood) { return this.isMine ? drawFace(mood) : drawRival(this.form, mood); }
+
+  open() {
+    const [x, y] = this.board.center(moveTo(this.king)), el = page(s('path', { class: 'ground', d: 'M-10 -10H810V810H-10Z' }), s('path', { class: 'focus-lines', d: focusLines(x, y, 1) }), s('path', { class: 'focus-lines', d: focusLines(x, y, 5) }), s('path', { class: 'edge', d: `M0 ${this.isLow ? 800 - RANK : RANK}H800` }));
+    el.classList.add(this.isLow ? 'above' : 'below');
+    this.layer.append(el);
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'steps(2)' });
+    this.hero = hero(this.layer, this.face(this.isMine ? 'think' : 'smug'), x < 400 ? 'right' : 'left', 50, this.isLow ? RANK / 8 : 0);
+  }
+
+  takeOff(rookActor) {
+    popBurst(this.layer, this.board.center(moveFrom(this.rook)), 50, 100, 300);
+    if (this.isMine) return;
+    rookActor.innerHTML = drawRival(this.form, 'gloat'); rookActor.classList.add('leaper');
+  }
+
+  land(q, size) { this.keep(shake(this.board, size)); popBurst(this.layer, this.board.center(q), 62, size > 5 ? 150 : 105, 380); }
+
+  word(rookActor) {
+    rookActor.innerHTML = this.rookPicture; rookActor.classList.remove('leaper');
+    this.hero.innerHTML = this.face(this.isMine ? 'cool' : 'gloat'); pop(this.hero);
+    this.trail(this.king, 74, 0); this.trail(this.rook, 112, 100);
+    shout(this.layer, ['CASTLED!'], this.isLow ? 17 : 44);
+  }
+
+  // An arrow along the way a piece went: low for the king's two steps, high for the rook that jumped over the king.
+  trail(m, start, height) {
+    const [x1, y1] = this.board.center(moveFrom(m)), [x2] = this.board.center(moveTo(m)), y = y1 + this.inward * start, middle = (x1 + x2) / 2, top = y + this.inward * height * 2;
+    const way = `M${x1} ${y}Q${middle} ${top} ${x2} ${y}`, angle = (Math.atan2(y - top, x2 - middle) * 180) / Math.PI;
+    this.layer.append(page(s('path', { class: 'trail back', d: way }), s('path', { class: 'trail', d: way }), s('path', { class: 'tip', d: 'M20 0L-20-20V20Z', transform: `translate(${x2} ${y}) rotate(${angle.toFixed(1)})` })));
+  }
+}
+ComicCastle.prototype.easing = FRAMES;
+
+// Whoever loses the queen watches her go.
+export class ComicQueen extends QueenScene {
+  open() {
+    const [x, y] = this.board.center(this.square);
+    this.keep(shake(this.board, 11));
+    splashPage(this.layer, x, y); popBurst(this.layer, [x, y], 78, 185, 400);
+    this.side = x < 400 ? 'right' : 'left';
+    this.hero = hero(this.layer, this.face('shock', 'stunned'), this.side, 44);
+  }
+
+  face(mine, theirs) { return this.isMine ? drawRival(this.form, theirs) : drawFace(mine); }
+
+  word() {
+    this.hero.innerHTML = this.face('teary', 'teary'); pop(this.hero);
+    const y = this.board.center(this.square)[1]; // the word keeps clear of the square
+    shout(this.layer, ['BYE-BYE,', this.isMine ? 'QUEEN!!' : 'QUEEN…'], y < 300 ? 60 : Math.min(32, (y - OPENING) / 8 - 14));
+  }
+}
+ComicQueen.prototype.easing = FRAMES;

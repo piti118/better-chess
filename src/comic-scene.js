@@ -3,20 +3,21 @@ import { h, s } from './dom.js';
 import { MateScene, bits, shake } from './drama.js';
 import { moveFrom, moveTo } from './chess.js';
 
-const OPENING = 112, LINES = 84, SIZE = 800, CUT_IN_MS = 1500; // OPENING: the round window that keeps the real board around the king in view
-const page = (...parts) => s('svg', { viewBox: `0 0 ${SIZE} ${SIZE}` }, ...parts);
+export const OPENING = 112; // the round window that keeps the real board around a square in view
+const LINES = 84, SIZE = 800, CUT_IN_MS = 1500;
+export const page = (...parts) => s('svg', { viewBox: `0 0 ${SIZE} ${SIZE}` }, ...parts);
 const turnAround = (el, x, y) => { el.style.transformOrigin = `${x / 8}% ${y / 8}%`; return el; };
 const point = (x, y, r, angle) => `${(x + Math.cos(angle) * r).toFixed(1)} ${(y + Math.sin(angle) * r).toFixed(1)}`;
 
 // A star with uneven points, like a hand-drawn burst.
 const star = (x, y, inner, outer, points) => `M${bits(points * 2, (i) => point(x, y, i % 2 ? inner : outer * (0.86 + ((i * 37) % 10) / 34), (i / points) * Math.PI)).join('L')}Z`;
 // Lines from every side that point at one spot. `seed` makes them uneven in different ways.
-const focusLines = (x, y, seed) => bits(LINES, (i) => {
+export const focusLines = (x, y, seed) => bits(LINES, (i) => {
   const angle = (i / LINES) * Math.PI * 2 + ((i * 53 + seed) % 11) / 160, width = 0.008 + ((i * 31 + seed) % 7) / 260;
   return `M${point(x, y, OPENING + 38 + ((i * 71 + seed * 29) % 60), angle)}L${point(x, y, 1300, angle - width)}L${point(x, y, 1300, angle + width)}Z`;
 }).join('');
 
-function popBurst(layer, [x, y], inner, outer, duration) {
+export function popBurst(layer, [x, y], inner, outer, duration) {
   const el = turnAround(page(s('path', { class: 'burst', d: star(x, y, inner, outer, 15) })), x, y);
   layer.prepend(el);
   el.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(1.05)', opacity: 1, offset: 0.4 }, { transform: 'scale(1.1)', opacity: 0 }], { duration, easing: 'steps(6)', fill: 'forwards' });
@@ -44,6 +45,13 @@ export function comicCutIn(board, face, q) {
   strip.animate([{ clipPath: 'polygon(0 50%,100% 50%,100% 50%,0 50%)' }, { clipPath: 'polygon(0 14%,100% 0,100% 86%,0 100%)', offset: 0.1 }, { clipPath: 'polygon(0 14%,100% 0,100% 86%,0 100%)', offset: 0.88 }, { clipPath: 'polygon(0 50%,100% 50%,100% 50%,0 50%)' }], timing);
   strip.firstChild.animate([{ transform: 'translateX(120%)' }, { transform: 'translateX(-6%)', offset: 0.14 }, { transform: 'none', offset: 0.2 }, { transform: 'translateX(4%)' }], timing);
   setTimeout(() => layer.remove(), CUT_IN_MS + 20);
+}
+
+// A page of rays around one spot, with a round hole to see the board through.
+export function splashPage(layer, x, y) {
+  const el = page(s('path', { class: 'ground', 'fill-rule': 'evenodd', d: `M-10 -10H810V810H-10ZM${x - OPENING} ${y}a${OPENING} ${OPENING} 0 1 0 ${OPENING * 2} 0a${OPENING} ${OPENING} 0 1 0 ${-OPENING * 2} 0Z` }), s('path', { class: 'focus-lines', d: focusLines(x, y, 1) }), s('path', { class: 'focus-lines', d: focusLines(x, y, 5) }));
+  layer.append(el);
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'steps(2)' });
 }
 
 export class ComicScene extends MateScene {
@@ -75,8 +83,7 @@ export class ComicScene extends MateScene {
   // The splash page: every line points at the king.
   word() {
     const { board, layer, mate, sound } = this, [x, y] = board.center(mate.king);
-    const splash = this.add(s('path', { class: 'ground', 'fill-rule': 'evenodd', d: `M-10 -10H810V810H-10ZM${x - OPENING} ${y}a${OPENING} ${OPENING} 0 1 0 ${OPENING * 2} 0a${OPENING} ${OPENING} 0 1 0 ${-OPENING * 2} 0Z` }), s('path', { class: 'focus-lines', d: focusLines(x, y, 1) }), s('path', { class: 'focus-lines', d: focusLines(x, y, 5) }));
-    splash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'steps(2)' });
+    splashPage(layer, x, y);
     const word = h('b', { class: `word ${y < SIZE / 2 ? 'low' : 'high'}` }, h('span', {}, 'CHECK'), h('span', {}, mate.won ? 'MATE!!' : 'MATE…'));
     layer.append(word);
     [...word.children].forEach((el, i) => el.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 230, delay: 120 + i * 210, easing: 'steps(5)', fill: 'backwards' }));

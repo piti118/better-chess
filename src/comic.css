@@ -83,9 +83,12 @@
 
   /* Big moments on the board */
   .streaks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.streaks path{stroke:var(--pen);fill:none;stroke-linecap:round}
-  .drama :is(.ring,.spark){display:none}.drama path{stroke:none}.drama .burst{fill:var(--burst);stroke:var(--pen);stroke-width:7}.drama .bolt{fill:var(--blood);stroke:var(--pen);stroke-width:7}.drama .cross{stroke:var(--blood);stroke-width:15}
+  .drama :is(.ring,.spark){display:none}.drama>svg path{stroke:none}.drama .burst{fill:var(--burst);stroke:var(--pen);stroke-width:7}.drama .bolt{fill:var(--blood);stroke:var(--pen);stroke-width:7}.drama .cross{stroke:var(--blood);stroke-width:15}
   .drama .ground{fill:var(--ground);stroke:var(--pen);stroke-width:8}.focus-lines{fill:var(--ground-rays)}.focus-lines~.focus-lines{fill:var(--ground-rays-2)}.lost .ground{fill:var(--pen)}.lost .focus-lines{fill:var(--lost-rays,var(--paper))}
-  .word{display:grid;line-height:.98;width:96%;font-family:"Dela Gothic One";font-weight:400;font-size:16.4cqw;color:var(--word);-webkit-text-stroke:3cqw var(--pen);paint-order:stroke fill;text-shadow:none;transform:translate(-50%,-50%) rotate(-7deg)}.word.low{top:63%}.word.high{top:37%}.word span:last-child{justify-self:end}.lost .word{color:#fff}
+  .theirs .ground{fill:var(--stone-top)}.theirs .focus-lines{fill:var(--cape)}.theirs .focus-lines~.focus-lines{fill:var(--stone-shade)}.drama>svg.above{clip-path:inset(0 0 12.5% 0)}.drama>svg.below{clip-path:inset(12.5% 0 0 0)}
+  .hero.mini{position:absolute;width:auto;aspect-ratio:1;transform-origin:50% 100%}.hero svg{overflow:visible}.drama .leaper .rival-face{inset:-40%;width:180%;height:180%}
+  .drama>svg .edge{stroke:var(--pen);stroke-width:12}.drama>svg .trail{stroke:#fff;stroke-width:11;stroke-dasharray:22 17}.drama>svg .trail.back{stroke:var(--pen);stroke-width:23;stroke-dasharray:none}.drama>svg .tip{fill:#fff;stroke:var(--pen);stroke-width:7}
+  .word{display:grid;line-height:.98;width:96%;font-family:"Dela Gothic One";font-weight:400;font-size:16.4cqw;color:var(--word);-webkit-text-stroke:3cqw var(--pen);paint-order:stroke fill;text-shadow:none;transform:translate(-50%,-50%) rotate(-7deg)}.word.shorter{font-size:12.8cqw}.word.shorter span:only-child{justify-self:center}.word.low{top:63%}.word.high{top:37%}.word span:last-child{justify-self:end}:is(.lost,.theirs) .word{color:#fff}
 }
 @media(prefers-reduced-motion:no-preference){[data-look=comic] .pon svg{animation:pop .24s steps(4)}}
 /* A tall phone has room to spare: the board is as wide as the screen either way. */

@@ -74,6 +74,8 @@ Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the
 - An ordinary move gets four short speed lines, for less than half a second.
 - A check, a promotion and a brilliant move get one burst.
 - Checkmate gets the splash page, about 3 seconds. A tap skips it.
+- Castling and a lost queen get a scene of about 2 seconds, only in a game that is being played. When castling, the row with the king and the rook stays in view, because the point is that both move. A lost queen spins off into the sky until only a twinkle is left. An even trade is an ordinary capture with a burst.
+- The game waits for a scene, a tap ends it, and the words beside the board stay as they are.
 - Nothing flashes, and nothing loops except a blink. With reduced motion everything is still.
 
 ## Sound
@@ -83,7 +85,8 @@ Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` ha
 - An ordinary move is a pen tap: the shortest sound there is, under a tenth of a second.
 - A capture is a small punch. Check and promotion get a short brass call.
 - Good news sparkles upward, bad news sinks.
-- Only checkmate gets the big sounds: a slam, a swish, pen strokes for each way out, then a fanfare or a dark chord.
+- Castling and a lost queen have their own sounds, smaller than checkmate's.
+- Only checkmate gets the biggest sounds: a slam, a swish, pen strokes for each way out, then a fanfare or a dark chord.
 - Every sound goes with something visible, so nothing is lost with the sound off.
 
 ## App icon
@@ -107,6 +110,6 @@ New parts follow the same split. The "who is ahead" graph has one bar for each m
 
 1. A stylesheet scoped to `:root[data-look=style]`, added in `tools/build.js`.
 2. An entry in `LOOKS` with its sounds, and its name in `LOOK_NAMES` in `src/store.js`.
-3. A scene that extends `MateScene`, if big moments move differently.
+3. Scenes that extend `MateScene`, `CastleScene` and `QueenScene`, if big moments move differently.
 
 Then run `node tests/e2e/layout.js name`.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Position, START_FEN } from '../src/chess.js';
-import { feelingsOf, lastExchange } from '../src/feelings.js';
+import { feelingsOf, isQueenLost, lastExchange } from '../src/feelings.js';
 import { MOODS } from '../src/cast.js';
 import { RIVAL_MOODS } from '../src/rival.js';
 import { VERDICTS } from '../src/coach.js';
@@ -60,4 +60,19 @@ test('ordinary moves do not get the same face every time, and every mood can be 
     if (verdict === 'best') seen.add(coach);
   }
   assert.ok(seen.has('proud') && seen.has('wink'));
+});
+
+test('a queen is only lost when it was not a trade', () => {
+  assert.ok(isQueenLost(after('c3d5', '4k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/3RK3 w - - 0 1')));
+  assert.ok(isQueenLost(after('b4c5', '4k3/1p1p4/3p4/2q5/1P6/8/8/4K3 w - - 0 1')), 'a pawn for a queen, even if it is taken back');
+  const trade = '3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK3 w - - 0 1';
+  assert.ok(!isQueenLost(after('d1d8', trade)));
+  assert.ok(!isQueenLost(after('d1d8 e8d8', trade)));
+  assert.ok(!isQueenLost(after('')));
+});
+
+test('castling pleases whoever did it', () => {
+  const fen = 'r3k2r/pppqbppp/2n2n2/3pp3/3PP3/2N2N2/PPPQBPPP/R3K2R w KQkq - 0 1';
+  assert.equal(feelings(after('e1g1', fen)).coach.mood, 'cool');
+  assert.equal(feelings(after('a2a3 e8c8', fen)).rival.mood, 'gloat');
 });

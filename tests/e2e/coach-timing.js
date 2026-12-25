@@ -2,50 +2,12 @@
 // with a fast reply, a fast verdict with a slow reply, and a reply that gives check. Needs Playwright with Chromium.
 // Usage: node tests/e2e/coach-timing.js
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Position } from '../../src/chess.js';
+import { browser, game, replyTo } from './game.js';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const APP = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'better-chess.html')).href;
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const LOOSE_ROOK = '3qk3/8/8/3p4/8/8/8/3RK3 w - - 0 1'; // taking the pawn loses the rook
-const browser = await chromium.launch();
 
-// `delays` holds back what the engine is asked, by kind of job. `reply` is the move the computer is made to play.
-async function game({ fen, coach, delays = {}, reply = null }) {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-  page.setDefaultTimeout(40000);
-  page.on('pageerror', (e) => { console.error(e.stack); process.exitCode = 1; });
-  await page.addInitScript(([wait, forced]) => {
-    window.Worker = class extends window.Worker {
-      set onmessage(listener) { this.listener = listener; }
-      postMessage(job) {
-        super.onmessage = (e) => this.listener(forced && job.kind === 'play' ? { data: { result: forced } } : e);
-        setTimeout(() => super.postMessage(job), wait[job.kind] ?? 0);
-      }
-    };
-  }, [delays, reply]);
-  await page.goto(APP);
-  await page.getByRole('button', { name: 'I know the rules' }).click();
-  await page.evaluate(([startFen, setting]) => {
-    const d = JSON.parse(localStorage.getItem('better-chess'));
-    Object.assign(d, { coach: setting, checks: 0, hasCastled: true });
-    d.current = { id: 'c', date: 1, startFen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
-    localStorage.setItem('better-chess', JSON.stringify(d));
-  }, [fen, coach]);
-  await page.reload();
-  await page.locator('.sq.mine').first().waitFor();
-  return {
-    page, note: page.locator('.panel .note'), stamp: page.locator('.stamp'),
-    play: async (from, to) => { for (const name of [from, to]) await page.locator(`.sq[aria-label^="${name}"]`).click(); },
-    moves: () => page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length),
-    hasReplied: () => page.waitForFunction(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length === 2 && document.querySelector('.sq.mine')),
-  };
-}
 const REACTED = 3000; // longer than the faces and the rival's words take
-const replyTo = (fen, mine, theirs) => { const pos = new Position(fen); pos.make(pos.findUci(mine)); return pos.findUci(theirs); };
 
 async function remarkStays(delays, coach) {
   const { page, note, play, moves, hasReplied } = await game({ fen: LOOSE_ROOK, coach, delays, reply: replyTo(LOOSE_ROOK, 'd1d5', 'd8d5') });

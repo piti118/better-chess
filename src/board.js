@@ -2,7 +2,7 @@ import { h, s } from './dom.js';
 import { pieceSvg } from './pieces.js';
 import { slideIn } from './looks.js';
 import { castleOnto } from './rules.js';
-import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, squareName, parseSquare } from './chess.js';
+import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, isCastle, castledRook, squareName, parseSquare } from './chess.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', okay: '–', hard: '…', book: '✓', slip: '?!', mistake: '?', blunder: '??' };
@@ -25,6 +25,7 @@ export class Board {
   squareOf(target) { const el = target.closest?.('.sq'); return el ? Number(el.dataset.q) : -1; }
 
   // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, covered, stars, onPick }.
+  // isLive: a game that is being played, where big moves get a scene. isSacrifice: the queen was given up on purpose.
   // mate: { won, checkers, king, covered } once the game has ended in checkmate; the king lies down.
   // danger, free, picks, covered and stars are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
@@ -65,7 +66,10 @@ export class Board {
     this.showTargets();
     const isNew = last && last !== this.slid && pos.ply !== this.slidPly;
     if (mate && !this.isMate) { this.onMate?.(last, mate, this.dropped); this.dropped = false; }
-    else if (isNew && !mate) { this.slide(last); this.onShown?.(pos, last); }
+    else if (isNew && !mate) {
+      if (this.onScene?.(pos, last, this.dropped)) this.dropped = false;
+      else { this.slide(last); this.onShown?.(pos, last); }
+    }
     if (!mate && this.isMate) this.onMate?.(0, null);
     this.isMate = Boolean(mate); this.slid = last; this.slidPly = pos.ply;
   }
@@ -102,6 +106,7 @@ export class Board {
 
   slide(m) {
     const svg = this.squares.get(moveTo(m)).firstElementChild;
+    if (isCastle(m)) { const rook = castledRook(m); slideIn(this, this.squares.get(moveTo(rook)).firstElementChild, rook); }
     if (!svg || this.dropped) { this.dropped = false; return; }
     slideIn(this, svg, m);
   }

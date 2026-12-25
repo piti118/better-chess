@@ -15,11 +15,17 @@ const TUNES = {
   fall: [[0, 160, 0.2, 0.3, 'sine', 60]],
   triumph: [[0, 523, 0.7, 0.13, 'triangle'], [0, 659, 0.7, 0.11, 'triangle'], [0, 784, 0.7, 0.11, 'triangle'], [0.22, 1047, 0.9, 0.16, 'triangle'], [0.22, 1319, 0.9, 0.09, 'triangle']],
   defeat: [[0, 147, 1.1, 0.2, 'triangle'], [0, 175, 1.1, 0.14, 'triangle'], [0, 220, 1.1, 0.12, 'triangle'], [0.3, 73, 1, 0.25, 'sine']],
+  // Castling and a lost queen.
+  dash: [[0, 300, 0.16, 0.06, 'triangle', 480]],
+  leap: [[0, 300, 0.36, 0.08, 'triangle', 760]],
+  castled: [[0, 392, 0.14, 0.12, 'triangle'], [0.12, 587, 0.36, 0.13, 'triangle']],
+  launch: [[0, 300, 0.7, 0.08, 'triangle', 1500]],
+  twinkle: [[0, 1568, 0.1, 0.08, 'triangle'], [0.08, 2093, 0.36, 0.09, 'triangle']],
   promotion: [[0, 523, 0.1, 0.13, 'triangle'], [0.07, 784, 0.1, 0.13, 'triangle'], [0.14, 1047, 0.3, 0.15, 'triangle']],
   draw: [[0, 440, 0.2, 0.14, 'triangle'], [0.16, 440, 0.34, 0.14, 'triangle']],
 };
 // Wooden knocks: [start, pitch of the body, loudness].
-const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]], slam: [[0, 110, 1], [0.03, 80, 0.9]], fall: [[0, 150, 0.7], [0.12, 130, 0.35]] };
+const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]], slam: [[0, 110, 1], [0.03, 80, 0.9]], stomp: [[0, 130, 0.7]], castled: [[0, 110, 0.8]], fall: [[0, 150, 0.7], [0.12, 130, 0.35]] };
 export const CLASSIC_SOUNDS = Object.fromEntries(Object.keys({ ...TUNES, ...KNOCKS }).map((name) => [name, { notes: TUNES[name], knocks: KNOCKS[name] }]));
 
 export class Sound {

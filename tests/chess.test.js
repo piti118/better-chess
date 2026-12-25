@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Position, perft, parsePgn, moveToUci, START_FEN } from '../src/chess.js';
+import { Position, perft, parsePgn, moveToUci, castledRook, START_FEN } from '../src/chess.js';
 
 // Published perft counts: any rules bug (castling, en passant, promotion, pins) changes these totals.
 const PERFT = [
@@ -59,4 +59,9 @@ test('bad FENs are rejected', () => {
   for (const fen of ['', '8/8/8/8/8/8/8/8 w - - 0 1', 'rnbqkbnr/ppppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1']) {
     assert.throws(() => new Position(fen), /Invalid FEN/);
   }
+});
+
+test('castling names the way of the rook too', () => {
+  const pos = new Position('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+  for (const [king, rook] of [['e1g1', 'h1f1'], ['e1c1', 'a1d1']]) assert.equal(moveToUci(castledRook(pos.findUci(king))), rook);
 });

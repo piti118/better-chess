@@ -20,6 +20,8 @@ export const moveFrom = (m) => m & 127;
 export const moveTo = (m) => (m >> 7) & 127;
 export const movePromo = (m) => (m >> 14) & 7;
 export const isCastle = (m) => ((m >> 17) & FLAG_CASTLE) !== 0;
+// The rook's part of a castling move, written as a move of its own.
+export const castledRook = (m) => { const to = moveTo(m), isShort = to > moveFrom(m); return isShort ? (to + 1) | ((to - 1) << 7) : (to - 2) | ((to + 1) << 7); };
 export const isEnPassant = (m) => ((m >> 17) & FLAG_EP) !== 0;
 
 export const pieceType = (p) => p & 7;

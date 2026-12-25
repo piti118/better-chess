@@ -15,6 +15,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/layout.js    # looks for anything cut off, on every screen at desktop and phone sizes (add `classic` for the other look), and
                                 # for text that is hard to read, in every look, day and night
     node tests/e2e/coach-timing.js  # the coach's words stay until the next move, however slow the engine is
+    node tests/e2e/scenes.js    # the castling and queen scenes are short, can be skipped and leave nothing behind
 
 ## How it fits together
 
@@ -36,9 +37,9 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/endings.js` | Won endings to practice, and which one is next |
 | `src/rules.js` | Why a move is not allowed: castling, checks and pins |
 | `src/captured.js` | The pieces each side has taken, and the lead |
-| `src/drama.js` | The checkmate scene and small accents, as a layer over the board that can be removed at any moment |
+| `src/drama.js` | The checkmate, castling and queen scenes and small accents, as a layer over the board that can be removed at any moment |
 | `src/looks.js` | The looks the app can wear. The rules are in [DESIGN.md](DESIGN.md) |
-| `src/comic-scene.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js`, `src/draw.js` | The comic look: big moments, everything else, its color sets, Pon the coach, and helpers for drawing the characters |
+| `src/comic-scene.js`, `src/comic-moments.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js`, `src/draw.js` | The comic look: big moments, everything else, its color sets, Pon the coach, and helpers for drawing the characters |
 | `src/feelings.js`, `src/rival.js`, `src/banter.js` | How the coach and the rival feel about a move, the rival's face, and what he says |
 | `src/sound.js`, `src/comic-sounds.js` | Plays the sounds, and the sets for Classic and the comic look |
 | `tools/make-icons.js` | Draws the app icons from the coach's face |

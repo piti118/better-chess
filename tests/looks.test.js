@@ -33,7 +33,7 @@ test('every color set has values for both day and night', () => {
 });
 
 test('every look has every sound, and an ordinary move is the shortest and softest', () => {
-  const code = ['app.js', 'drama.js', 'comic-scene.js'].map((file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')).join('\n');
+  const code = ['app.js', 'drama.js', 'comic-scene.js', 'comic-moments.js'].map((file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')).join('\n');
   const played = new Set([...code.matchAll(/sound\.play\(([^)]*)\)/g)].flatMap(([, args]) => [...args.matchAll(/'(\w+)'/g)].map((m) => m[1])));
   for (const { name, sounds } of Object.values(LOOKS)) for (const wanted of [...played, ...Object.keys(LOOKS.classic.sounds)]) assert.ok(sounds[wanted], `${name} has no ${wanted}`);
   const { move, ...others } = LOOKS.sky.sounds;

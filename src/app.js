@@ -8,12 +8,12 @@ import { gameGraph, chancesOf, sign, KINDS } from './graph.js';
 import { CapturedRow } from './captured.js';
 import { reducedMotion } from './drama.js';
 import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
-import { feelingsOf } from './feelings.js';
+import { feelingsOf, isQueenLost } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
-import { LOOKS, hasCharacters, wearLook, playMate, playAccent, playCutIn, lookSounds } from './looks.js';
+import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
-import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
+import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
@@ -46,6 +46,7 @@ export function startApp({ root, workerSource, offline }) {
     const isPromotion = movePromo(m) > 0;
     sound.play(pos.inCheck() ? 'check' : isPromotion ? 'promotion' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
     if (isPromotion) playAccent(board, 'promotion', moveTo(m));
+    else if ((pos.undoCaptured[pos.ply - 1] & 7) === QUEEN) playAccent(board, 'queen', moveTo(m));
     if (pos.inCheck()) playAccent(board, pos.outcome() ? 'slam' : 'check', pos.kings[pos.turn]);
   };
   board.onBrilliant = (square) => playAccent(board, 'brilliant', square);
@@ -56,7 +57,24 @@ export function startApp({ root, workerSource, offline }) {
     if (!mate) return;
     if (!m || reducedMotion()) return sound.play(mate.won ? 'win' : 'lose');
     root.classList.add('staging');
-    scene = playMate({ board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); showReadMore(); } });
+    scene = playScene('mate', { board, sound, m, mate, wasDropped, onEnd: () => { scene = null; root.classList.remove('staging'); showReadMore(); } });
+  };
+  // Castling and a lost queen get a scene too, but only in a game that is being played: going over one keeps its pace.
+  // Giving the queen up on purpose, for something better, is no disaster.
+  // The game waits until it is over, and the words beside the board stay as they are.
+  let sceneOver = Promise.resolve();
+  board.onScene = (pos, m, wasDropped) => {
+    const { isLive, isSacrifice } = board.view, isMine = pos.turn !== screen.side;
+    const kind = isCastle(m) ? 'castle' : isQueenLost(pos) && (isMine || !isSacrifice) ? 'queen' : null;
+    if (!kind || !isLive || reducedMotion()) return false;
+    scene?.stop();
+    sceneOver = new Promise((resolve) => {
+      scene = playScene(kind, { board, sound, m, wasDropped, isMine, form: screen.form ?? 'challenging', onEnd: () => {
+        scene = null; resolve();
+        if (pos.inCheck()) { sound.play('check'); playAccent(board, 'check', pos.kings[pos.turn]); }
+      } });
+    });
+    return true;
   };
   navigator.storage?.persist?.().catch(() => {});
 
@@ -90,7 +108,7 @@ export function startApp({ root, workerSource, offline }) {
   // `onRefused` replaces the usual reason for a move that is not allowed.
   // `plain` screens don't need the board, so phones leave it out.
   function open(next) {
-    screen?.close?.(); sheet.close();
+    screen?.close?.(); sheet.close(); scene?.stop();
     screen = next;
     next.start?.();
     draw(next);
@@ -429,20 +447,20 @@ export function startApp({ root, workerSource, offline }) {
       },
       // The rival talks while it is his turn and right after he took something. The coach's words always go first.
       rivalSays: () => {
-        const isCoachBusy = isOver || answer || warning || looking || check || hint >= 0 || hasRemark() || lessonTip();
+        const isCoachBusy = isOver || answer || warning || looking || check || hint >= 0 || hasRemark() || castleNote() || lessonTip();
         if (!me.form || !hasCharacters() || isCoachBusy || (!thinking && (pos.inCheck() || settledPly === pos.ply))) return null;
         return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
       leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())), resign: () => finish(0, 'you resigned'),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
-        pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || warning || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay,
+        pos, last, flip: game.side === 1, isLive: true, isSacrifice: Boolean(note && isSpecial(note.review)), danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || warning || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay,
         marks: warning ? [squareName(warning.king)] : hint >= 0 ? hints[hint].squares : [], arrows: warning ? [{ from: moveFrom(warning.m), to: moveTo(warning.m), kind: 'bad' }] : hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
       panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : warning ? [h('h2', {}, warning.title), h('p', {}, warning.text), actions(button('Another move', () => { warning = null; draw(me); }, 'main'), button('Play it anyway', () => play(warning.m)))] : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
         hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? (!thinking && pos.inCheck() ? [h('h2', { class: 'turn' }, 'You are in check'), h('p', {}, checkReason(pos)), coachNote()]
-          : coachNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), lessonTip() ?? castleTip()]),
+          : coachNote() ?? castleNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), lessonTip() ?? castleTip()]),
         actions(
           tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2),
           tool('danger', 'Danger check', startCheck, thinking || check || pos.turn !== game.side),
@@ -521,6 +539,11 @@ export function startApp({ root, workerSource, offline }) {
       const tip = firstTip(pos, game), now = game.moves.length;
       if (!tip || (tipsAt[tip.id] ??= now) !== now) return null;
       return h('p', { class: 'tip' }, tip.text);
+    }
+    // Castling is the one move with two pieces, so say what happened.
+    function castleNote() {
+      if (store.data.coach === 'off' || !last || !isCastle(last)) return null;
+      return [h('h2', { class: 'turn' }, thinking ? 'You castled' : 'They castled'), h('p', {}, 'The king took two steps, and the rook jumped over it to stand guard.')];
     }
     // Shown on the first turn of a game when castling is possible, until the player has castled once.
     function castleTip() {
@@ -604,7 +627,7 @@ export function startApp({ root, workerSource, offline }) {
       next();
       const { ply } = pos;
       if (!isOver) glanceAt(moveTo(m));
-      setTimeout(() => { if (isOpen(me) && pos.ply === ply && !isOver) { settledPly = ply; drawWords(); } }, REACT_MS);
+      sceneOver.then(() => setTimeout(() => { if (isOpen(me) && pos.ply === ply && !isOver) { settledPly = ply; drawWords(); } }, REACT_MS));
     }
     async function next() {
       const end = pos.outcome();
@@ -612,6 +635,8 @@ export function startApp({ root, workerSource, offline }) {
       if (pos.turn === game.side) { analyze(game.startFen, [...game.moves]); return draw(me); }
       thinking = true; draw(me);
       const id = ++turnId;
+      await sceneOver;
+      if (!isOpen(me) || id !== turnId) return;
       const verdict = store.data.coach !== 'off' && game.moves.length ? await coachMove() : 'on';
       if (!isOpen(me) || id !== turnId) return;
       if (verdict === 'back') return takeBack();

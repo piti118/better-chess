@@ -1,0 +1,63 @@
+// Castling and a lost queen have a scene. It must wait its turn, leave the words beside the board alone, go away with
+// a tap, and leave nothing behind. Needs Playwright with Chromium. Usage: node tests/e2e/scenes.js
+import assert from 'node:assert/strict';
+import { browser, game, replyTo } from './game.js';
+
+const CASTLES = 'r3k2r/pppqbppp/2n2n2/3pp3/3PP3/2N2N2/PPPQBPPP/R3K2R w KQkq - 0 1';
+const FREE_QUEEN = '4k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/3RK3 w - - 0 1', LOOSE_QUEEN = '4k3/ppp2ppp/5n2/8/6Q1/8/PPP2PPP/4K3 w - - 0 1';
+const TRADE = '3qk3/ppp2ppp/8/8/8/8/PPP2PPP/3QK3 w - - 0 1';
+const SACRIFICE = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1'; // smothered mate
+const LEFTOVERS = '.scene, .staged, .offstage, .lit, .flying, .actor';
+const isOver = async (page) => { await page.locator('.scene').waitFor({ state: 'detached', timeout: 5000 }); assert.equal(await page.locator(LEFTOVERS).count(), 0, 'the scene leaves nothing behind'); };
+const pieceOn = (page, name) => page.locator(`.sq[aria-label^="${name},"]`).getAttribute('aria-label');
+
+async function ownScene(fen, from, to, look) {
+  const { page, play, moves } = await game({ fen, coach: 'marks', look, reply: replyTo(fen, from + to, 'a7a6') });
+  await play(from, to);
+  await page.locator('.scene').waitFor(); const began = Date.now();
+  assert.equal(await moves(), 1);
+  await isOver(page);
+  assert.ok(Date.now() - began < 3200, 'the scene is short');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length === 2);
+  return page;
+}
+
+await Promise.all([
+  ...['sky', 'classic'].flatMap((look) => [
+    async () => { const page = await ownScene(CASTLES, 'e1', 'g1', look); assert.deepEqual([await pieceOn(page, 'g1'), await pieceOn(page, 'f1')], ['g1, white king', 'f1, white rook']); },
+    async () => { await ownScene(FREE_QUEEN, 'c3', 'd5', look); },
+  ]),
+  // The rival castles or takes the queen: what the coach said about the player's move stays.
+  ...[[CASTLES, 'a2', 'a3', 'e8c8'], [LOOSE_QUEEN, 'a2', 'a3', 'f6g4']].map(([fen, from, to, theirs]) => async () => {
+    const { page, note, play } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
+    await play(from, to); await note.waitFor({ timeout: 20000 }).catch(() => {});
+    const words = await note.count() ? await note.innerText() : null;
+    await page.locator('.scene').waitFor();
+    if (words) assert.equal(await note.innerText(), words, 'the scene leaves the remark alone');
+    // A tap ends it and does nothing else: the pawn under the finger is not picked up.
+    await page.locator('.sq[aria-label^="b2,"]').click(); await isOver(page);
+    assert.equal(await page.locator('.selected').count(), 0);
+    if (words) assert.equal(await note.innerText(), words);
+    await play('b2', 'b3'); assert.equal(await pieceOn(page, 'b3'), 'b3, white pawn');
+  }),
+  // A button beside the board works right away. A line that the coach plays out has no scene, and a queen given up for a win is no disaster.
+  async () => {
+    const { page, play } = await game({ fen: LOOSE_QUEEN, coach: 'full', reply: replyTo(LOOSE_QUEEN, 'a2a3', 'f6g4') });
+    await play('a2', 'a3'); await page.getByRole('button', { name: 'Show me why' }).click(); await page.locator('.line .result.shown').waitFor();
+    assert.equal(await page.locator('.scene').count(), 0);
+    await page.getByRole('button', { name: 'Play on' }).click(); await page.locator('.scene').waitFor();
+    await page.getByRole('button', { name: 'More', exact: true }).click(); await page.locator('dialog[open]').waitFor(); await isOver(page);
+  },
+  async () => {
+    const { page, play, hasReplied } = await game({ fen: SACRIFICE, coach: 'full', reply: replyTo(SACRIFICE, 'c4g8', 'f8g8') });
+    await play('c4', 'g8'); await page.getByRole('button', { name: "I'll follow through" }).click(); await hasReplied();
+    assert.equal(await page.locator('.scene').count(), 0);
+  },
+  // An even trade is not a triumph, and with reduced motion nothing moves.
+  async () => { const { page, play } = await game({ fen: TRADE, coach: 'marks', reply: replyTo(TRADE, 'd1d8', 'e8d8') }); await play('d1', 'd8'); await page.locator('.sq[aria-label="d8, black king"]').waitFor(); assert.equal(await page.locator('.scene').count(), 0); },
+  async () => { const { page, play } = await game({ fen: CASTLES, coach: 'marks', reducedMotion: 'reduce' }); await play('e1', 'g1'); await page.locator('.sq[aria-label="g1, white king"]').waitFor(); assert.equal(await page.locator('.scene').count(), 0); await page.getByText('You castled').waitFor(); },
+  // Leaving in the middle of it is fine.
+  async () => { const { page, play } = await game({ fen: CASTLES, coach: 'marks' }); await play('e1', 'c1'); await page.locator('.scene').waitFor(); await page.getByRole('button', { name: 'Leave' }).click(); await isOver(page); },
+].map((run) => run()));
+await browser.close();
+console.log('Castling and a lost queen: the scene is short, a tap ends it, the words stay, and nothing is left behind');
