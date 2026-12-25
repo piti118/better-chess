@@ -63,7 +63,10 @@ Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the
 - The feeling is in the eyes. Text and big effects stay for the big moments.
 - A blunder, a great move and a brilliant move also get a cut-in: the rival's face on a strip across the board, away from the piece it is about.
 - They blink now and then and glance at the last move. Nothing else moves by itself, and with reduced motion they are still.
-- The coach only takes space that is left over, and the rival only the room the header has. The board never gets smaller for them.
+- While playing, both stand under the balloon and the page is split between them. Whoever talks is large, bright and has the bigger half, and the balloon points at them. The other one waits in the shade.
+- What the coach says about your move stays until your next move. Every mark on the board opens its reason with a tap. "Your move" is only there when nobody has anything else to say.
+- The rival talks on his turn and right after he takes something (`src/banter.js`). His lines come from his mood, so they give away no more than his face. The coach's words always go first, and only the coach teaches.
+- They only take space that is left over, and the board never gets smaller for them. Without room for both, the rival moves to the header.
 
 ## Motion
 

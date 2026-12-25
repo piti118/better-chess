@@ -3,6 +3,7 @@
 :root[data-colors]{
   --card:var(--paper);--ink:light-dark(var(--pen),#f6f1e4);--line:var(--ink);--key-edge:var(--pen);--focus-key:var(--key);--focus-on-key:var(--pen);--on-key:var(--pen);--halo:9;--gold:#ffd02e;--drop:#8fdcff;
   --tag:var(--key);--on-tag:var(--pen);--slip:var(--pen);--word:#fff;--burst:var(--last-light);--praise:var(--pop);--lost-rays:#55608a;--glint:#fff;--cheer:var(--key);--strip:color-mix(in srgb,var(--banner) 30%,#fff);
+  --rival-field:light-dark(color-mix(in srgb,var(--cape) 42%,#fff),color-mix(in srgb,var(--cape) 50%,var(--pen)));
   .panel:has(.mood-shock){--field:light-dark(#ff7a62,#8c2219);--rays:light-dark(#ffd3c6,#d14a37)}
   .panel:is(:has(.mood-spark),:has(.mood-win)){--field:var(--ground);--rays:var(--ground-rays)}
   .panel:has(.mood-lose){--field:light-dark(#aab4cc,#2b3350);--rays:light-dark(#8791ad,#46507a)}
@@ -14,10 +15,10 @@
   --coat:#f6f9ff;--face:#fff0d8;--cheek:#ff9d9d;--tone:#c6dcf2;--mane:#ff8a1f;--scarf:#1767d6;--base:#ffc91f;--stone:#bba6fa;--stone-shade:#9b80ec;--stone-top:#4c2f9e;--cape:#e0359a;--aura:#ff6ad5;--ground:#ffd42e;--ground-rays:#ff9d1c;--ground-rays-2:#fff3b0;
 }
 :root[data-colors=festival]{
-  --pen:#2b1147;--pen-soft:#5f4778;--paper:#fff9fc;--sky:light-dark(#ffe0f0,#1c0d36);--soft:light-dark(#5a3f76,#d3bdec);--blush:#ffd9ec;--pop:#8a22c4;--key:#ff74b6;
+  --pen:#2b1147;--pen-soft:#543c6c;--paper:#fff9fc;--sky:light-dark(#ffe0f0,#1c0d36);--soft:light-dark(#4f3569,#d3bdec);--blush:#ffd9ec;--pop:#8a22c4;--key:#ff74b6;
   --light:light-dark(#fbeefa,#ded0e6);--dark:light-dark(#a987ea,#8d6bd0);--last-light:#ffe08a;--last-dark:#f8bf45;
   --field:light-dark(#cdb4ff,#43217f);--rays:light-dark(#eadfff,#6a3fb5);--banner:#a987ea;--banner-rays:#e0d0ff;
-  --coat:#f0e6ff;--face:#fff2e0;--cheek:#ff9cc4;--tone:#bda2ec;--mane:#ff5fa8;--scarf:#14b8b8;--base:#ffd35c;--stone:#8fd8b6;--stone-shade:#65bd96;--stone-top:#1d5a52;--cape:#f0842c;--aura:#ffd35c;--ground:#ff74b6;--ground-rays:#8a3fe0;--ground-rays-2:#ffe08a;
+  --coat:#f0e6ff;--face:#fff2e0;--cheek:#ff9cc4;--tone:#bda2ec;--mane:#ff5fa8;--scarf:#14b8b8;--base:#ffd35c;--rival-field:light-dark(#fbd0a8,#a8521f);--stone:#8fd8b6;--stone-shade:#65bd96;--stone-top:#1d5a52;--cape:#f0842c;--aura:#ffd35c;--ground:#ff74b6;--ground-rays:#8a3fe0;--ground-rays-2:#ffe08a;
 }
 :root[data-colors=forest]{
   --pen:#1d2a1b;--pen-soft:#4b5a45;--paper:#fffbe9;--sky:light-dark(#e6f3c6,#10261c);--soft:light-dark(#45563c,#bed3ad);--blush:#ffe3b8;--pop:#19703a;--key:#ffa336;

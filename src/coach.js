@@ -7,7 +7,7 @@ import {
 import { Engine, MATE, mateIn } from './engine.js';
 import { moveLoss, winChance } from './player.js';
 
-const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+export const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 export const POINTS = [0, 1, 3, 3, 5, 9, 0];
 const CENTER = [51, 52, 67, 68]; // d4, e4, d5, e5
 const RISK = [0, 1, 3, 3, 5, 9, 100]; // for "is this target worth more than the attacker?"

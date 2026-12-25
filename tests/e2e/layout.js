@@ -1,5 +1,6 @@
 // Opens every screen at laptop, large and phone window sizes and looks for text, badges or focus rings that are
-// cut off, and for missing space at the edges. Needs Playwright with Chromium.
+// cut off, and for missing space at the edges. Then looks for text and icons that are hard to read, in every look, by
+// day and by night. Needs Playwright with Chromium.
 // Usage: node tests/e2e/layout.js [look, sky by default] [folder for screenshots]
 import { LOOKS } from '../../src/looks.js';
 import assert from 'node:assert/strict';
@@ -13,6 +14,8 @@ const here = dirname(fileURLToPath(import.meta.url)), [,, wanted = 'sky', shots]
 const APP = pathToFileURL(join(here, '..', '..', 'dist', 'better-chess.html')).href;
 const PGN = readFileSync(join(here, 'offline.js'), 'utf8').match(/^const PGN = '(.*)';$/m)[1].replaceAll('\\n', '\n');
 const SIZES = [[1440, 900], [1024, 700], [1280, 640], [1512, 860], [1920, 1080], [2560, 1300], [1100, 1000], [820, 1100], [390, 700], [320, 568]];
+const ALL_LOOKS = Object.entries(LOOKS).map(([name, { style, colors }]) => ({ name, style, colors }));
+const READ_SIZES = [[1440, 900], [390, 700]];
 const SHOT_SIZES = ['1440x900', '1024x700', '2560x1300'];
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 // Reported by a player: this reason did not fit on the phone, and its last line was cut off behind the buttons.
@@ -79,6 +82,73 @@ function findClipped() {
   return [...found];
 }
 
+// Runs in the page. Compares every text and icon with the color behind it, in each of the looks. Pieces and
+// faces are left out, because an outline sets them apart. A gradient counts with
+// all of its colors. The limits are those of WCAG AA; what is switched off may be fainter, but never out of sight.
+function findUnreadable(looks) {
+  const TEXT = 4.5, LARGE = 3, OFF = 1.9, found = [], brush = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }), known = new Map();
+  const rgba = (color) => {
+    if (!known.has(color)) { brush.clearRect(0, 0, 1, 1); brush.fillStyle = color; brush.fillRect(0, 0, 1, 1); const [r, g, b, a] = brush.getImageData(0, 0, 1, 1).data; known.set(color, [r, g, b, a / 255]); }
+    return known.get(color);
+  };
+  const over = ([r, g, b, a], [x, y, z]) => [r * a + x * (1 - a), g * a + y * (1 - a), b * a + z * (1 - a), 1];
+  const light = ([r, g, b]) => { const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const colorsIn = (text) => text.match(/(?:rgba?|color|oklch|oklab|hsla?)\([^()]*\)|#[0-9a-f]{3,8}/gi) ?? [];
+  // Every color that can be behind an element.
+  const behind = (el) => {
+    // The letters along the edge of the board lie on its squares, unless they bring their own paper.
+    if (el.closest('.labels') && !rgba(getComputedStyle(el).backgroundColor)[3]) return ['.sq.light', '.sq.dark'].map((q) => rgba(getComputedStyle(document.querySelector(`${q}:not(.last, .check, .mark)`)).backgroundColor));
+    const layers = [];
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a), before = getComputedStyle(a, '::before');
+      const painted = [s.backgroundColor], isFilled = a === el && before.content !== 'none' && before.position === 'absolute' && rgba(before.backgroundColor)[3] === 1;
+      if (isFilled) { layers.push([before.backgroundColor]); break; }
+      if (s.backgroundImage.includes('gradient')) layers.push(colorsIn(s.backgroundImage).filter((c) => rgba(c)[3] > 0));
+      layers.push(painted);
+      if (rgba(s.backgroundColor)[3] === 1) break;
+      if (s.position === 'fixed' && a.matches('dialog')) break;
+    }
+    let options = [[255, 255, 255, 1]];
+    for (const layer of layers.reverse()) {
+      const solid = layer.map(rgba);
+      const next = solid.flatMap((c) => options.map((under) => over(c, under)));
+      options = layer.length > 1 ? [...options, ...next] : next.length ? next : options;
+      options = [...new Map(options.map((c) => [c.map(Math.round).join(), c])).values()].slice(0, 24);
+    }
+    return options;
+  };
+  const fade = (el) => { let value = 1; for (let a = el; a; a = a.parentElement) value *= Number(getComputedStyle(a).opacity); return value; };
+  const isOff = (el) => Boolean(el.closest(':disabled, .off'));
+  const root = document.querySelector('dialog[open]') ?? document.body, { dataset } = document.documentElement, worn = { ...dataset };
+  for (const { name, style, colors } of looks) {
+    dataset.look = style; if (colors) dataset.colors = colors; else delete dataset.colors;
+    const check = (el, color, limit, what) => {
+      const [r, g, b, a] = rgba(color), alpha = a * fade(el);
+      const worst = Math.min(...behind(el).map((under) => contrast(over([r, g, b, alpha], under), under)));
+      if (worst < (isOff(el) ? OFF : limit) - 0.05) found.push(`${name}: ${what} is hard to read (${worst.toFixed(1)})`);
+    };
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement, text = node.textContent.trim();
+      if (!text || !el.checkVisibility({ visibilityProperty: true }) || el.closest('.sr, script, style, svg')) continue;
+      const s = getComputedStyle(el), size = parseFloat(s.fontSize), stroke = parseFloat(s.webkitTextStrokeWidth);
+      // Big lettering with an outline is read by the outline.
+      const color = stroke > 1 && s.paintOrder.startsWith('stroke') ? s.webkitTextStrokeColor : s.color;
+      check(el, color, size >= 24 || (size >= 18.5 && Number(s.fontWeight) >= 700) ? LARGE : TEXT, `"${text.slice(0, 40)}"`);
+    }
+    for (const svg of root.querySelectorAll('button svg')) {
+      const button = svg.closest('button');
+      if (svg.closest('.sq, .form, .promo, .tally') || !svg.checkVisibility({ visibilityProperty: true })) continue;
+      const shape = [...svg.querySelectorAll('path, circle, rect')].find((el) => el.checkVisibility()); if (!shape) continue;
+      const s = getComputedStyle(shape), color = s.stroke !== 'none' && rgba(s.stroke)[3] ? s.stroke : s.fill;
+      check(button, color, LARGE, `The icon of "${(button.innerText || button.ariaLabel || '').trim().slice(0, 30)}"`);
+    }
+  }
+  delete dataset.colors; Object.assign(dataset, worn);
+  return [...new Set(found)];
+}
+
 const browser = await chromium.launch(), problems = new Map();
 let screens = 0;
 const tap = (page, name) => page.locator('nav, .panel, dialog[open]').getByRole('button', { name }).first().click();
@@ -92,6 +162,13 @@ async function look(page, screen) {
     await page.evaluate(() => { scrollTo(0, 0); document.querySelectorAll('.panel, dialog').forEach((el) => { el.scrollTop = 0; }); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
     for (const problem of await page.evaluate(findClipped)) { const key = `${screen}: ${problem}`; problems.set(key, [...(problems.get(key) ?? []), size]); }
     if (shots && SHOT_SIZES.includes(size)) await page.screenshot({ path: join(shots, `${screen.replace(/\W+/g, '-')}-${size}.png`) });
+  }
+  for (const [width, height] of READ_SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      for (const problem of await page.evaluate(findUnreadable, ALL_LOOKS)) { const key = `${screen}: ${problem}`; problems.set(key, [...(problems.get(key) ?? []), `${width}x${height} ${colorScheme}`]); }
+    }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 }
@@ -214,4 +291,4 @@ const queue = journeys.reverse();
 await Promise.all([0, 1].map(async () => { while (queue.length) await queue.shift()(); }));
 await browser.close();
 assert.equal(problems.size, 0, `\n${[...problems].map(([text, sizes]) => `${text} (${sizes.join(', ')})`).join('\n')}`);
-console.log(`Layout, ${wanted} look: nothing is cut off on ${screens} screens at ${SIZES.length} window sizes`);
+console.log(`Layout, ${wanted} look: nothing is cut off on ${screens} screens at ${SIZES.length} window sizes, and all of it can be read in ${ALL_LOOKS.length} looks, day and night`);
