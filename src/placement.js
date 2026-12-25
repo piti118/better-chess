@@ -1,7 +1,7 @@
 // The placement test. It knows how often each strength solves each position, so every answer shifts the odds
 // between strengths. The next position is always the one that would tell the most.
 import { POSITIONS } from './placement-positions.js';
-import { SKILL_RATINGS } from './player.js';
+import { YARDSTICK_RATINGS } from './player.js';
 
 export const PLACEMENT_LENGTH = 10;
 const PRIOR_MEAN = 450, PRIOR_SPREAD = 450;
@@ -13,7 +13,7 @@ const solveOdds = (position, step) => LUCK + (1 - LUCK - OVERSIGHT) * (position.
 export class Placement {
   constructor(positions = POSITIONS) {
     this.left = [...positions]; this.answered = [];
-    this.belief = normalize(SKILL_RATINGS.map((rating) => Math.exp(-((rating - PRIOR_MEAN) ** 2) / (2 * PRIOR_SPREAD ** 2))));
+    this.belief = normalize(YARDSTICK_RATINGS.map((rating) => Math.exp(-((rating - PRIOR_MEAN) ** 2) / (2 * PRIOR_SPREAD ** 2))));
     this.current = this.pickNext();
   }
 
@@ -41,8 +41,8 @@ export class Placement {
   }
 
   result() {
-    const rating = sum(this.belief.map((b, i) => b * SKILL_RATINGS[i]));
-    const variance = sum(this.belief.map((b, i) => b * (SKILL_RATINGS[i] - rating) ** 2));
+    const rating = sum(this.belief.map((b, i) => b * YARDSTICK_RATINGS[i]));
+    const variance = sum(this.belief.map((b, i) => b * (YARDSTICK_RATINGS[i] - rating) ** 2));
     return { rating: Math.round(rating), spread: Math.max(MIN_TEST_SPREAD, Math.sqrt(variance)) };
   }
 }

@@ -6,11 +6,14 @@ export const winChance = (score) => 100 / (1 + Math.exp(-0.00368208 * Math.max(-
 // Winning chances given away by a move: score before and after, both from the mover's side.
 export const moveLoss = (before, after) => Math.max(0, winChance(before) - winChance(after));
 
-// Measured with tools/calibrate.js: rating and average loss per move for skill 0.0, 0.1, ... 1.0
-// (60 games per step; the loss figures are lightly smoothed because neighbours were within the noise).
-export const SKILL_RATINGS = [0, 120, 254, 324, 407, 527, 654, 1006, 1266, 1449, 1655];
+// The scale itself: rating and average loss per move for the first version of the opponent at skill 0.0, 0.1, ... 1.0
+// (60 games per step; the loss figures are lightly smoothed because neighbours were within the noise). People's levels
+// are read from it, so these stay as they are.
+export const YARDSTICK_RATINGS = [0, 120, 254, 324, 407, 527, 654, 1006, 1266, 1449, 1655];
 export const SKILL_LOSSES = [7.9, 7.5, 5.5, 4.7, 4.4, 4.1, 3.2, 2.3, 1.6, 1.3, 0.9];
-export const MIN_RATING = 0, MAX_RATING = SKILL_RATINGS.at(-1);
+// What today's opponent is worth on that scale at each step, measured with tools/calibrate.js and smoothed.
+export const SKILL_RATINGS = [0, 205, 320, 407, 498, 590, 750, 1065, 1330, 1490, 1690];
+export const MIN_RATING = 0, MAX_RATING = YARDSTICK_RATINGS.at(-1);
 
 // How often the player should win at each feel, turned into a rating gap by the usual Elo formula.
 const gapFor = (winRate) => 400 * Math.log10(winRate / (1 - winRate));
@@ -41,7 +44,7 @@ const SKILLS = SKILL_RATINGS.map((_, i) => i / 10);
 
 export const skillForRating = (rating) => lookUp(SKILL_RATINGS, SKILLS, rating);
 export const ratingForSkill = (skill) => lookUp(SKILLS, SKILL_RATINGS, skill);
-const ratingForLoss = (loss) => lookUp(SKILL_LOSSES, SKILL_RATINGS, loss);
+const ratingForLoss = (loss) => lookUp(SKILL_LOSSES, YARDSTICK_RATINGS, loss);
 
 // Someone who has just learned the moves picks from Gentle to Challenging, everyone else from Easy to Hard.
 const GENTLE_BELOW = 200;

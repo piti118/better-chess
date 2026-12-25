@@ -1,18 +1,29 @@
 // The computer opponent. One number, `skill` from 0 to 1, sets how well it plays. Its mistakes come from
 // looking too little, as a person's do, not from perfect play with random blunders mixed in.
-import { Position, moveFrom, moveTo } from './chess.js';
+import { PAWN, KING, moveFrom, moveTo } from './chess.js';
 import { evaluate } from './engine.js';
 
 const mix = (from, to, t) => from + (to - from) * t;
 
-export function habits(skill) {
-  const t = Math.min(1, Math.max(0, skill));
+// With fewer pieces there is less to look at, so people see further and choose with more care. Without this it
+// wanders in endings: what counts there is a king one step closer, which is far smaller than a slip.
+// `late` goes from 0 (most pieces still on) to 1 (an ending). More help than this would have to be paid for with a
+// sloppier opening at the same level. Total beginners (skill 0) get no such help.
+const EXTRA_DEPTH = 1, CARE = 0.7, CAUTION = 0.7, HELP_FROM = 0.2;
+export function habits(skill, late = 0) {
+  const t = Math.min(1, Math.max(0, skill)), focus = late * Math.min(1, t / HELP_FROM);
   return {
-    depth: mix(1, 5, t ** 1.3), // how many half-moves it looks ahead
-    tunnel: 0.75 * (1 - t) ** 2, // chance of a turn spent only on its own idea, blind to the reply
-    overlook: 0.45 * (1 - t) ** 1.5, // chance of missing a long-range or backward move
-    slip: mix(180, 6, Math.sqrt(t)), // how loosely it picks between similar moves, in centipawns
+    depth: mix(1, 5, t ** 1.3) + EXTRA_DEPTH * focus, // how many half-moves it looks ahead
+    tunnel: 0.75 * (1 - t) ** 2 * (1 - CAUTION * focus), // chance of a turn spent only on its own idea, blind to the reply
+    overlook: 0.45 * (1 - t) ** 1.5 * (1 - CAUTION * focus), // chance of missing a long-range or backward move
+    slip: mix(180, 6, Math.sqrt(t)) * (1 - CARE * focus), // how loosely it picks between similar moves, in centipawns
   };
+}
+
+const MANY_PIECES = 6, FEW_PIECES = 2;
+export function lateness(pos) {
+  const count = pos.board.reduce((n, p) => n + ((p & 7) > PAWN && (p & 7) < KING ? 1 : 0), 0);
+  return Math.min(1, Math.max(0, (MANY_PIECES - count) / (MANY_PIECES - FEW_PIECES)));
 }
 
 const isHardToSee = (pos, m) => {
@@ -32,9 +43,9 @@ function chooseGentle(engine, pos, random) {
   return options.includes(seen) ? seen : options[Math.floor(random() * options.length)];
 }
 
-export function chooseMove(engine, pos, skill, random = Math.random) {
+export function chooseMove(engine, pos, skill, random = Math.random, late = lateness(pos)) {
   if (skill === GENTLE) return chooseGentle(engine, pos, random);
-  const { depth, tunnel, overlook, slip } = habits(skill);
+  const { depth, tunnel, overlook, slip } = habits(skill, late);
   let scored;
   if (random() < tunnel) {
     scored = pos.legalMoves().map((move) => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Placement, PLACEMENT_LENGTH } from '../src/placement.js';
 import { POSITIONS } from '../src/placement-positions.js';
-import { SKILL_RATINGS } from '../src/player.js';
+import { YARDSTICK_RATINGS } from '../src/player.js';
 import { Position } from '../src/chess.js';
 import { Engine } from '../src/engine.js';
 import { chooseMove } from '../src/opponent.js';
@@ -11,7 +11,7 @@ test('every position is legal and its answers are possible moves', () => {
   for (const { fen, answers, odds } of POSITIONS) {
     const pos = new Position(fen);
     assert.ok(answers.length && answers.every((uci) => pos.findUci(uci) !== null), fen);
-    assert.equal(odds.length, SKILL_RATINGS.length);
+    assert.equal(odds.length, YARDSTICK_RATINGS.length);
   }
 });
 
@@ -31,7 +31,7 @@ test('real opponents of known strength are placed in the right order and near th
     for (let run = 0; run < 40; run++) {
       const placement = new Placement();
       while (!placement.done) {
-        const { fen } = placement.current, pos = new Position(fen), m = chooseMove(cached(fen), pos, step / 10, random);
+        const { fen } = placement.current, pos = new Position(fen), m = chooseMove(cached(fen), pos, step / 10, random, 0); // the odds were measured without the help in endings
         placement.answer(POSITIONS.find((p) => p.fen === fen).answers.find((u) => pos.findUci(u) === m) ?? null);
       }
       assert.equal(placement.answered.length, PLACEMENT_LENGTH);
@@ -39,7 +39,7 @@ test('real opponents of known strength are placed in the right order and near th
     }
     return Math.round(total / 40);
   });
-  console.log(`placed at ${averages}, true ${[0, 2, 5, 8].map((s) => SKILL_RATINGS[s])}`);
+  console.log(`placed at ${averages}, true ${[0, 2, 5, 8].map((s) => YARDSTICK_RATINGS[s])}`);
   assert.ok(averages.every((a, i) => i === 0 || a > averages[i - 1] + 60), String(averages));
-  [0, 2, 5].forEach((step, i) => assert.ok(Math.abs(averages[i] - SKILL_RATINGS[step]) < 230, `${averages}`));
+  [0, 2, 5].forEach((step, i) => assert.ok(Math.abs(averages[i] - YARDSTICK_RATINGS[step]) < 230, `${averages}`));
 });

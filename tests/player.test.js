@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newPlayer, updatePlayer, opponentRating, skillForRating, ratingForSkill, SKILL_RATINGS, SKILL_LOSSES, FEELS, STARTS, START_SPREAD, MAX_RATING } from '../src/player.js';
+import { newPlayer, updatePlayer, opponentRating, skillForRating, ratingForSkill, SKILL_RATINGS, YARDSTICK_RATINGS, SKILL_LOSSES, FEELS, STARTS, START_SPREAD, MAX_RATING } from '../src/player.js';
 import { Store, cleanData, emptyData, freshGame, INTERVALS } from '../src/store.js';
 
 test('calibration tables rise and fall steadily', () => {
@@ -18,7 +18,7 @@ test('easy is weaker than challenging, hard is stronger', () => {
   assert.ok(opponentRating(player, 'challenging') < opponentRating(player, 'hard'));
 });
 
-const lossFor = (rating) => { const s = skillForRating(rating) * 10, i = Math.min(9, Math.floor(s)); return SKILL_LOSSES[i] + (SKILL_LOSSES[i + 1] - SKILL_LOSSES[i]) * (s - i); };
+const lossFor = (rating) => { const i = Math.max(1, YARDSTICK_RATINGS.findIndex((r) => r >= rating)), [a, b] = [YARDSTICK_RATINGS[i - 1], YARDSTICK_RATINGS[i]]; return SKILL_LOSSES[i - 1] + (SKILL_LOSSES[i] - SKILL_LOSSES[i - 1]) * (rating - a) / (b - a); };
 
 // Simulated players whose true strength the app does not know.
 for (const truth of [0.15, 0.5, 0.8]) for (const start of ['new', 'regular']) for (const feel of ['easy', 'challenging', 'hard']) {
