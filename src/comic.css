@@ -15,7 +15,7 @@
   h2,.why h2,.focus h2{font-size:21px;line-height:1.2}h3{font-size:16px}
   h1{font-size:19px;transform:skewX(-8deg);text-transform:uppercase}
   /* Everything drawn on paper uses the pen, also at night. */
-  :is(.panel,.says,.why,.note,.line,.sheet,.tally-note,nav,.promo){--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen);color:var(--pen)}
+  :is(.panel,.says,.why,.note,.line,.sheet,.tally-note,.promo){--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen);color:var(--pen)}
   .focus .panel{--ink:light-dark(var(--pen),#f3f1ea);--soft:light-dark(var(--pen-soft),#c9c6bd);--line:light-dark(var(--pen),#f3f1ea);--key:var(--focus-key,light-dark(var(--pen),#f3f1ea));--on-key:var(--focus-on-key,light-dark(#fff,var(--pen)));--blue:light-dark(var(--pen),#f3f1ea);color:var(--ink)}
 
   /* Drawings run to the edge of the panel, across its padding. */
@@ -101,6 +101,8 @@
 @keyframes blink{0%,96%{opacity:0}97%{opacity:1}100%{opacity:0}}
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
   :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{border-width:3px 0 0}nav{border-top-width:3px}}
+  /* The menu is a sheet of paper here. On wider screens it lies on the page, which is dark at night. */
+  :root[data-look=comic] nav{--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen);color:var(--pen)}
 }
 /* The rival's face. Baron Brick is always darker than the coach. */
 :root[data-look=comic]{
