@@ -60,7 +60,7 @@
   .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.has-more .actions::before{background:linear-gradient(#0000,var(--field))}
   .panel,.sheet,.today{border-radius:0}.panel{border:3px solid var(--pen)}.focus .panel{border:0}.sheet{border:3px solid var(--pen)}
   nav [aria-current]{border-radius:0;transform:skewX(-8deg)}
-  .tally .set{background:light-dark(#e4e4e0,#8d8b85);border-radius:2px}.tally-note{border-radius:0;border-width:2.5px}
+  .tally .set{background:none;padding-block:0}.tally-note{border-radius:0;border-width:2.5px}
   .marks{background:var(--strip);outline:2px solid var(--pen)}.marks polygon{fill:var(--pen);opacity:1}.marks .down{fill:var(--blood)}.marks line{stroke:var(--pen)}.marks polyline{stroke:var(--pen)}.marks .at{background:var(--pen);box-shadow:0 0 0 2px #fff}
   .chart svg{border-radius:0;background:var(--strip)}.chart polygon{fill:var(--pen)}
   .dot{background:var(--blood)}.dot.great{background:var(--pen)}
