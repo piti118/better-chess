@@ -99,7 +99,7 @@ These rules are older than the comic look, and they win:
 - Every criticism has a button that shows why on the board.
 - The first lesson never names a square: it points at the board. A star is where to go, dots are where the piece can go, stripes are where the king can't.
 
-New parts follow the same split. The "who is ahead" graph is an ink shape on a flat strip: black above the middle when you lead, red below it when they do. The reason for a move that isn't allowed is an ordinary balloon, not a shout.
+New parts follow the same split. The "who is ahead" graph has one bar for each move: up in the coach's color (the scarf) when you lead, down in the rival's color (the cape) when they do, with a face beside each half and pale bars while it is about even. Red is only for the "?" of a mistake, and "!" is a move played well. "Turned here" marks the move from which the side that was ahead at the end stayed ahead. The reason for a move that isn't allowed is an ordinary balloon, not a shout.
 
 ## Adding a look
 

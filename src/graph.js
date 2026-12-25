@@ -1,48 +1,72 @@
-// The graph of the game: the top half means you were ahead, the bottom half means they were, whichever color you had.
+// The graph of the game, with one bar for each move: up when you were ahead, down when they were, whichever color you had.
 // It is also the way through the game: tap or drag to go to a move.
 import { h, s } from './dom.js';
 import { winChance } from './player.js';
 
 const AHEAD = 65, BEHIND = 35, SNAP = 0.03; // a tap this close to a highlight lands on it
+const LEAST = 3, MOST_TICKS = 8, SHORT_GAME = 8; // the smallest bar in percent; the most move numbers; too short to have turned
+const FEW_LEFT = 65; // from here on, in percent, the turning point's tag goes before it
+const SIGNS = { bad: '?', great: '!' }; // the same marks as on the board
+export const KINDS = { bad: 'Your mistake', great: 'Well played' };
+export const sign = (kind) => h('b', { class: `sign ${kind}`, 'aria-hidden': 'true' }, SIGNS[kind]);
+
 
 // The player's winning chances after each move.
 export function chancesOf(scores, firstTurn, side) {
   return scores.slice(1).map(({ score }, ply) => winChance((firstTurn + ply + 1) % 2 === side ? score : -score));
 }
 
-// Adds the points where the line crosses the middle, so each half can be filled on its own.
-function withCrossings(points) {
-  return points.flatMap(([x, y], i) => {
-    const [px, py] = points[i - 1] ?? [x, y];
-    return (py - 50) * (y - 50) < 0 ? [[px + ((50 - py) / (y - py)) * (x - px), 50], [x, y]] : [[x, y]];
-  });
+const leaderOf = (chance) => (chance >= AHEAD ? 1 : chance <= BEHIND ? -1 : 0);
+// Where the game turned: the move from which the side that was ahead at the end stayed ahead. -1 if it never did.
+export function turningPoint(chances) {
+  const leader = leaderOf(chances.at(-1) ?? 50), before = chances.findLastIndex((chance) => leaderOf(chance) !== leader);
+  return leader && before >= 0 && chances.length >= SHORT_GAME ? before + 1 : -1;
 }
+// Small leads are drawn a little larger than they are, or most of a close game would look flat.
+const heightOf = (chance) => Math.max(LEAST, 50 * (Math.abs(chance - 50) / 50) ** 0.75);
 
-// `highlights` are [{ply, kind}], `labels` maps a ply to the words for a big swing.
-export function gameGraph({ chances, highlights, labels, dot, moveNumber, goTo }) {
-  const n = chances.length, x = (ply) => (n > 1 ? (ply / (n - 1)) * 100 : 0), y = (ply) => 100 - chances[ply];
-  const line = withCrossings(chances.map((_, ply) => [x(ply), y(ply)])), points = (list) => list.map(([a, b]) => `${a.toFixed(2)},${b.toFixed(2)}`).join(' ');
-  const half = (name, clamp) => s('polygon', { class: name, points: points([[0, 50], ...line.map(([a, b]) => [a, clamp(b, 50)]), [100, 50]]) });
-  const now = h('i', { class: 'at' });
-  const marks = highlights.map(({ ply, kind }) => { const mark = dot(kind); mark.style.left = `${x(ply)}%`; mark.style.top = `${y(ply)}%`; return mark; });
-  const describe = (ply) => labels.get(ply) ?? (chances[ply] >= AHEAD ? 'You are ahead' : chances[ply] <= BEHIND ? 'They are ahead' : 'About even');
+// `highlights` are [{ply, kind}], `labels` maps a ply to the words for a big swing, `faces` are pictures of both players.
+export function gameGraph({ chances, highlights, labels, moveNumber, goTo, faces = {} }) {
+  const n = chances.length, x = (ply) => ((ply + 0.5) / n) * 100, turn = turningPoint(chances);
+  const bars = chances.map((chance, ply) => {
+    const height = heightOf(chance), leader = leaderOf(chance);
+    return s('rect', { class: `${chance >= 50 ? 'up' : 'down'}${leader ? '' : ' even'}`, x: ply + 0.08, width: 0.84, y: chance >= 50 ? 50 - height : 50, height });
+  });
+  const now = h('i', { class: 'at' }), at = (el, ply) => { el.style.left = `${x(ply)}%`; return el; };
+  now.style.width = `max(${100 / n}%, 5px)`;
+  const marks = highlights.map(({ ply, kind }) => at(sign(kind), ply));
+  // The tag goes where there are no big bars: after the turn in the other player's half, or before it in the new leader's.
+  const turned = turn < 0 ? null : at(h('span', { class: `turned ${(chances[turn] >= 50) === (x(turn) > FEW_LEFT) ? 'above' : 'below'} ${x(turn) > FEW_LEFT ? 'before' : ''}` }, 'Turned here'), turn);
+  const lastMove = moveNumber(n - 1), step = [1, 2, 5, 10, 20, 50].find((size) => lastMove / size <= MOST_TICKS) ?? 100, numbered = new Set();
+  const ticks = chances.flatMap((_, ply) => {
+    const move = moveNumber(ply);
+    if (numbered.has(move) || move !== 1 && move % step) return [];
+    numbered.add(move);
+    return [at(h('span', {}, String(move)), ply)];
+  });
+  const describe = (ply) => labels.get(ply) ?? ['They are ahead', 'About even', 'You are ahead'][leaderOf(chances[ply]) + 1];
   const land = () => {
     const value = Number(slider.value), near = [...highlights].sort((a, b) => Math.abs(a.ply - value) - Math.abs(b.ply - value))[0];
     if (near && near.ply !== value && Math.abs(near.ply - value) <= Math.max(1, Math.round(n * SNAP))) goTo(near.ply);
   };
   const slider = h('input', { type: 'range', id: 'ply', min: 0, max: n - 1, 'aria-label': 'Move', oninput: () => goTo(Number(slider.value)), onpointerup: land });
-  const words = h('p', { class: 'swing' });
-  const el = h('div', { class: 'graph' },
-    h('div', { class: 'sides', 'aria-hidden': 'true' }, h('span', {}, 'You lead'), h('span', {}, 'They lead')),
-    h('div', { class: 'timeline' }, h('div', { class: 'marks', 'aria-hidden': 'true' },
-      s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, half('up', Math.min), half('down', Math.max), s('line', { x1: 0, x2: 100, y1: 50, y2: 50 }), s('polyline', { points: points(line) })),
-      now, marks), slider),
-    words);
+  slider.style.setProperty('--half-bar', `${50 / n}%`);
+  const which = h('b', {}), words = h('span', { class: 'swing' }), caption = h('p', { class: 'caption' }, which, ' ', words);
+  const player = (name, text) => { const el = h('div', {}, h('span', {}, text)); if (faces[name]) el.insertAdjacentHTML('afterbegin', `<i class="mini">${faces[name]}</i>`); return el; };
+  const el = h('div', { class: 'graph' }, caption,
+    h('div', { class: 'sides', 'aria-hidden': 'true' }, player('you', 'You lead'), player('them', 'They lead')),
+    h('div', { class: 'timeline' }, h('div', { 'aria-hidden': 'true' },
+      h('div', { class: 'marks' }, now, s('svg', { viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none' }, bars), turned),
+      h('div', { class: 'signs' }, marks), h('div', { class: 'ticks' }, ticks)), slider),
+    h('span', { class: 'axis', 'aria-hidden': 'true' }, 'Move'),
+    h('p', { class: 'legend', 'aria-hidden': 'true' }, [...new Set(highlights.map(({ kind }) => kind))].map((kind) => h('span', {}, sign(kind), KINDS[kind]))));
   return { show(ply) {
-    now.style.left = `${x(ply)}%`;
+    at(now, ply);
+    // The caption slides along with the move and never leaves the graph.
+    caption.style.left = `${x(ply)}%`; caption.style.transform = `translateX(-${x(ply)}%)`;
     slider.value = ply;
-    words.textContent = describe(ply);
-    words.classList.toggle('named', labels.has(ply));
+    which.textContent = `Move ${moveNumber(ply)}`; words.textContent = describe(ply);
+    caption.classList.toggle('named', labels.has(ply));
     slider.setAttribute('aria-valuetext', `Move ${moveNumber(ply)}. ${describe(ply)}`);
     marks.forEach((mark, i) => mark.classList.toggle('on', highlights[i].ply === ply));
     return el;

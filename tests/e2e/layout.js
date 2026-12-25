@@ -290,7 +290,7 @@ const journeys = [
     await page.getByRole('button', { name: 'Walk through the game' }).click({ timeout: 60000 }); await page.getByText(/^Highlight 1 of/).waitFor(); await look(page, 'walk-through');
     await tap(page, 'What goes wrong'); await page.locator('.line .result.shown').waitFor(); await look(page, 'walk-through line');
     await tap(page, /^More$/); await look(page, 'more in a review'); await tap(page, 'Close');
-    await tap(page, 'Next highlight'); await page.getByText(/^On the way to/).waitFor(); await look(page, 'on the way');
+    await tap(page, 'Next highlight'); await page.getByRole('button', { name: 'Skip ahead' }).waitFor(); await look(page, 'on the way');
     await page.getByText(/^Highlight 2 of/).waitFor(); await tap(page, 'Try it yourself');
     await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'try it yourself');
     await tap(page, 'Explain it'); await look(page, 'explained');

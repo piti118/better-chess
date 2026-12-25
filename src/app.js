@@ -4,14 +4,14 @@ import { PASS, playOn } from './line.js';
 import { Forward } from './forward.js';
 import { Sound } from './sound.js';
 import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
-import { gameGraph, chancesOf } from './graph.js';
+import { gameGraph, chancesOf, sign, KINDS } from './graph.js';
 import { CapturedRow } from './captured.js';
 import { reducedMotion } from './drama.js';
 import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
 import { feelingsOf } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playMate, playAccent, playCutIn, lookSounds } from './looks.js';
-import { Cast, moodOf } from './cast.js';
+import { Cast, drawFace, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
@@ -277,9 +277,7 @@ export function startApp({ root, workerSource, offline }) {
     });
     return swings;
   }
-  const KINDS = { bad: 'Your mistake', great: 'Well played' };
   const moveNumber = (game, ply) => { const first = new Position(game.startFen); return first.full + Math.floor((ply + first.turn) / 2); };
-  const dot = (kind) => h('i', { class: `dot ${kind}`, 'aria-hidden': 'true' });
 
   // ---------- small shared pieces ----------
   const endBox = (pos, side) => { const { title, text } = explainEnd(pos, side); return h('div', { class: 'why' }, h('h2', {}, lettered(title)), h('p', {}, text)); };
@@ -665,7 +663,7 @@ export function startApp({ root, workerSource, offline }) {
     const sans = sansOf(game), first = new Position(game.startFen), offset = first.turn, rows = [];
     for (let i = -offset; i < sans.length; i += 2) {
       const cell = (ply) => (ply < 0 ? h('span', {}, '…') : ply >= sans.length ? null : pick
-        ? h('button', { type: 'button', 'aria-current': ply === current ? 'step' : null, onclick: () => pick(ply) }, sans[ply], kindAt.has(ply) ? [dot(kindAt.get(ply)), h('span', { class: 'sr' }, KINDS[kindAt.get(ply)])] : null) : h('span', {}, sans[ply]));
+        ? h('button', { type: 'button', 'aria-current': ply === current ? 'step' : null, onclick: () => pick(ply) }, sans[ply], kindAt.has(ply) ? [sign(kindAt.get(ply)), h('span', { class: 'sr' }, KINDS[kindAt.get(ply)])] : null) : h('span', {}, sans[ply]));
       rows.push(h('li', {}, h('b', {}, `${first.full + (i + offset) / 2}.`), cell(i), cell(i + 1)));
     }
     return h('ol', { class: 'moves', 'aria-label': 'Moves' }, rows);
@@ -729,7 +727,7 @@ export function startApp({ root, workerSource, offline }) {
   function highlightList(game) {
     const items = highlightsOf(game);
     return items.length ? h('section', { class: 'habit' }, h('h3', {}, 'Highlights'), h('ul', { class: 'games highlights' }, items.map(({ ply, kind, review }) =>
-      h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply, { withLead: true })) }, dot(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`)))))) : null;
+      h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply, { withLead: true })) }, sign(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`)))))) : null;
   }
 
   function updateLevel(game) {
@@ -876,7 +874,8 @@ export function startApp({ root, workerSource, offline }) {
     let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
     const goTo = (p) => { forward?.stop(); forward = null; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
-    const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), dot, moveNumber: (at) => moveNumber(game, at), goTo });
+    const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo,
+      faces: hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(game.feel) ? game.feel : 'challenging', 'calm') } : {} });
     // These stay the same elements while the moves play, so a tap on them is never lost.
     const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {}), skip = actions(button('Skip ahead', () => forward?.finish(), 'main'));
     function runTo(target) {

@@ -6,7 +6,7 @@
   --sky:light-dark(#fcfcfa,#121212);--card:var(--paper);--ink:light-dark(#121212,#f3f1ea);--soft:light-dark(#4a4a4a,#c9c6bd);--line:light-dark(#121212,#f3f1ea);--key:light-dark(#121212,#f3f1ea);--on-key:light-dark(#fff,#121212);--key-edge:var(--key);
   --light:var(--paper);--dark:light-dark(#c4c2bb,#b3b0a7);--last-light:#ffd3ca;--last-dark:#f3ab9d;
   --field:var(--sky);--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--praise:var(--pen);--on-praise:#fff;
-  --coat:#fff;--face:#fff;--cheek:#dcdad3;--mane:var(--pen);--scarf:var(--blood);--base:#fff;--tone:url(#tone);--glint:var(--blood);--rival-field:light-dark(#d3d1ca,#3a3936);--cheer:#fff;--strip:#e4e4e0;
+  --coat:#fff;--face:#fff;--cheek:#dcdad3;--mane:var(--pen);--scarf:var(--blood);--base:#fff;--tone:url(#tone);--glint:var(--blood);--rival-field:light-dark(#d3d1ca,#3a3936);--cheer:#fff;--strip:#e4e4e0;--good:var(--pen);--mine-bar:#121212;--their-bar:#8a8880;--mine-light:#fff;--their-light:#e4e4e0;
   --ground:var(--paper);--ground-rays:var(--pen);--ground-rays-2:var(--pen);--word:var(--blood);--burst:#fff;
   --stone:#cfcdc6;--stone-shade:#aaa8a1;--stone-top:#4a4945;--cape:var(--blood);--aura:var(--blush);
   --gold:var(--blush);--drop:#fff;--halo:13;--red:var(--blood);--blue:light-dark(#121212,#f3f1ea);--ring:var(--blood);
@@ -61,9 +61,8 @@
   .panel,.sheet,.today{border-radius:0}.panel{border:3px solid var(--pen)}.focus .panel{border:0}.sheet{border:3px solid var(--pen)}
   nav [aria-current]{border-radius:0;transform:skewX(-8deg)}
   .tally .set{background:none;padding-block:0}.tally-note{border-radius:0;border-width:2.5px}
-  .marks{background:var(--strip);outline:2px solid var(--pen)}.marks polygon{fill:var(--pen);opacity:1}.marks .down{fill:var(--blood)}.marks line{stroke:var(--pen)}.marks polyline{stroke:var(--pen)}.marks .at{background:var(--pen);box-shadow:0 0 0 2px #fff}
+  .graph{--mine:var(--mine-bar);--theirs:var(--their-bar);--mine-half:var(--mine-light);--their-half:var(--their-light)}.marks{outline:2px solid var(--pen)}.marks::after{background:var(--pen)}.marks .at{background:#fff;box-shadow:0 0 0 2.5px var(--pen)}.turned{background:var(--pen);color:#fff}.sign{background:var(--blood);box-shadow:0 0 0 2px var(--pen)}.sign.great{background:var(--good)}.sign.on{box-shadow:0 0 0 2px var(--pen),0 0 0 4px #fff}.timeline:focus-within{outline-color:var(--ring)}
   .chart svg{border-radius:0;background:var(--strip)}.chart polygon{fill:var(--pen)}
-  .dot{background:var(--blood)}.dot.great{background:var(--pen)}
 
   /* The coach's face */
   .cast{display:block;position:relative;flex:1 1 0;min-height:0;container-type:size;margin:0 calc(var(--gutter)*-1) -8px;z-index:0}
@@ -71,10 +70,10 @@
   .pon svg{transform-origin:50% 100%;display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(2px 0 0 var(--paper)) drop-shadow(-2px 0 0 var(--paper)) drop-shadow(0 2px 0 var(--paper)) drop-shadow(0 -2px 0 var(--paper))}
   .cast::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,var(--rays) 1.1px,#0000 1.4px) 0 0/6px 6px;mask:linear-gradient(#0000 25%,#0008)}
   .cast:is(.mood-shock,.mood-spark,.mood-win)::after{background:repeating-conic-gradient(from 3deg at calc(100% - 130px) 62%,var(--rays) 0 .9deg,#0000 1.1deg 5deg,var(--rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 130px) 62%,#0000 105px,#000 190px)}
-  .cast::before{content:"";position:absolute;z-index:1;top:-11px;left:58px;width:46px;height:27px;background:var(--pen);clip-path:polygon(0 0,70% 0,100% 100%)}
-  .cast .tail{position:absolute;z-index:2;top:-13px;left:64px;width:30px;height:20px;background:var(--paper);clip-path:polygon(0 0,66% 0,100% 100%)}
+  .cast::before{content:"";position:absolute;z-index:1;top:calc(var(--lift,0px) - 11px);left:58px;width:46px;height:27px;background:var(--pen);clip-path:polygon(0 0,70% 0,100% 100%)}
+  .cast .tail{position:absolute;z-index:2;top:calc(var(--lift,0px) - 13px);left:64px;width:30px;height:20px;background:var(--paper);clip-path:polygon(0 0,66% 0,100% 100%)}
   @container (max-height:58px){.pon,.beside,.tail{display:none}.cast::before,.cast::after{display:none}}
-  :is(.suit,.skin,.muzzle,.paper,.base,.mane,.scarf){fill:#fff;stroke:var(--pen);stroke-width:5;stroke-linejoin:round}.fill{fill:var(--pen)}.suit{fill:var(--coat)}.skin{fill:var(--face)}.muzzle{fill:var(--tone)}.cheek{fill:var(--cheek)}.cheek.full{stroke:var(--pen);stroke-width:4}.crumb{fill:var(--mane)}.stitch{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}.base{fill:var(--base)}.mane{fill:var(--mane)}.scarf{fill:var(--scarf)}.cast .red{fill:var(--blood)}.cast .glint{fill:var(--glint)}.cast :is(.red,.glint){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.shine{fill:#fff}.mouth{fill:var(--pen);stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.cast :is(path.line,.thick){fill:none;stroke:var(--pen);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;background:none;border:0}.cast .thick{stroke-width:6}
+  :is(.suit,.skin,.muzzle,.paper,.base,.mane,.scarf){fill:#fff;stroke:var(--pen);stroke-width:5;stroke-linejoin:round}.fill{fill:var(--pen)}.suit{fill:var(--coat)}.skin{fill:var(--face)}.muzzle{fill:var(--tone)}.cheek{fill:var(--cheek)}.cheek.full{stroke:var(--pen);stroke-width:4}.crumb{fill:var(--mane)}.stitch{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}.base{fill:var(--base)}.mane{fill:var(--mane)}.scarf{fill:var(--scarf)}:is(.cast,.mini) .red{fill:var(--blood)}:is(.cast,.mini) .glint{fill:var(--glint)}:is(.cast,.mini) :is(.red,.glint){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.shine{fill:#fff}.mouth{fill:var(--pen);stroke:var(--pen);stroke-width:4;stroke-linejoin:round}:is(.cast,.mini) :is(path.line,.thick){fill:none;stroke:var(--pen);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;background:none;border:0}:is(.cast,.mini) .thick{stroke-width:6}
   .staging .panel{position:relative}.staging .panel>.cast{visibility:visible;position:absolute;inset:0;margin:0}.staging .cast::before,.staging .tail{display:none}
   /* On the other screens the title and the face share a panel of their own. */
   .banner{display:grid;align-items:center;position:relative;overflow:hidden;height:132px;margin:-20px -20px 0;padding:0 150px 0 20px;border-bottom:3px solid var(--pen);background:var(--banner)}
@@ -90,6 +89,8 @@
 }
 @media(prefers-reduced-motion:no-preference){[data-look=comic] .pon svg{animation:pop .24s steps(4)}}
 /* A tall phone has room to spare: the board is as wide as the screen either way. */
+/* While the moves play, the balloon is short, so the coach sits beside it and the graph gets the room. */
+@media(max-width:1000px) and (max-aspect-ratio:1/1) and (min-height:701px){:root[data-look=comic] .graph+.says:has(.turn){position:relative;z-index:1;max-width:calc(100% - 92px);.turn{font-size:16px}+.cast{--lift:60px;margin-top:-68px}}}
 @media(max-width:500px) and (min-height:720px){:root[data-look=comic] .rival:not([hidden]){width:58px;height:56px}}
 @property --split{syntax:"<percentage>";inherits:false;initial-value:37%}
 @media(prefers-reduced-motion:no-preference){
@@ -109,7 +110,7 @@
 }
 /* The rival's face. Baron Brick is always darker than the coach. */
 :root[data-look=comic]{
-  :is(.cast,.rival-face) :is(.drop,.gold,.shades,.teeth){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.drop{fill:var(--drop)}.gold{fill:var(--gold)}.shades{fill:var(--pen)}.teeth{fill:#fff}.cover{fill:var(--face)}.shine{fill:#fff}
+  :is(.cast,.mini,.rival-face) :is(.drop,.gold,.shades,.teeth){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.drop{fill:var(--drop)}.gold{fill:var(--gold)}.shades{fill:var(--pen)}.teeth{fill:#fff}.cover{fill:var(--face)}.shine{fill:#fff}
   .lid{opacity:0}
   .pupil{transform:translate(var(--glance-x,0),var(--glance-y,0))}.mirrored .pupil{transform:translate(calc(-1*var(--glance-x,0px)),var(--glance-y,0))}
   .rival-face{overflow:visible;

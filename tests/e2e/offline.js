@@ -588,11 +588,11 @@ async function oneFile() {
   await tap(page, 'Walk through the game');
   // It opens on the first highlight, and "Next highlight" visits every marked move.
   await page.getByText('Highlight 1 of').waitFor();
-  const marked = await page.locator('.marks .dot').count();
+  const marked = await page.locator('.signs .sign').count();
   assert.ok(marked >= 3);
   await shot(page, 'desktop-7-highlight');
-  // The graph: a line with something to see, words under it for every move, and the turning points behind More.
-  assert.ok((await page.locator('.marks polyline').getAttribute('points')).split(' ').length >= 27);
+  // The graph: a bar for every move, words over it for every move, and the turning points behind More.
+  assert.equal(await page.locator('.marks rect').count(), 27);
   const words = new Set();
   for (let ply = 0; ply < 27; ply++) { await page.locator('#ply').fill(String(ply)); words.add(await page.locator('.swing').textContent()); }
   console.log(`Graph said: ${[...words].join(' | ')}`);
@@ -607,15 +607,15 @@ async function oneFile() {
   await page.locator('.panel').getByText(/^(You|They) played .+\.$/).waitFor();
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 20000 });
   await tap(page, /^Back$/);
-  const dot = await page.locator('.marks .dot').first().boundingBox();
-  await page.mouse.click(dot.x + 6, dot.y + 6); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
+  const dot = await page.locator('.signs .sign').first().boundingBox();
+  await page.mouse.click(dot.x + 9, dot.y + 9); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
   await tap(page, 'Next highlight');
   await page.getByText(/On the way to move/).waitFor();
   await square(page, 'e4').click();
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 300 });
   for (let i = 3; i <= marked; i++) { await tap(page, 'Next highlight'); await tap(page, 'Skip ahead'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
   await openMore(page);
-  assert.equal(await page.locator('.moves .dot').count(), marked);
+  assert.equal(await page.locator('.moves .sign').count(), marked);
   await page.locator('dialog .standing').waitFor(); await shot(page, 'desktop-7-more');
   await tap(page, 'Close');
   // Dragging along the timeline follows the finger the whole way.
@@ -626,7 +626,7 @@ async function oneFile() {
   await page.mouse.up();
   assert.equal(seen.size, 4, `timeline drag stopped: ${[...seen]}`);
   // A mistake can be tried again on the spot, and then the walk goes on from there.
-  await openMore(page); await page.locator('.moves button:has(.dot:not(.great))').first().click();
+  await openMore(page); await page.locator('.moves button:has(.sign:not(.great))').first().click();
   await tap(page, 'Try it yourself');
   await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
   await tap(page, 'Explain it'); await tap(page, 'Back to the game');

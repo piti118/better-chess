@@ -2,7 +2,7 @@
    Red (--blood) is kept for danger in all of them, so no set uses it for anything friendly. */
 :root[data-colors]{
   --card:var(--paper);--ink:light-dark(var(--pen),#f6f1e4);--line:var(--ink);--key-edge:var(--pen);--focus-key:var(--key);--focus-on-key:var(--pen);--on-key:var(--pen);--halo:9;--gold:#ffd02e;--drop:#8fdcff;
-  --tag:var(--key);--on-tag:var(--pen);--slip:var(--pen);--word:#fff;--burst:var(--last-light);--praise:var(--pop);--lost-rays:#55608a;--glint:#fff;--cheer:var(--key);--strip:color-mix(in srgb,var(--banner) 30%,#fff);
+  --tag:var(--key);--on-tag:var(--pen);--slip:var(--pen);--word:#fff;--burst:var(--last-light);--praise:var(--pop);--lost-rays:#55608a;--glint:#fff;--cheer:var(--key);--strip:color-mix(in srgb,var(--banner) 30%,#fff);--good:var(--pop);--mine-bar:var(--scarf);--their-bar:var(--cape);--mine-light:color-mix(in srgb,var(--mine-bar) 20%,#fff);--their-light:color-mix(in srgb,var(--their-bar) 22%,#fff);
   --rival-field:light-dark(color-mix(in srgb,var(--cape) 42%,#fff),color-mix(in srgb,var(--cape) 50%,var(--pen)));
   .panel:has(.mood-shock){--field:light-dark(#ff7a62,#8c2219);--rays:light-dark(#ffd3c6,#d14a37)}
   .panel:is(:has(.mood-spark),:has(.mood-win)){--field:var(--ground);--rays:var(--ground-rays)}
