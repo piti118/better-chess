@@ -1,57 +1,71 @@
-// The coach's face: an ink-drawn knight for the comic look. The mood follows what the coach has to say.
+// The coach for the comic look: Pon, a pawn in a home-made horse costume. The mood follows what the coach has to say.
 import { h } from './dom.js';
+import { at, both, pupil } from './draw.js';
 
-const at = (d, kind) => `<path class="${kind}" d="${d}"/>`;
-// The part of an eye that looks around, and the lid that blinks.
-const pupil = (svg) => `<g class="pupil">${svg}</g>`;
-const LID = `<g class="lid">${at('M78 74q19-15 37 4 3 24-10 32-19 5-26-11-3-12-1-25z', 'cover')}${at('M78 94q18 12 36 0', 'thick')}</g>`;
-const WHITE = at('M80 74q18-13 33 4 3 22-9 31-17 4-24-11-3-12 0-24z', 'paper');
-const EYE = `${WHITE}${pupil('<ellipse class="iris" cx="94" cy="93" rx="10" ry="15"/><circle class="shine" cx="90" cy="86" r="4.500"/><circle class="shine" cx="98" cy="100" r="2.200"/>')}${LID}${at('M75 76q21-20 42 4', 'thick')}`;
-const BIG_EYE = '<circle class="paper" cx="95" cy="88" r="28"/>', SMALL_PUPIL = pupil('<circle class="iris" cx="92" cy="90" r="6"/>');
-const DROP = (x, y) => at(`M${x} ${y}q14 19 0 27-14-8 0-27z`, 'drop');
+const LEFT = 92, RIGHT = 148; // where the eyes are, 128 from the top
+const eyes = (draw) => draw(LEFT) + draw(RIGHT);
+const circle = (x, y, r, kind) => `<circle class="${kind}" cx="${x}" cy="${y}" r="${r}"/>`;
+const drop = (x, y) => at(`M${x} ${y}q12 17 0 24-12-7 0-24z`, 'drop');
+const cheeks = (r = 11) => both(`<ellipse class="cheek" cx="73" cy="149" rx="${r}" ry="${r * 0.65}"/>`);
+const LIDS = `<g class="lid">${eyes((x) => `<ellipse class="cover" cx="${x}" cy="128" rx="19" ry="20"/>${at(`M${x - 10} 130q10 7 20 0`, 'thick')}`)}</g>`;
+const dot = (x, y = 128) => `<ellipse class="fill" cx="${x}" cy="${y}" rx="8.500" ry="11.500"/>${circle(x - 3, y - 5, 3.5, 'shine')}`;
+const DOTS = `${eyes((x) => pupil(dot(x)))}${LIDS}`;
+const HAPPY = eyes((x) => at(`M${x - 13} 133q13-20 26 0`, 'thick'));
+const wide = (r, inner) => eyes((x) => `${circle(x, 126, r, 'paper')}${pupil(circle(x + (120 - x) * 0.08, 127, inner, 'fill'))}`);
+const OPEN = at('M102 148q18 7 36 0-1 25-18 25t-18-25z', 'mouth'), TONGUE = at('M109 166q11-9 22 0-10 9-22 0z', 'red');
 const FACES = {
-  calm: `${EYE}${at('M78 62q16-12 32-4', 'thick')}${at('M46 139q14 8 29-2', 'line')}`,
-  think: `${at('M80 78q18-11 33 2 2 20-9 28-17 4-24-10-2-11 0-20z', 'paper')}<ellipse class="iris" cx="90" cy="84" rx="8" ry="10"/><circle class="shine" cx="87" cy="80" r="3"/>${at('M75 80q21-16 42 2', 'thick')}${at('M74 60l34-10', 'thick')}${at('M48 140q10-5 22 0', 'line')}`,
-  hum: `${EYE}${at('M76 58q18-14 36-8', 'thick')}<circle class="mouth" cx="50" cy="139" r="5"/>`,
-  proud: `${at('M75 98q20-30 42-2', 'thick')}${at('M76 62q16-14 34-8', 'thick')}${at('M42 134q18 15 38-3', 'thick')}`,
-  wink: `${at('M80 74l32 14-32 14', 'thick')}${at('M76 58q18-12 36-4', 'thick')}${at('M42 130q18 10 38-4-2 16-14 20-18 0-24-16z', 'mouth')}${at('M50 143q-6 22 8 22 12-2 7-24z', 'red')}`,
-  greedy: `${BIG_EYE}${at('M95 64l7 16 17 2-13 11 4 17-15-9-15 9 4-17-13-11 17-2z', 'gold')}${at('M70 54q24-18 50-4', 'thick')}${at('M42 130q18 10 38-4 0 28-18 30-18-4-20-26z', 'mouth')}${DROP(40, 150)}`,
-  feast: `${BIG_EYE}<circle class="gold" cx="94" cy="90" r="19"/>${at('M94 78v24M87 84q7-6 14 0M87 97q7 6 14 0', 'line')}${at('M70 54q24-18 50-4', 'thick')}${at('M42 132q18 10 38-4', 'thick')}${at('M52 138q-20 2-22 18 12 8 22-2 6-8 8-14z', 'red')}`,
-  side: `${WHITE}${pupil('<circle class="iris" cx="106" cy="97" r="7"/>')}${at('M77 68q20-12 38 6l1 16-39 0z', 'cover')}${at('M74 90h44', 'thick')}${at('M76 60l36 6', 'thick')}${at('M46 142l30-2', 'thick')}`,
-  wince: `${at('M112 72L82 88l30 16', 'thick')}${at('M76 62q16-2 32-12', 'thick')}${at('M42 132q18 4 36-4l0 16q-18 8-34 2z', 'teeth')}${at('M54 134v13M66 132v14', 'line')}`,
-  gulp: `${BIG_EYE}${SMALL_PUPIL}${LID}${at('M72 52q22-16 46-4', 'thick')}${at('M44 142q8-8 14 0 8 8 16-2', 'thick')}${DROP(146, 54)}`,
-  nervous: `${WHITE}${SMALL_PUPIL}${LID}${at('M76 66q16-2 30-14', 'thick')}${at('M42 140l8-6 8 7 8-7 9 6', 'thick')}${DROP(146, 58)}${DROP(66, 62)}`,
-  teary: `<circle class="paper" cx="94" cy="90" r="32"/><circle class="iris" cx="94" cy="92" r="21"/><circle class="shine" cx="86" cy="82" r="9"/><circle class="shine" cx="103" cy="98" r="6"/><circle class="shine" cx="88" cy="103" r="4"/>${at('M65 102q14 10 29 4 16-6 30 0-6 22-30 22-24-4-29-26z', 'drop')}${at('M72 52q22 0 38-16', 'thick')}${at('M46 146q6-12 12-2 6 10 12-2 4-6 8 0', 'thick')}${DROP(66, 126)}${DROP(104, 128)}`,
-  dizzy: `<circle class="paper" cx="94" cy="90" r="31"/>${at('M94 90q7-8 12 1 1 14-13 14-17-2-16-18 4-20 21-19 23 4 21 25-4 14-14 19', 'line')}${at('M66 54q20 2 44-14', 'thick')}${at('M40 134q20-12 40-6 4 26-16 30-22-2-24-24z', 'mouth')}${at('M46 150q-8 24 8 26 14-2 10-28z', 'red')}`,
-  cool: `${at('M66 72h58l-7 34q-22 10-44 0z', 'shades')}${at('M122 80l44-8', 'thick')}${at('M76 80l12 0-8 18z', 'shine')}${at('M42 134q20 12 40-8', 'thick')}`,
-  shock: `<ellipse class="paper" cx="92" cy="88" rx="31" ry="35"/><circle class="fill" cx="86" cy="90" r="4.500"/>${at('M66 44q22-18 48-8', 'thick')}${at('M44 136q14-12 30-1 0 24-15 25-15-3-15-24z', 'mouth')}${at('M136 58q13 18 0 26-13-6 0-26z', 'paper')}${at('M118 104v13M125 102v15M132 104v12', 'line')}`,
-  spark: `${at('M80 72q18-13 35 4 3 24-10 34-18 4-26-12-3-14 1-26z', 'fill')}${at('M96 76l4 11 11 3-11 4-4 12-4-12-11-4 11-3z', 'shine')}${at('M74 74q22-20 45 4', 'thick')}${at('M76 58q16-14 34-7', 'thick')}${at('M42 132q17 9 36-3-1 24-17 25-16-3-19-22z', 'mouth')}`,
-  win: `${at('M76 96q18-24 38-2', 'thick')}${at('M74 66q16-15 36-8', 'thick')}${at('M42 130q18 9 38-4 0 30-18 31-18-4-20-27z', 'mouth')}${at('M50 151q12-8 22 0-8 9-22 0z', 'red')}${at('M116 106l-7 11M126 105l-7 12', 'line')}`,
-  lose: `${at('M77 86q18 14 37 0', 'thick')}${at('M80 66l32 4', 'thick')}${at('M46 144q12-12 28-3', 'line')}${at('M86 100q-9 16 1 21 11-4-1-21z', 'paper')}`,
+  calm: `${cheeks()}${DOTS}${at('M111 149q9 9 18 0', 'thick')}`,
+  think: `${cheeks()}${eyes((x) => dot(x + 3, 122))}${at('M78 106l22-3M138 100q12-8 23 1', 'thick')}${at('M111 154q8-7 18-2', 'thick')}`,
+  hum: `${cheeks()}${DOTS}${circle(116, 153, 5, 'mouth')}`,
+  proud: `${cheeks()}${HAPPY}${at('M104 148q16 14 32 0', 'thick')}`,
+  wink: `${cheeks()}${pupil(dot(LEFT))}${at('M162 116l-24 12 24 10', 'thick')}${at('M104 149q16 8 32-2', 'thick')}${at('M116 154q-2 18 9 18 10-2 7-19z', 'red')}`,
+  greedy: `${eyes((x) => `${circle(x, 126, 21, 'paper')}${at(`M${x} 111l5 9 10 2-7 8 1 10-9-4-9 4 1-10-7-8 10-2z`, 'gold')}`)}${OPEN}${TONGUE}${drop(140, 158)}`,
+  feast: `${both('<ellipse class="cheek full" cx="78" cy="152" rx="18" ry="15"/>')}${eyes((x) => at(`M${x - 12} 124q12-16 24 0`, 'thick'))}${at('M106 150q7 8 14 0 7 8 14 0', 'thick')}${circle(110, 170, 4, 'crumb')}${circle(124, 167, 3, 'crumb')}${circle(135, 172, 4, 'crumb')}`,
+  side: `${eyes((x) => `${circle(x, 128, 17, 'paper')}${pupil(circle(x + 8, 133, 5.5, 'fill'))}${at(`M${x - 21} 107h42v20h-42z`, 'cover')}${at(`M${x - 18} 126h36`, 'thick')}`)}${at('M108 157l22-4', 'thick')}`,
+  wince: `${cheeks()}${both(at('M80 116l24 12-24 11', 'thick'))}${at('M100 149h40l-3 16h-34z', 'teeth')}${at('M113 150v14M127 150v14', 'line')}`,
+  gulp: `${wide(21, 5)}${LIDS}${at('M106 158q7-9 14-1 7 8 14-1', 'thick')}${drop(182, 92)}`,
+  nervous: `${wide(18, 5)}${LIDS}${both(at('M78 106q12 0 20-9', 'thick'))}${at('M102 157l7-6 7 7 7-7 7 7 8-6', 'thick')}${drop(182, 92)}${drop(54, 118)}`,
+  teary: `${eyes((x) => `${circle(x, 126, 22, 'fill')}${circle(x - 7, 117, 8, 'shine')}${circle(x + 8, 131, 5, 'shine')}${at(`M${x - 24} 136q12 9 24 2t24-1q-4 20-24 20t-24-21z`, 'drop')}`)}${both(at('M74 100q14-2 22-10', 'thick'))}${at('M107 165q6-10 13-2 7 7 13-2', 'thick')}`,
+  dizzy: `${eyes((x) => `${circle(x, 126, 22, 'paper')}${at(`M${x} 126q5-6 8 1 1 9-9 9-12-1-11-12 3-14 15-13 15 3 14 17-3 10-10 13`, 'line')}`)}${at('M103 159q17-14 34 0 0 14-17 14t-17-14z', 'mouth')}${at('M113 166q-4 16 7 17 11-1 8-17z', 'red')}`,
+  cool: `${cheeks()}${at('M62 112q58-7 116 0l-5 17q-9 15-26 14-17-1-21-19h-12q-4 18-21 19-17 1-26-14z', 'shades')}${both(at('M76 117h12l-9 14z', 'shine'))}${at('M106 155q17 9 30-6', 'thick')}`,
+  shock: `${wide(24, 4)}${at('M106 168q0-18 14-18t14 18q0 9-14 9t-14-9z', 'mouth')}${both(at('M66 208q-18-20-8-44 14-9 20 6-1 18 8 30z', 'skin'))}`,
+  spark: `${cheeks()}${eyes((x) => `${circle(x, 125, 21, 'fill')}${at(`M${x} 108l4 13 13 4-13 4-4 13-4-13-13-4 13-4z`, 'shine')}`)}${OPEN}${TONGUE}`,
+  win: `${cheeks()}${HAPPY}${at('M98 145q22 9 44 0-1 30-22 30t-22-30z', 'mouth')}${at('M107 167q13-11 26 0-12 10-26 0z', 'red')}`,
+  lose: `${eyes((x) => `${at(`M${x - 8} 128h16v36q-8 8-16 0z`, 'drop')}${at(`M${x - 14} 122q14 11 28 0`, 'thick')}`)}${both(at('M74 105q14-1 22-10', 'thick'))}${at('M108 162q12-11 24 0', 'thick')}`,
 };
+// The costume joins in: its ears stand up or drop, and Pon's arms go up when something great happens.
+const UP = at('M76 62Q44 26 60 4q30 8 44 42z', 'suit') + at('M74 46Q60 28 65 16q14 6 22 22z', 'cheek');
+const FLOPPY = at('M144 42q16-30 42-20 23 10 25 42-19 4-29-10-9 4-18 12z', 'suit') + at('M190 32q12 10 13 25-9 0-14-8-2-10 1-17z', 'cheek');
+const EARS = { usual: UP + FLOPPY, up: both(UP), down: both(at('M90 46Q64 22 40 38 18 56 22 88q18 0 30-20 14 0 24-10z', 'suit') + at('M42 50Q31 60 31 76q10-3 14-14z', 'cheek')) };
+const EARS_OF = { greedy: 'up', shock: 'up', spark: 'up', win: 'up', wince: 'down', teary: 'down', dizzy: 'down', lose: 'down', nervous: 'down' };
+const ARMS = both(at('M84 194q-22-2-28 14 7 11 19 4 8-5 13-9z', 'skin')), ARMS_UP = both(at('M80 200Q32 196 14 160q4-14 19-9 14 22 46 26z', 'skin'));
+const HAS_ARMS_UP = ['greedy', 'spark', 'win'];
+const BODY = `${at('M160 184q28-7 40 6-10 5-11 11 10 2 14 11-27 4-46-10z', 'scarf')}${at('M86 184q34-14 68 0 5 22 25 34-59 16-118 0 20-12 25-34z', 'skin')}${at('M58 212q62 18 124 0 11 3 11 13 0 11-12 12-61 9-122 0-12-1-12-12 0-10 11-13z', 'base')}`;
 const HEAD = [
-  at('M176 160q30-16 52-4-14 3-18 10 14 0 22 12-30-8-54 6z', 'scarf'),
-  at('M119 40l24-26 0 23 32-14-9 24 34-2-18 20 31 9-25 12 25 20-29 1 17 25-26-6 7 28-30-14z', 'mane'),
-  at('M96 200q18-22 9-47-14 7-29 5-19 7-34-6-14-12-6-28 12-32 46-66l13-14 7-32q16 10 22 32 44 6 58 52 9 38 3 104z', 'skin'),
-  at('M150 60q36 26 32 140h-28q18-70-4-140z', 'tone'), at('M105 153q18-7 27-24 2 30-21 34z', 'tone'),
-  at('M106 26q9 8 11 20-10 1-15 5z', 'fill'),
-  at('M122 40q-8 14-32 20 6-7 6-12-10 7-22 9 20-12 28-26z', 'mane'),
-  at('M46 116q5-6 9 0', 'thick'),
-  at('M94 160q46 18 94-8l5 24q-50 27-103 9z', 'scarf'), at('M112 170q30 8 62-6', 'line'),
-  at('M84 198h116q9 1 8 11H76q-1-10 8-11z', 'base'), at('M70 209h144q10 2 9 25H61q-1-23 9-25z', 'base'), at('M168 210h46q9 2 8 23h-42q2-14-12-23z', 'base-tone'), at('M66 221h152', 'line'),
+  at('M182 64q30 8 21 32 21 6 9 27 14 15-4 29-9 16-28 9z', 'mane'),
+  at('M120 32c52 0 84 28 84 75 0 49-33 75-84 75S36 156 36 107c0-47 32-75 84-75z', 'suit'),
+  at('M103 40Q97 15 114 2q0 11 7 15 6-15 22-16-5 11 1 18 9-6 18-1-14 9-15 26-21 11-44-4z', 'mane'),
+  at('M120 45c22 0 25 11 32 23 9 18-6 25-32 25s-41-7-32-25c7-12 10-23 32-23z', 'muzzle'),
+  '<ellipse class="fill" cx="106" cy="70" rx="4.500" ry="6"/><ellipse class="fill" cx="134" cy="70" rx="4.500" ry="6"/>',
+  both(`${circle(66, 74, 12, 'scarf')}${at('M62 70l8 8M70 70l-8 8', 'stitch')}`),
+  at('M120 85c40 0 65 17 65 47 0 31-26 45-65 45s-65-14-65-45c0-30 25-47 65-47z', 'skin'),
 ].join('');
+const SCARF = at('M76 175q44 22 88 0l5 18q-49 25-98 0z', 'scarf');
 const EXTRA = {
-  hum: `${at('M20 128V96l16-6v30', 'line')}<circle class="fill" cx="16" cy="129" r="6"/><circle class="fill" cx="32" cy="121" r="6"/>`,
-  dizzy: at('M60 14l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1zM150 2l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z', 'gold'),
-  think: '<circle class="fill" cx="28" cy="60" r="5"/><circle class="fill" cx="45" cy="56" r="5"/><circle class="fill" cx="62" cy="52" r="5"/>',
-  spark: at('M34 62l5 14 14 5-14 5-5 14-5-14-14-5 14-5zM52 30l3 9 9 3-9 3-3 9-3-9-9-3 9-3z', 'glint'),
-  shock: at('M28 92L8 82M36 70L20 52M54 50L46 28', 'thick'),
-  win: at('M26 88L6 80M36 64L18 48M56 44L48 22', 'thick'),
+  hum: `${at('M12 108V80l18-6v28', 'line')}${circle(8, 109, 6, 'fill')}${circle(26, 102, 6, 'fill')}`,
+  dizzy: at('M22 8l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1zM214 4l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z', 'gold'),
+  think: `${circle(12, 62, 5, 'fill')}${circle(26, 48, 5, 'fill')}${circle(42, 36, 5, 'fill')}`,
+  spark: at('M20 44l5 14 14 5-14 5-5 14-5-14-14-5 14-5zM222 34l4 11 11 4-11 4-4 11-4-11-11-4 11-4z', 'glint'),
+  shock: both(at('M24 88L6 82M32 60L16 48', 'thick')),
+  win: both(at('M22 96L4 90M28 64L12 52', 'thick')),
 };
 export const MOODS = Object.keys(FACES);
 export const moodOf = (verdict) => (['mistake', 'blunder'].includes(verdict) ? 'shock' : ['great', 'brilliant'].includes(verdict) ? 'spark' : 'calm');
 
-export const drawFace = (mood) => `<svg viewBox="0 0 240 240"><defs><pattern id="tone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.500" cy="2.500" r="1.350"/></pattern></defs>${HEAD}${FACES[mood]}${EXTRA[mood] ?? ''}</svg>`;
+export const drawFace = (mood) => {
+  const arms = HAS_ARMS_UP.includes(mood) ? ARMS_UP : mood === 'shock' ? '' : ARMS; // in shock the hands are on the cheeks
+  return `<svg viewBox="0 0 240 240"><defs><pattern id="tone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.500" cy="2.500" r="1.350"/></pattern></defs>${BODY}${arms}${EARS[EARS_OF[mood] ?? 'usual']}${HEAD}${SCARF}${FACES[mood]}${EXTRA[mood] ?? ''}</svg>`;
+};
 
 export class Cast {
   constructor() { this.el = h('div', { class: 'cast', 'aria-hidden': 'true' }); }

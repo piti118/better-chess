@@ -31,7 +31,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/captured.js` | The pieces each side has taken, and the lead |
 | `src/drama.js` | The checkmate scene and small accents, as a layer over the board that can be removed at any moment |
 | `src/looks.js` | The looks the app can wear. The rules are in [DESIGN.md](DESIGN.md) |
-| `src/comic-scene.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js` | The comic look: big moments, everything else, its color sets, and the coach's face |
+| `src/comic-scene.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js`, `src/draw.js` | The comic look: big moments, everything else, its color sets, Pon the coach, and helpers for drawing the characters |
 | `src/feelings.js`, `src/rival.js` | How the coach and the rival feel about a move, and the rival's face |
 | `src/sound.js`, `src/comic-sounds.js` | Plays the sounds, and the sets for Classic and the comic look |
 | `tools/make-icons.js` | Draws the app icons from the coach's face |

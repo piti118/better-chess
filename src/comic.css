@@ -6,9 +6,9 @@
   --sky:light-dark(#fcfcfa,#121212);--card:var(--paper);--ink:light-dark(#121212,#f3f1ea);--soft:light-dark(#4a4a4a,#c9c6bd);--line:light-dark(#121212,#f3f1ea);--key:light-dark(#121212,#f3f1ea);--on-key:light-dark(#fff,#121212);--key-edge:var(--key);
   --light:var(--paper);--dark:light-dark(#c4c2bb,#b3b0a7);--last-light:#ffd3ca;--last-dark:#f3ab9d;
   --field:var(--sky);--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--praise:var(--pen);--on-praise:#fff;
-  --coat:#fff;--mane:var(--pen);--scarf:var(--blood);--iris:var(--pen);--base:#fff;--tone:url(#tone);--base-tone:url(#tone);--glint:var(--blood);--cheer:#fff;--strip:#e4e4e0;
+  --coat:#fff;--face:#fff;--cheek:#dcdad3;--mane:var(--pen);--scarf:var(--blood);--base:#fff;--tone:url(#tone);--glint:var(--blood);--cheer:#fff;--strip:#e4e4e0;
   --ground:var(--paper);--ground-rays:var(--pen);--ground-rays-2:var(--pen);--word:var(--blood);--burst:#fff;
-  --stone:#a9a7a0;--stone-shade:#85837c;--stone-top:#4a4945;--cape:var(--blood);--aura:var(--blush);--glare:var(--blood);
+  --stone:#cfcdc6;--stone-shade:#aaa8a1;--stone-top:#4a4945;--cape:var(--blood);--aura:var(--blush);
   --gold:var(--blush);--drop:#fff;--halo:13;--red:var(--blood);--blue:light-dark(#121212,#f3f1ea);--ring:var(--blood);
   body{font-family:"Shantell Sans",ui-rounded,sans-serif;font-weight:500}
   h1,h2,h3,legend{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spacing:0}
@@ -73,7 +73,7 @@
   .cast::before{content:"";position:absolute;z-index:1;top:-11px;left:58px;width:46px;height:27px;background:var(--pen);clip-path:polygon(0 0,70% 0,100% 100%)}
   .cast .tail{position:absolute;z-index:2;top:-13px;left:64px;width:30px;height:20px;background:var(--paper);clip-path:polygon(0 0,66% 0,100% 100%)}
   @container (max-height:58px){svg,.tail{display:none}.cast::before,.cast::after{display:none}}
-  :is(.skin,.paper,.base,.mane,.scarf,.iris){fill:#fff;stroke:var(--pen);stroke-width:5;stroke-linejoin:round}.fill{fill:var(--pen)}.skin{fill:var(--coat)}.base{fill:var(--base)}.mane{fill:var(--mane)}.scarf{fill:var(--scarf)}.iris{fill:var(--iris);stroke-width:4}.cast .red{fill:var(--blood)}.cast .glint{fill:var(--glint)}.cast :is(.red,.glint){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.shine{fill:#fff}.tone{fill:var(--tone)}.base-tone{fill:var(--base-tone)}.mouth{fill:var(--pen);stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.cast :is(path.line,.thick){fill:none;stroke:var(--pen);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;background:none;border:0}.cast .thick{stroke-width:8}
+  :is(.suit,.skin,.muzzle,.paper,.base,.mane,.scarf){fill:#fff;stroke:var(--pen);stroke-width:5;stroke-linejoin:round}.fill{fill:var(--pen)}.suit{fill:var(--coat)}.skin{fill:var(--face)}.muzzle{fill:var(--tone)}.cheek{fill:var(--cheek)}.cheek.full{stroke:var(--pen);stroke-width:4}.crumb{fill:var(--mane)}.stitch{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}.base{fill:var(--base)}.mane{fill:var(--mane)}.scarf{fill:var(--scarf)}.cast .red{fill:var(--blood)}.cast .glint{fill:var(--glint)}.cast :is(.red,.glint){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.shine{fill:#fff}.mouth{fill:var(--pen);stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.cast :is(path.line,.thick){fill:none;stroke:var(--pen);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;background:none;border:0}.cast .thick{stroke-width:6}
   .staging .panel{position:relative}.staging .panel>.cast{visibility:visible;position:absolute;inset:0;margin:0}.staging .cast::before,.staging .tail{display:none}
   /* On the other screens the title and the face share a panel of their own. */
   .banner{display:grid;align-items:center;position:relative;overflow:hidden;height:132px;margin:-20px -20px 0;padding:0 150px 0 20px;border-bottom:3px solid var(--pen);background:var(--banner)}
@@ -102,16 +102,17 @@
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
   :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{border-width:3px 0 0}nav{border-top-width:3px}}
 }
-/* The rival's face. Baron Brick is always darker than the coach and faces you, while the coach looks at the words. */
+/* The rival's face. Baron Brick is always darker than the coach. */
 :root[data-look=comic]{
-  :is(.cast,.rival-face) :is(.drop,.gold,.shades,.teeth){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.drop{fill:var(--drop)}.gold{fill:var(--gold)}.shades{fill:var(--pen)}.teeth{fill:#fff}.cover{fill:var(--coat)}.shine{fill:#fff}
+  :is(.cast,.rival-face) :is(.drop,.gold,.shades,.teeth){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.drop{fill:var(--drop)}.gold{fill:var(--gold)}.shades{fill:var(--pen)}.teeth{fill:#fff}.cover{fill:var(--face)}.shine{fill:#fff}
   .lid{opacity:0}
-  .pupil{transform:translate(var(--glance-x,0),var(--glance-y,0))}
+  .pupil{transform:translate(var(--glance-x,0),var(--glance-y,0))}.mirrored .pupil{transform:translate(calc(-1*var(--glance-x,0px)),var(--glance-y,0))}
   .rival-face{overflow:visible;
+    .mouth{fill:var(--stone-top);stroke:var(--pen);stroke-width:5;stroke-linejoin:round}.carpet{fill:var(--cape);stroke:var(--pen);stroke-width:5;stroke-linejoin:round}
+    :is(.bars,.trim,.brick){fill:none;stroke-width:4;stroke-linecap:round}.bars{stroke:var(--stone)}.trim{stroke:var(--gold)}.brick{stroke:var(--stone-shade)}
     :is(.stone,.stone-shade,.top,.cape,.aura,.horn,.drop,.paper){stroke:var(--pen);stroke-width:6;stroke-linejoin:round}
-    :is(.stone,.stone-flat){fill:var(--stone)}.stone-shade{fill:var(--stone-shade);stroke:none}.top{fill:var(--stone-top)}.cape{fill:var(--cape)}.aura{fill:var(--aura)}.horn{fill:#fff5da}  .glare{fill:var(--glare);stroke:var(--pen);stroke-width:4}.paper{fill:#fff}
-    .tongue{fill:#ff8a80}
-    :is(.line,.thick,.brow){fill:none;stroke:var(--pen);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;border:0;background:none}.thick{stroke-width:9}.brow{stroke-width:14}
+    :is(.stone,.stone-flat){fill:var(--stone)}.stone-shade{fill:var(--stone-shade);stroke:none}.top{fill:var(--stone-top)}.cape{fill:var(--cape)}.aura{fill:var(--aura)}.horn{fill:#fff5da}  .paper{fill:#fff}
+    :is(.line,.thick,.brow){fill:none;stroke:var(--pen);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;border:0;background:none}.thick{stroke-width:7}.brow{stroke-width:10}
   }
 
   /* While playing he stands behind the far edge of the board, in the room the header already has. */
@@ -119,6 +120,6 @@
   .rival .rival-face{position:absolute;left:0;bottom:-4px;width:100%;height:auto;transform-origin:50% 100%}
   .form{display:block;color:inherit}.form .rival-face{display:block;width:46px;height:46px;margin:0 auto -2px}
   .cut-in{position:absolute;left:0;right:0;height:42%;overflow:hidden;background:repeating-conic-gradient(from 3deg at 50% 60%,var(--stone-top) 0 5deg,var(--cape) 5deg 11deg)}.cut-in.high{top:4%}.cut-in.low{bottom:4%}
-  .drama .cut-in .rival-face{inset:auto;left:50%;top:-27%;width:auto;height:128%;aspect-ratio:1;translate:-50%}
+  .drama .cut-in .rival-face{inset:auto;left:50%;top:3%;width:auto;height:98%;aspect-ratio:1;translate:-50%}
   .beside{display:none}.staging .beside{display:block;position:absolute;left:10px;bottom:-6px;height:min(72%,190px);aspect-ratio:1}.cast .beside .rival-face{position:static;width:100%;height:100%;filter:none}
 }

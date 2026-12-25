@@ -18,7 +18,7 @@ One material, two volumes. An ordinary move is a quiet panel. Checkmate is a spl
 | `--light`, `--dark`, `--last-light`, `--last-dark` | Board squares, always flat: a pattern behind the pieces is distracting |
 | `--field`, `--rays` | Behind the coach. The field changes with the mood, so a blunder and a checkmate never share a color |
 | `--ground`, `--ground-rays` | The checkmate splash page |
-| `--coat`, `--mane`, `--scarf` | The coach |
+| `--coat`, `--mane`, `--tone`, `--scarf`, `--face`, `--cheek` | The coach: the costume, then Pon |
 
 `src/comic.css` holds the shapes and the black-and-white values. A color set in `src/comic-colors.css` only changes values, for day and night. In a new set, black pieces need a contrast of at least 4 to 1 on the dark squares, and text at least 4.5 to 1.
 
@@ -41,7 +41,7 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 
 ## The faces
 
-Two characters share the page. The **coach** is a pale knight with a scarf (`src/cast.js`), next to the words. The **rival** is Baron Brick, a dark rook who thinks very highly of himself (`src/rival.js`), behind the far edge of the board. Easy, challenging and hard are the same Baron with more on: a flag, a mustache and cape, then horns and flames.
+Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the words: a pawn in a home-made horse costume, brave for about four seconds at a time, and learning like the player. Keep the floppy ear, the sewn-on eyes and the pawn's base in every drawing, because they make the outline Pon's own. The costume joins in: the ears stand up or drop, and the arms go up when something great happens. The **rival** is Baron Brick (`src/rival.js`), behind the far edge of the board: a castle the size of a teacup who thinks he is the biggest thing on the board. Keep the crown that is too big for him, the mustache and the gate that is his mouth. When he gloats, his tongue rolls out as a carpet. Easy, challenging and hard are the same Baron with more on: a flag, a cape, then horns and flames.
 
 `src/feelings.js` decides both faces from the same moment, so they react as opposites:
 
@@ -85,7 +85,7 @@ Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` ha
 
 ## App icon
 
-The coach's calm face in Clear sky colors on the banner rays. `node tools/make-icons.js` draws it from `src/cast.js`, so run that when the face changes.
+Pon in Clear sky colors on the banner rays. `node tools/make-icons.js` draws it from `src/cast.js`, so run that when Pon changes.
 
 ## Calm comes first
 

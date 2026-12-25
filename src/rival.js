@@ -1,63 +1,74 @@
-// The opponent's face for the comic look: Baron Brick, a rook who thinks very highly of himself.
+// The opponent for the comic look: Baron Brick, a castle the size of a teacup who thinks he is the biggest thing on
+// the board. His gate is his mouth, and his tongue is the carpet he rolls out for himself.
 // `form` follows how hard the game is, `mood` follows what happened on the board.
 import { h } from './dom.js';
+import { at, both, pupil } from './draw.js';
 
-const at = (d, kind) => `<path class="${kind}" d="${d}"/>`;
-const both = (svg) => `${svg}<g transform="matrix(-1 0 0 1 240 0)">${svg}</g>`; // the same on the other side of the face
-const pupil = (svg) => `<g class="pupil">${svg}</g>`;
-const LID = `<g class="lid">${at('M58 114q24-18 54 2 2 28-12 38-22 6-36-9-6-14-6-31z', 'stone-flat')}${at('M60 138q24 12 48 0', 'thick')}</g>`;
-const STAR = 'M84 102l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z';
-const eye = (pupil, lid) => `${at('M62 118q20-18 46 2 2 26-10 34-20 6-32-8-6-14-4-28z', 'paper')}${pupil}${lid}`;
+const LEFT = 86, RIGHT = 154; // where the eyes are, 126 from the top
+const eyes = (draw) => draw(LEFT) + draw(RIGHT);
+const circle = (x, y, r, kind) => `<circle class="${kind}" cx="${x}" cy="${y}" r="${r}"/>`;
+const drop = (x, y) => at(`M${x} ${y}q15 21 0 30-15-9 0-30z`, 'drop');
+const LIDS = `<g class="lid">${eyes((x) => `<ellipse class="stone-flat" cx="${x}" cy="126" rx="21" ry="21"/>${at(`M${x - 13} 129q13 8 26 0`, 'thick')}`)}</g>`;
+const dot = (x, y = 126) => `<ellipse class="fill" cx="${x}" cy="${y}" rx="10" ry="13"/>${circle(x - 3, y - 5, 4, 'shine')}`;
+const halfShut = (shift = 0) => eyes((x) => `${pupil(dot(x + shift, 128))}${at(`M${x - 22} 104h44v18h-44z`, 'stone-flat')}${at(`M${x - 18} 122h36`, 'thick')}`);
+const wide = (r, inner) => `${eyes((x) => `${circle(x, 122, r, 'paper')}${pupil(circle(x, 124, inner, 'fill'))}`)}`;
 const EYES = {
-  calm: both(eye(pupil('<ellipse class="glare" cx="90" cy="134" rx="9" ry="12"/>'), `${at('M58 112q26-14 54 4l0 12q-26-10-56 0z', 'stone')}${LID}${at('M56 128q28-10 56 0', 'thick')}`)),
-  think: `${both(eye('', ''))}<ellipse class="glare" cx="76" cy="126" rx="9" ry="11"/><ellipse class="glare" cx="146" cy="126" rx="9" ry="11"/>${at('M54 116q28-14 58 2', 'thick')}${at('M130 100q28-16 54 0', 'thick')}`,
-  smug: both(eye('<ellipse class="glare" cx="92" cy="136" rx="9" ry="10"/>', `${at('M50 98l64 24v8l-60-10z', 'stone')}${at('M50 104l64 26', 'brow')}`)),
-  sweat: both(`<ellipse class="paper" cx="86" cy="130" rx="24" ry="25"/>${pupil('<circle class="glare" cx="92" cy="134" r="6"/>')}${LID}${at('M56 104q20-14 44-18', 'thick')}`),
-  side: `${both(eye('', ''))}${pupil('<circle class="glare" cx="72" cy="136" r="8"/><circle class="glare" cx="142" cy="136" r="8"/>')}${both(`${at('M58 112q26-14 54 4l0 14h-56z', 'stone')}${at('M54 130h58', 'thick')}`)}`,
-  wince: both(`${at('M62 112l38 20-38 20', 'thick')}${at('M54 100q20 0 42 12', 'brow')}`),
-  teary: both(`<circle class="paper" cx="84" cy="128" r="30"/><circle class="glare" cx="84" cy="130" r="19"/><circle class="shine" cx="77" cy="121" r="8"/><circle class="shine" cx="92" cy="136" r="5"/>${at('M56 138q14 9 28 3 14-6 28 0-6 20-28 20-22-4-28-23z', 'drop')}${at('M52 100q22-2 44-22', 'thick')}`),
-  greedy: both(`<circle class="paper" cx="84" cy="128" r="29"/>${at(STAR, 'gold')}${at('M50 96q26-8 54 8', 'brow')}`),
-  stunned: both(`<circle class="paper" cx="84" cy="128" r="31"/><circle class="fill" cx="86" cy="130" r="3.500"/>${at('M54 86q22-20 48-10', 'brow')}`),
-  meltdown: both(`<circle class="paper" cx="84" cy="126" r="29"/>${at('M84 126q6-7 10 1 1 12-11 12-15-1-14-15 3-18 18-17 20 3 18 21', 'line')}${at('M52 92q18 4 42-14', 'brow')}`),
-  gloat: both(`${at('M58 138q24-36 52-4', 'brow')}${at('M54 104l54 12', 'thick')}`),
+  calm: `${halfShut()}${LIDS}`,
+  think: `${eyes((x) => dot(x - 4, 120))}${at('M68 104l28 4M138 98q16-9 30 3', 'thick')}`,
+  smug: `${halfShut()}${both(at('M62 100l36 14', 'brow'))}`,
+  sweat: `${wide(20, 5)}${LIDS}${both(at('M60 104q18-4 30-14', 'thick'))}`,
+  side: halfShut(-9),
+  wince: both(at('M72 112l28 14-28 13', 'thick')),
+  teary: `${eyes((x) => `${circle(x, 122, 24, 'fill')}${circle(x - 8, 112, 9, 'shine')}${circle(x + 9, 127, 5.5, 'shine')}${at(`M${x - 26} 131q13 10 26 2t26-1q-4 23-26 23t-26-24z`, 'drop')}`)}${both(at('M58 100q18-2 28-12', 'thick'))}`,
+  greedy: eyes((x) => `${circle(x, 122, 24, 'paper')}${at(`M${x} 104l6 11 12 2-9 9 2 12-11-6-11 6 2-12-9-9 12-2z`, 'gold')}`),
+  stunned: wide(28, 4),
+  meltdown: eyes((x) => `${circle(x, 122, 24, 'paper')}${at(`M${x} 122q6-7 10 1 1 11-11 11-14-1-13-14 4-17 18-16 18 4 17 21`, 'line')}`),
+  gloat: `${eyes((x) => at(`M${x - 18} 130q18-28 36 0`, 'thick'))}${both(at('M62 98l34 12', 'brow'))}`,
 };
-const TEETH = 'M74 176q46 12 92 0l-4 14q-42 12-84 0z';
+// The gate: shut like clenched teeth, or open with its spikes showing.
+const GATE = 'M96 214v-34q0-22 24-22t24 22v34z', SPIKES = at('M97 174h46v6l-6 10-6-10-5 10-6-10-6 10-5-10-6 10-6-10z', 'teeth');
+const SHUT = `${at(GATE, 'mouth')}${at('M108 164v48M120 160v52M132 164v48M98 182h44M98 198h44', 'bars')}`;
+const OPEN = `${at(GATE, 'mouth')}${SPIKES}`;
+const CARPET = `${at('M104 200h32l14 38q-30 6-60 0z', 'carpet')}${at('M111 204l-9 32M129 204l9 32', 'trim')}`;
 const MOUTHS = {
-  calm: at('M96 194q24-7 48 0', 'thick'), think: at('M104 194q10-8 30 2', 'thick'),
-  smug: `${at('M82 184q46 16 84-10 2 30-34 36-40 0-50-26z', 'mouth')}${at('M88 187q42 12 73-6l-3 11q-34 14-64 4z', 'teeth')}`,
-  sweat: at('M80 194l12-9 13 11 14-11 14 11 13-11 14 9', 'thick'),
-  side: at('M98 194h40', 'thick'),
-  wince: `${at('M84 182h72l-4 24H88z', 'teeth')}${at('M102 183v22M120 183v22M138 183v22', 'line')}`,
-  teary: at('M88 200q10-16 20-2 12 14 22-2 10-14 22 2', 'thick'),
-  greedy: `${at('M76 178q46 18 88 0 0 50-44 52-42-6-44-52z', 'mouth')}${at('M108 212q-6 34 14 34 18-2 12-34z', 'tongue')}`,
-  stunned: `${at('M86 176q34-16 68 0 8 60-34 62-42-2-34-62z', 'mouth')}${at('M98 222q22-18 44 0-20 18-44 0z', 'tongue')}`,
-  meltdown: `${at('M74 184q46-30 92 0 12 50-20 48-26-10-52 0-32 2-20-48z', 'mouth')}${at('M84 184q36-20 72 0l-4 8q-32-12-64 0z', 'teeth')}${at('M98 222q22-16 44 0-20 12-44 0z', 'tongue')}`,
-  gloat: `${at('M66 168q54 18 108 0 6 62-54 66-60-4-54-66z', 'mouth')}${at(TEETH.replace('74 176', '72 174'), 'teeth')}${at('M94 220q26-20 52 0-26 20-52 0z', 'tongue')}`,
+  sweat: `${at(GATE, 'mouth')}${at('M97 180l8 8 8-8 7 8 7-8 8 8 8-8v18l-8-8-8 8-7-8-7 8-8-8-8 8z', 'teeth')}`,
+  greedy: `${OPEN}${CARPET}`, gloat: `${OPEN}${CARPET}`, meltdown: OPEN,
+  stunned: `${at('M88 216v-34q0-26 32-26t32 26v34z', 'mouth')}${SPIKES}`,
 };
+const MUSTACHES = {
+  usual: both(at('M120 144q-14-11-29 0-14 9-31-5 3 29 28 30 21 0 32-13z', 'fill')),
+  proud: both(at('M120 145q-14-11-29 1-19 12-27-17-13 38 21 42 23 1 35-14z', 'fill')),
+  sad: both(at('M120 144q-16-8-29 4-9 13-29 27 28 10 42-5 9-9 16-12z', 'fill')),
+};
+const MUSTACHE_OF = { smug: 'proud', gloat: 'proud', greedy: 'proud', sweat: 'sad', teary: 'sad', meltdown: 'sad', wince: 'sad' };
+const WALLS = 'M54 84h132q18 46 16 96 0 34-34 37-48 6-96 0-34-3-34-37-2-50 16-96z';
+const BODY = `${both(at('M66 206h38q12 22-6 29H70q-18-6-4-29z', 'top'))}${at(WALLS, 'stone')}${at('M170 86h15q18 46 16 94 0 34-34 37l-20 2q40-36 23-133z', 'stone-shade')}${at(WALLS, 'line')}${at('M52 190h18M62 190v11M184 186h-16M176 186v-11', 'brick')}${both('<ellipse class="cheek" cx="58" cy="150" rx="11" ry="7"/>')}`;
+const ARMS = both(at('M46 152q-32 4-34 24 2 20 30 16 12-4 8-14-10-2-14-6 4-6 14-8z', 'stone')), ARMS_UP = both(at('M44 168Q8 154 4 118q8-14 20-2 6 20 26 26z', 'stone'));
+const HAS_ARMS_UP = ['gloat', 'stunned', 'meltdown', 'greedy'];
+// The crown is too big for him, so it sits crooked, and it jumps when he is startled.
+const CROWN = `${at('M26 30q0-11 11-11h22q11 0 11 11v12h25V30q0-11 11-11h28q11 0 11 11v12h25V30q0-11 11-11h22q11 0 11 11l-8 57q-86 19-172 0z', 'top')}${at('M33 72q87 19 174 0', 'line')}${circle(120, 62, 8, 'gold')}`;
+const CRACKED_CROWN = `${at('M26 46q2-10 12-9l14 1 18 24 25 2 8-16 34 4 8 16 26-16 24-1q12 0 10 11l-3 25q-86 19-172 0z', 'top')}${at('M122 54l-9 15 14 8-6 18M62 60l10 12-6 14', 'line')}`;
+const TILT = { stunned: 'translate(0 -16) rotate(9 120 60)', wince: 'translate(0 8) rotate(-4 120 60)', teary: 'translate(0 6) rotate(6 120 60)', meltdown: 'rotate(5 120 60)' };
 const MARKS = {
-  think: '<circle class="fill" cx="206" cy="66" r="6"/><circle class="fill" cx="222" cy="52" r="6"/>',
-  sweat: `${at('M204 84q16 24 0 32-16-8 0-32z', 'drop')}${at('M32 104q13 20 0 27-13-7 0-27z', 'drop')}${at('M222 124q11 17 0 23-11-6 0-23z', 'drop')}`,
-  stunned: at('M22 60L4 48M34 34L22 14M206 34l14-20M218 60l18-12', 'brow'),
-  meltdown: `${both(at('M58 148q-14 44-34 92h38q8-50 18-86z', 'drop'))}${at('M24 22l22-8 8 20-22 8zM196 8l20 10-9 19-20-9zM112 0l20 4-4 18-20-4z', 'stone')}`,
-  gloat: at('M20 92L2 86M24 120L4 126M220 92l18-6M216 120l20 6', 'thick'),
+  think: `${circle(216, 100, 5, 'fill')}${circle(228, 84, 5, 'fill')}`,
+  sweat: `${drop(210, 92)}${drop(26, 104)}`,
+  stunned: both(at('M20 92L2 84M24 74L10 62', 'thick')),
+  meltdown: `${both(at('M74 134h22v52q-11 10-22 0z', 'drop'))}${at('M14 34l20-8 8 18-20 8zM206 12l20 10-9 18-20-9zM110 6l19 4-4 17-19-4z', 'stone')}`,
+  gloat: both(at('M18 92L4 84M26 74L16 62', 'thick')),
 };
-const COLLAR = `${both(at('M112 240L52 196 14 140 4 240z', 'cape'))}`;
-const TOWER = `${at('M46 90h148l12 150H34z', 'stone')}${at('M160 92h34l12 150h-50q14-76 4-150z', 'stone-shade')}${at('M46 90h148l12 150H34z', 'line')}`;
-const CROWN = `${at('M32 34h40v20h26V34h44v20h26V34h40l-8 62q-80 16-160 0z', 'top')}${at('M44 74q76 14 152 0', 'line')}`;
-const CRACKED_CROWN = `${at('M32 50l22-6 18 22 26 2 8-20 30 4 8 16 24-14 40 0-8 42q-80 16-160 0z', 'top')}${at('M120 58l-8 16 14 8-6 18M66 66l10 12-6 14', 'line')}`;
-const MUSTACHE = both(at('M120 166q-16-14-34 0-14 12-32-4 2 24 28 26 24 2 38-14z', 'fill'));
-const FLAMES = at('M30 120L2 76l24 6L14 26l32 26L58 0l26 34L120-12l36 46L182 0l12 52 32-26-12 56 24-6-28 44z', 'aura');
-const HORNS = both(at('M40 66Q8 56 6 14q22 26 52 22z', 'horn'));
+const CAPE = both(at('M62 88Q16 130 10 222q42 16 84-8z', 'cape'));
+const FLAMES = at('M22 150L2 98l22 8L6 40l34 26L58-6l28 36L120-22l34 52L182-6l18 72 34-26-18 66 22-8-20 52z', 'aura');
+const HORNS = both(at('M36 60Q2 52 0 10q20 24 46 20z', 'horn'));
 const FORMS = {
-  easy: { back: '', front: `${at('M120 34V2', 'thick')}${at('M122 2l34 9-34 11z', 'cape')}${at('M150 158l34-10 4 13-34 10z', 'paper')}` },
-  challenging: { back: COLLAR, front: MUSTACHE },
-  hard: { back: `${FLAMES}${COLLAR}${HORNS}`, front: `${MUSTACHE}${at('M166 98l-14 58M150 116l20 6M146 134l20 6', 'line')}` },
+  easy: { back: '', crown: `${at('M120 20V-8', 'thick')}${at('M122-8l34 9-34 11z', 'cape')}`, front: at('M160 188l24-7 4 12-24 7z', 'paper') },
+  challenging: { back: CAPE, crown: '', front: '' },
+  hard: { back: `${FLAMES}${CAPE}`, crown: HORNS, front: at('M186 92l-5 26M175 100l14 4M174 109l14 4', 'line') },
 };
 
 export const RIVAL_MOODS = Object.keys(EYES), RIVAL_FORMS = Object.keys(FORMS);
 export const drawRival = (form, mood) => {
-  const { back, front } = FORMS[form];
-  return `<svg class="rival-face ${form}" viewBox="0 0 240 240" aria-hidden="true">${back}${TOWER}${mood === 'meltdown' ? CRACKED_CROWN : CROWN}${EYES[mood]}${MOUTHS[mood]}${front}${MARKS[mood] ?? ''}</svg>`;
+  const { back, crown, front } = FORMS[form];
+  return `<svg class="rival-face ${form}" viewBox="0 0 240 240" aria-hidden="true">${back}${BODY}${HAS_ARMS_UP.includes(mood) ? ARMS_UP : ARMS}${EYES[mood]}${MOUTHS[mood] ?? SHUT}${MUSTACHES[MUSTACHE_OF[mood] ?? 'usual']}${front}<g transform="${TILT[mood] ?? 'rotate(-6 120 60)'}">${crown}${mood === 'meltdown' ? CRACKED_CROWN : CROWN}</g>${MARKS[mood] ?? ''}</svg>`;
 };
 
 export class Rival {

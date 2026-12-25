@@ -1,4 +1,4 @@
-// What the coach's horse and the rival feel about the last move. Both come from the same moment, so they react as
+// What Pon the coach and the rival feel about the last move. Both come from the same moment, so they react as
 // opposites. It only uses what the player can see, unless the coach may talk: a face must not say what the coach won't.
 import { POINTS, countMaterial, exchangeGain } from './coach.js';
 import { moveTo, movePromo } from './chess.js';
