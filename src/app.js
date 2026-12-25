@@ -321,7 +321,10 @@ export function startApp({ root, workerSource, offline }) {
 
   function setupScreen() {
     const { data } = store;
-    const feels = data.player ? feelsFor(data.player, data.lesson.isDone, data.feel) : [];
+    const feelChoices = () => {
+      const feels = feelsFor(data.player, data.lesson.isDone, data.feel);
+      return feels.map((key) => [key, FEELS[key].name, key === 'easy' && feels.includes('gentle') ? 'The next step up' : FEELS[key].note]);
+    };
     const learn = () => lessons.start(() => open(setupScreen()));
     const isNewcomer = () => !data.lesson.isDone && (lessons.isStarted() || (data.player.rating < 200 && data.player.games < 3));
     const pick = (key) => (value) => { data[key] = value; store.save(); draw(); };
@@ -340,7 +343,7 @@ export function startApp({ root, workerSource, offline }) {
       tab: 'play', plain: true, idle: () => true,
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
       panel: () => (!data.player ? [
-        h('h2', {}, 'How much chess have you played?'),
+        h('h2', {}, 'Have you played chess?'),
         button(lessons.isStarted() ? 'Carry on with the lesson' : "I've never played. Teach me", learn, 'main wide'),
         h('p', {}, `If you know the moves, a short test finds your first opponent: ${PLACEMENT_LENGTH} positions, find the best move in each.`),
         button('Take the placement test', () => open(placementScreen()), 'wide'),
@@ -349,7 +352,7 @@ export function startApp({ root, workerSource, offline }) {
       ] : data.current ? waiting(data.current) : [
         h('h2', {}, 'Play a game'),
         today(),
-        choice('How should it feel?', feels.map((key) => [key, FEELS[key].name, FEELS[key].note]), data.feel, pick('feel'), rivalPicture),
+        choice('How should it feel?', feelChoices(), data.feel, pick('feel'), rivalPicture),
         choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
         coachChoice(pick('coach')),
         actions(button('Start playing', startGame, 'main wide')),

@@ -11,6 +11,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     npm test         # rules, engine, coach, level and placement tests
     npm run serve    # try the web app at http://localhost:8080
     node tests/e2e/offline.js   # full offline check in Chromium (needs Playwright)
+    node tests/e2e/lesson.js    # goes through the whole first lesson on a phone screen
     node tests/e2e/layout.js    # looks for anything cut off, on every screen at desktop and phone sizes (add `classic` for the other look)
 
 ## How it fits together
@@ -24,6 +25,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/coachbox.js` | The only place that draws the coach's words, always with a button that plays the proof |
 | `src/opponent.js`, `src/player.js` | Adaptive opponent and the estimate of the player's level |
 | `src/placement.js` | Placement test |
+| `src/lesson.js`, `src/lesson-screen.js` | The first lesson, for someone who has never played: the steps and their rules, and the screens |
+| `src/first-tips.js` | Rules the lesson leaves out, told in a game when they matter |
 | `src/store.js` | Saved progress, backup and restore |
 | `src/app.js`, `src/board.js`, `src/line.js` | Screens |
 | `src/graph.js` | The graph of who was ahead, and the way through the game |
@@ -38,6 +41,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/sw.js` | Stores the whole app for offline use as one unit |
 
 `tools/calibrate.js` measures opponent strength by self-play (about 15 minutes). Run it and `tools/make-placement.js` again after changing the engine or `opponent.js`, and copy the calibration figures into `src/player.js`.
+
+`tools/gentle.js` plays made-up beginners against Easy and against Gentle, the opponent for someone's first games.
 
 Levels use the app's own scale. They have not been compared with chess.com or FIDE ratings.
 

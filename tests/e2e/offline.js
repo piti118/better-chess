@@ -506,7 +506,7 @@ async function oneFile() {
   const { context, page, problems, requests } = await launch(DESKTOP);
   await context.setOffline(true);
   await page.goto(pathToFileURL(join(root, 'dist', 'better-chess.html')).href);
-  await page.getByText('How much chess').waitFor();
+  await page.getByText('Have you played chess?').waitFor();
   await playAndReview(page, 'desktop');
 
   // Repeat the mistake: the coach must show why, play the punishment, and let us try again.

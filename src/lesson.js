@@ -31,13 +31,13 @@ export class LessonPosition extends Position {
 export const STEPS = [
   { id: 'rook', part: 'Rook', kind: 'collect', board: '8/8/8/8/8/8/3R4/8', stars: ['d6'], pick: 'd2', title: 'The rook goes straight', text: 'The dots show where it can go. Tap the star.', done: 'Up, down or sideways, as far as it likes.' },
   { id: 'rook-take', part: 'Rook', kind: 'collect', board: '8/8/2p3p1/8/8/8/2R5/8', pick: 'c2', title: 'Take both pawns', text: 'To take a piece, land on it.', done: 'Land on a piece and it leaves the board.' },
-  { id: 'bishop', part: 'Bishop', kind: 'collect', board: '8/8/8/8/8/8/8/2B5', stars: ['g5'], pick: 'c1', title: 'The bishop goes slanted', text: 'Tap the star.', done: 'Always corner to corner, so it never leaves its color.' },
-  { id: 'bishop-take', part: 'Bishop', kind: 'collect', board: '3p4/8/1p6/8/8/4B3/8/8', pick: 'e3', title: 'Take both with the bishop', text: 'One after the other.', done: 'Nothing on a slant is safe from it.' },
-  { id: 'queen', part: 'Queen', kind: 'collect', board: '8/8/8/8/8/8/8/3Q4', stars: ['d5', 'a8'], pick: 'd1', title: 'The queen does both', text: 'Straight or slanted. Get both stars.', done: 'She is your strongest piece. Look after her.' },
+  { id: 'bishop', part: 'Bishop', kind: 'collect', board: '8/8/8/8/8/8/8/2B5', stars: ['g5'], pick: 'c1', title: 'The bishop goes diagonally', text: 'Tap the star.', done: 'It never leaves its own color.' },
+  { id: 'bishop-take', part: 'Bishop', kind: 'collect', board: '3p4/8/1p6/8/8/4B3/8/8', pick: 'e3', title: 'Take both with the bishop', text: 'One after the other.', done: 'From corner to corner in one go.' },
+  { id: 'queen', part: 'Queen', kind: 'collect', board: '8/8/8/8/8/8/8/3Q4', stars: ['d5', 'a8'], pick: 'd1', title: 'The queen does both', text: 'Straight or diagonal. Get both stars.', done: 'She is your strongest piece. Look after her.' },
   { id: 'knight', part: 'Knight', kind: 'collect', board: '8/8/8/8/8/8/8/1N6', stars: ['c3'], pick: 'b1', title: 'The knight jumps', text: 'Two steps straight, then one to the side.', done: 'Its jump looks like a big L. Mine took me weeks.' },
   { id: 'knight-take', part: 'Knight', kind: 'collect', board: '8/8/8/4p3/8/5p2/5PPP/6N1', pick: 'g1', title: 'Jump out and take both', text: 'A knight can jump over anything.', done: 'No other piece can jump.' },
   { id: 'pawn', part: 'Pawn', kind: 'collect', board: '8/8/8/8/8/8/4P3/8', stars: ['e5'], pick: 'e2', title: 'The pawn walks forward', text: 'One step, or two on its very first move.', done: 'Pawns never go back. Very brave of us.' },
-  { id: 'pawn-take', part: 'Pawn', kind: 'collect', board: '8/8/5p2/3pp3/3P4/8/8/8', pick: 'd4', want: ['e5', 'f6'], title: 'Pawns take slanted', text: 'Take two pawns, one after the other.', done: 'Forward to walk, slanted to take. A piece right in front blocks it.' },
+  { id: 'pawn-take', part: 'Pawn', kind: 'collect', board: '8/8/5p2/3pp3/3P4/8/8/8', pick: 'd4', want: ['e5', 'f6'], title: 'Pawns take diagonally', text: 'Take two pawns, one after the other.', done: 'Forward to walk, diagonally to take. A piece right in front blocks it.' },
   { id: 'king', part: 'King', kind: 'collect', board: '8/8/8/4r3/8/5K2/8/8', pick: 'f3', title: 'The king takes one step', text: "Sneak up and take the rook. Striped squares aren't safe.", done: 'If your king is trapped, you lose the game. So it never steps into an attack.' },
   { id: 'safe', part: 'Look first', kind: 'safe', board: '8/8/4p3/3p3p/8/8/8/3Q4', want: ['h5'], title: 'Take the free pawn', text: 'One of them has a guard that would take your queen.', done: 'Look for a guard before you take.' },
   { id: 'check', part: 'Check', kind: 'check', board: '4k3/8/8/8/8/1R6/5PPP/6K1', title: 'Attack the king', text: 'That is called check. Line your rook up with the black king.', done: 'Check! Now they have to save their king.' },
@@ -51,8 +51,8 @@ export const STEPS = [
 export const PARTS = [...new Set(STEPS.map(({ part }) => part))];
 
 const HOW = {
-  [PAWN]: 'A pawn walks straight ahead and takes slanted.', [KNIGHT]: 'A knight goes two steps straight, then one to the side.', [BISHOP]: 'A bishop only goes slanted.',
-  [ROOK]: 'A rook only goes straight, never slanted.', [QUEEN]: 'A queen goes straight or slanted, in one line.', [KING]: 'A king goes just one step.',
+  [PAWN]: 'A pawn walks straight ahead and takes diagonally.', [KNIGHT]: 'A knight goes two steps straight, then one to the side.', [BISHOP]: 'A bishop only goes diagonally.',
+  [ROOK]: 'A rook only goes straight, never diagonally.', [QUEEN]: 'A queen goes straight or diagonally, in one line.', [KING]: 'A king goes just one step.',
 };
 const typeOn = (pos, q) => pos.board[q] & 7;
 const isBlack = (pos, q) => pos.board[q] > 0 && pos.board[q] >> 3 === 1;
@@ -141,8 +141,8 @@ export class LessonTask {
 
   // Why the piece on `from` can't go to `to`, without naming any square. squares and arrows point at the reason.
   refuse(from, to) {
-    const { pos } = this, king = pos.kings[0], none = { squares: [], arrows: [] };
-    if (from < 0) return pos.inCheck() && pos.board[to] && !isBlack(pos, to) ? { text: "That one can't help. Save your king first.", squares: [], arrows: pos.attackersOf(king, 1).map((q) => [q, king]) } : null;
+    const { pos } = this, none = { squares: [], arrows: [] };
+    if (from < 0) return pos.inCheck() && pos.board[to] && !isBlack(pos, to) ? { text: "That one can't help. Save your king first.", squares: pos.attackersOf(pos.kings[0], 1), arrows: [] } : null; // the board already shows who gives check
     const type = typeOn(pos, from), list = [];
     pos.pseudoMoves(list);
     const m = list.find((x) => moveFrom(x) === from && moveTo(x) === to);
@@ -150,10 +150,10 @@ export class LessonTask {
       pos.make(m);
       const now = pos.kings[0], attackers = pos.attackersOf(now, 1);
       pos.undo();
-      return { text: type === KING ? "Your king can't go there. It would be attacked." : 'Your king would still be attacked.', squares: attackers, arrows: attackers.map((q) => [q, now]) };
+      return { text: type === KING ? "Your king can't go there. It would be attacked." : 'Your king would still be attacked.', squares: attackers, arrows: pos.inCheck() ? [] : attackers.map((q) => [q, now]) };
     }
     if (pos.board[to] && !isBlack(pos, to)) return { ...none, text: 'Your own piece is standing there.' };
-    if (type === PAWN && to === from + 16) return { ...none, text: "Something is right in front, so this pawn can't walk on. It takes slanted." };
+    if (type === PAWN && to === from + 16) return { ...none, text: "Something is right in front, so this pawn can't walk on. It takes diagonally." };
     return { ...none, text: isInLine(pos, from, to) ? "Something is in the way, and it can't jump." : HOW[type] };
   }
 }

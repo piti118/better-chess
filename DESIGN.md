@@ -41,7 +41,7 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 
 ## The faces
 
-Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the words: a pawn in a home-made horse costume, brave for about four seconds at a time, and learning like the player. Keep the floppy ear, the sewn-on eyes and the pawn's base in every drawing, because they make the outline Pon's own. The costume joins in: the ears stand up or drop, and the arms go up when something great happens. The **rival** is Baron Brick (`src/rival.js`), behind the far edge of the board: a castle the size of a teacup who thinks he is the biggest thing on the board. Keep the crown that is too big for him, the mustache and the gate that is his mouth. When he gloats, his tongue rolls out as a carpet. Easy, challenging and hard are the same Baron with more on: a flag, a cape, then horns and flames.
+Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the words: a pawn in a home-made horse costume, brave for about four seconds at a time, and learning like the player. Keep the floppy ear, the sewn-on eyes and the pawn's base in every drawing, because they make the outline Pon's own. The costume joins in: the ears stand up or drop, and the arms go up when something great happens. The **rival** is Baron Brick (`src/rival.js`), behind the far edge of the board: a castle the size of a teacup who thinks he is the biggest thing on the board. Keep the crown that is too big for him, the mustache and the gate that is his mouth. When he gloats, his tongue rolls out as a carpet. Easy, challenging and hard are the same Baron with more on: a flag, a cape, then horns and flames. In a gentle game he is half asleep.
 
 `src/feelings.js` decides both faces from the same moment, so they react as opposites:
 
@@ -94,6 +94,7 @@ These rules are older than the comic look, and they win:
 - While playing there is a way out, the board edge to edge, one thing to read, and a row of tools.
 - The coach is silent on ordinary moves.
 - Every criticism has a button that shows why on the board.
+- The first lesson never names a square: it points at the board. A star is where to go, dots are where the piece can go, stripes are where the king can't.
 
 New parts follow the same split. The "who is ahead" graph is an ink shape on a flat strip: black above the middle when you lead, red below it when they do. The reason for a move that isn't allowed is an ordinary balloon, not a shout.
 

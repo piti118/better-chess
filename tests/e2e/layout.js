@@ -149,6 +149,15 @@ const journeys = [
   async () => {
     const page = await newPage();
     await look(page, 'welcome');
+    const lesson = await newPage();
+    await tap(lesson, "I've never played. Teach me"); await look(lesson, 'lesson step');
+    await square(lesson, 'e3'); await lesson.locator('.panel').getByText('A rook only goes straight').waitFor(); await look(lesson, 'lesson refusal');
+    const skipTo = async (title) => { while (!await lesson.getByRole('heading', { name: title }).isVisible()) await tap(lesson, 'Skip'); };
+    await skipTo('Take the free pawn'); await square(lesson, 'd1'); await square(lesson, 'd5'); await lesson.getByRole('button', { name: 'Try again' }).waitFor(); await look(lesson, 'lesson wrong try'); await tap(lesson, 'Try again');
+    await skipTo('Checkmate with the queen'); await square(lesson, 'h6'); await square(lesson, 'g7'); await lesson.getByRole('button', { name: 'Next' }).waitFor(); await look(lesson, 'lesson checkmate'); await tap(lesson, 'Next');
+    await skipTo('You can play chess!'); await look(lesson, 'lesson end'); await tap(lesson, 'Play a gentle game'); await lesson.locator('.tip').waitFor(); await look(lesson, 'first game');
+    await lesson.getByRole('button', { name: 'Leave' }).click(); await look(lesson, 'set up a gentle game');
+    await tap(lesson, 'Practice'); await tap(lesson, 'Open the lesson'); await look(lesson, 'lesson parts');
     await tap(page, 'Take the placement test'); await look(page, 'placement');
     for (let i = 0; i < 10; i++) await tap(page, "I don't know");
     await page.getByRole('button', { name: 'Start playing' }).or(page.getByRole('button', { name: 'Set up a game' })).first().waitFor(); await look(page, 'placement result');
@@ -187,7 +196,7 @@ const journeys = [
   },
   async () => {
     const page = await newPage();
-    await tap(page, 'I know the rules'); await look(page, 'set up a game');
+    await tap(page, 'I know the rules'); assert.deepEqual(await page.locator('.choice').first().locator('strong').allInnerTexts(), ['Easy', 'Challenging', 'Hard']); await look(page, 'set up a game');
     await tap(page, 'Practice'); await look(page, 'practice');
     await tap(page, "Start today's puzzles"); await page.locator('.sq.mine').first().waitFor(); await look(page, 'puzzle');
     for (let i = 1; i <= 5; i++) { await tap(page, 'Show me'); await page.getByRole('heading', { name: 'Here it is' }).waitFor(); if (i === 1) await look(page, 'puzzle answer'); await tap(page, i < 5 ? 'Next' : 'Finish'); }

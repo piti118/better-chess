@@ -72,7 +72,7 @@ test('each way out of check is the only one that is taught there', () => {
 
 test('refused moves say how the piece moves', () => {
   const no = (id, from, to) => at(id).refuse(parseSquare(from), parseSquare(to)).text;
-  assert.match(no('rook', 'd2', 'e3'), /never slanted/);
+  assert.match(no('rook', 'd2', 'e3'), /never diagonally/);
   assert.match(no('rook-take', 'c2', 'c8'), /in the way/);
   assert.match(no('pawn-take', 'd4', 'd5'), /right in front/);
   assert.match(no('king', 'f3', 'e3'), /attacked/);
