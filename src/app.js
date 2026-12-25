@@ -122,7 +122,7 @@ export function startApp({ root, workerSource, offline }) {
     fill(panel, [screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements]); // a notice never interrupts a game
     if (screen.leave) panel.querySelector('.actions')?.append(readMore);
     showReadMore();
-    if (sheet.open) fill(more, screen.more());
+    if (sheet.open && isMoreOpen) fill(more, screen.more());
   }
   // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
   function fill(parent, elements) {
@@ -130,7 +130,14 @@ export function startApp({ root, workerSource, offline }) {
     replaceChanged(parent, elements.flat(3).filter(Boolean));
     if (focusText) [...parent.querySelectorAll('button')].find((b) => b.textContent === focusText)?.focus({ preventScroll: true });
   }
-  const moreButton = () => tool('more', 'More', () => { fill(more, screen.more()); sheet.showModal(); sheet.scrollTop = 0; });
+  let isMoreOpen = false; // the sheet shows More, which follows the game, or a question, which stays put until it is answered
+  function openSheet(label, elements) {
+    isMoreOpen = label === 'More'; sheet.setAttribute('aria-label', label);
+    fill(more, elements);
+    if (!sheet.open) sheet.showModal();
+    sheet.scrollTop = 0;
+  }
+  const moreButton = () => tool('more', 'More', () => openSheet('More', screen.more()));
   const soundChoice = () => button(store.data.sound ? 'Turn sound off' : 'Turn sound on', () => { soundButton.click(); draw(); });
   // The buttons for the next step. They stay in view when the text above them is long.
   const actions = (...buttons) => h('div', { class: 'row actions' }, buttons);
@@ -336,7 +343,7 @@ export function startApp({ root, workerSource, offline }) {
     let check = null, isOver = false, looking = false; // looking: a line about the last move is on the board, the game waits behind it
     const me = {
       tab: 'play', side: game.side, close: () => line?.stop(), idle: () => pos.turn === game.side && !isOver && !looking && !answer && !check && hint < 0 && !sheet.open,
-      leave: () => open(isOver ? summaryScreen(game) : setupScreen()), resign: () => finish(0, 'you resigned'),
+      leave: () => (isOver ? open(summaryScreen(game)) : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())), resign: () => finish(0, 'you resigned'),
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
         pos, last, flip: game.side === 1, danger: check?.found.mine.map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: play,
@@ -361,6 +368,9 @@ export function startApp({ root, workerSource, offline }) {
           : h('div', { class: 'row' }, soundChoice(), button('Resign', () => { asking = true; draw(me); })),
       ],
     };
+    // The way out of a game that has started. Saving is one tap, giving up takes two, and a double tap on Resign lands on Keep playing.
+    const leaving = () => [h('h2', {}, 'Leave this game?'), button('Save it for later', () => open(setupScreen()), 'main wide'),
+      button('Resign', () => openSheet('Resign?', [h('h2', {}, 'Resign?'), h('p', {}, 'This ends the game as a loss. Then we can go over it together.'), button('Yes, resign', me.resign, 'wide'), button('Keep playing', () => sheet.close(), 'main wide')]), 'wide')];
     // Ordinary moves pass without a word. The reason for them is still under More.
     const speaksUp = () => isSpecial(note.review) || isBad(note.review) || note.followed || following;
     function lastWords() {
