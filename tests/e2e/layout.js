@@ -102,7 +102,7 @@ async function newPage() {
   await page.goto(APP);
   await page.evaluate((name) => localStorage.setItem('better-chess', JSON.stringify({ version: 1, look: name })), wanted);
   await page.reload();
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.look), wanted);
+  assert.equal(await page.evaluate(() => { const { look, colors } = document.documentElement.dataset; return colors ?? look; }), wanted);
   return page;
 }
 // A page on the given position, with the player to move.
