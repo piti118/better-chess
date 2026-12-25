@@ -1,0 +1,27 @@
+// The sounds of the comic look. The louder the moment, the bigger the sound: a move is a pen tap, checkmate is a full page.
+// Notes and knocks are written as in sound.js. A brush is a swish of air or a pen stroke:
+// [start in seconds, length, loudness, frequency, frequency it slides to].
+export const COMIC_SOUNDS = {
+  move: { knocks: [[0.02, 300, 0.3]], brushes: [[0, 0.05, 0.05, 2600, 1400]] },
+  capture: { knocks: [[0.03, 210, 0.6]], notes: [[0.03, 170, 0.13, 0.26, 'sine', 55]], brushes: [[0, 0.06, 0.12, 900, 2600]] },
+  check: { knocks: [[0, 260, 0.4]], notes: [[0.04, 740, 0.09, 0.11, 'brass'], [0.13, 1109, 0.2, 0.11, 'brass']] },
+  promotion: { knocks: [[0, 260, 0.4]], notes: [[0.04, 523, 0.08, 0.09, 'brass'], [0.11, 659, 0.08, 0.09, 'brass'], [0.18, 784, 0.08, 0.09, 'brass'], [0.25, 1047, 0.32, 0.12, 'brass']] },
+  // A sparkle for something good, a sinking chord for something bad.
+  right: { notes: [[0, 1047, 0.09, 0.119, 'triangle'], [0.05, 1319, 0.09, 0.119, 'triangle'], [0.1, 1568, 0.09, 0.136, 'triangle'], [0.15, 2093, 0.3, 0.153, 'triangle']] },
+  wrong: { knocks: [[0, 90, 0.35]], notes: [[0, 208, 0.42, 0.083, 'brass', 185], [0, 294, 0.42, 0.06, 'brass', 262], [0, 104, 0.45, 0.12, 'triangle', 92]] },
+  win: { notes: [[0, 523, 0.1, 0.135, 'brass'], [0.12, 523, 0.1, 0.135, 'brass'], [0.24, 784, 0.5, 0.162, 'brass'], [0.24, 659, 0.5, 0.108, 'brass'], [0.24, 1047, 0.5, 0.095, 'brass']] },
+  lose: { notes: [[0, 392, 0.2, 0.17, 'brass', 370], [0.22, 349, 0.2, 0.17, 'brass', 330], [0.44, 294, 0.6, 0.187, 'brass', 247]] },
+  draw: { notes: [[0, 440, 0.12, 0.171, 'brass'], [0.16, 440, 0.3, 0.171, 'brass']] },
+  // The checkmate scene, one sound for each step.
+  slam: { knocks: [[0, 100, 0.9], [0.03, 70, 0.8]], notes: [[0, 150, 0.5, 0.42, 'sine', 34]], brushes: [[0, 0.3, 0.3, 1800, 160]] },
+  beam: { notes: [[0, 180, 0.2, 0.14, 'brass', 1500]], brushes: [[0, 0.2, 0.352, 500, 5200]] },
+  shut: { brushes: [[0, 0.06, 0.528, 3600, 1500], [0.07, 0.06, 0.528, 3000, 1200]] },
+  fall: { knocks: [[0, 130, 0.7], [0.12, 110, 0.35]], notes: [[0, 150, 0.22, 0.26, 'sine', 50]] },
+  triumph: {
+    knocks: [[0, 80, 0.7]],
+    notes: [[0, 392, 0.12, 0.1, 'brass'], [0, 523, 0.12, 0.09, 'brass'], [0.16, 392, 0.1, 0.09, 'brass'], [0.16, 523, 0.1, 0.08, 'brass'],
+      [0.3, 523, 1.1, 0.1, 'brass'], [0.3, 659, 1.1, 0.09, 'brass'], [0.3, 784, 1.1, 0.1, 'brass'], [0.3, 1047, 1.2, 0.09, 'brass'], [0.3, 65, 0.7, 0.24, 'sine', 48]],
+    brushes: [[0.3, 0.9, 0.09, 7000, 4500]],
+  },
+  defeat: { knocks: [[0, 70, 0.7]], notes: [[0, 147, 1.1, 0.12, 'brass', 139], [0, 208, 1.1, 0.09, 'brass', 196], [0, 294, 1, 0.06, 'brass', 277], [0.05, 62, 1.1, 0.26, 'sine', 41]] },
+};

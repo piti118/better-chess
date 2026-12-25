@@ -61,6 +61,20 @@ It only takes space that is left over. Words and buttons come first, so on a sma
 - Checkmate gets the splash page, about 3 seconds. A tap skips it.
 - Nothing flashes, and nothing loops. With reduced motion everything is still.
 
+## Sound
+
+Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` has the comic set, and Classic keeps its own in `src/sound.js`.
+
+- An ordinary move is a pen tap: the shortest sound there is, under a tenth of a second.
+- A capture is a small punch. Check and promotion get a short brass call.
+- Good news sparkles upward, bad news sinks.
+- Only checkmate gets the big sounds: a slam, a swish, pen strokes for each way out, then a fanfare or a dark chord.
+- Every sound goes with something visible, so nothing is lost with the sound off.
+
+## App icon
+
+The coach's calm face in Clear sky colors on the banner rays. `node tools/make-icons.js` draws it from `src/cast.js`, so run that when the face changes.
+
 ## Calm comes first
 
 These rules are older than the comic look, and they win:
@@ -76,7 +90,7 @@ New parts follow the same split. The "who is ahead" graph is an ink shape on a f
 `src/looks.js` lists the looks, and a player picks one under Progress. For new colors, add a set to `src/comic-colors.css`, an entry with `colors` in `LOOKS`, and its name in `LOOK_NAMES` in `src/store.js`. A look with other shapes needs:
 
 1. A stylesheet scoped to `:root[data-look=style]`, added in `tools/build.js`.
-2. An entry in `LOOKS`, and its name in `LOOK_NAMES` in `src/store.js`.
+2. An entry in `LOOKS` with its sounds, and its name in `LOOK_NAMES` in `src/store.js`.
 3. A scene that extends `MateScene`, if big moments move differently.
 
 Then run `node tests/e2e/layout.js name`.

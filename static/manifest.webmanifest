@@ -6,8 +6,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#cfe8f7",
-  "theme_color": "#cfe8f7",
+  "background_color": "#d3eeff",
+  "theme_color": "#d3eeff",
   "categories": ["games", "education"],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

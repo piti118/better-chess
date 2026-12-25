@@ -31,3 +31,12 @@ test('every color set has values for both day and night', () => {
     for (const token of ['sky', 'light', 'dark', 'field']) assert.match(values, new RegExp(`--${token}:light-dark\\(`), `${name} --${token}`);
   }
 });
+
+test('every look has every sound, and an ordinary move is the shortest and softest', () => {
+  const code = ['app.js', 'drama.js', 'comic-scene.js'].map((file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')).join('\n');
+  const played = new Set([...code.matchAll(/sound\.play\(([^)]*)\)/g)].flatMap(([, args]) => [...args.matchAll(/'(\w+)'/g)].map((m) => m[1])));
+  for (const { name, sounds } of Object.values(LOOKS)) for (const wanted of [...played, ...Object.keys(LOOKS.classic.sounds)]) assert.ok(sounds[wanted], `${name} has no ${wanted}`);
+  const { move, ...others } = LOOKS.sky.sounds;
+  const length = ({ notes = [], knocks = [], brushes = [] }) => Math.max(...notes.map(([at, , long]) => at + long), ...knocks.map(([at]) => at + 0.09), ...brushes.map(([at, long]) => at + long));
+  for (const other of Object.values(others)) assert.ok(length(move) < length(other));
+});

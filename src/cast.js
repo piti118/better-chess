@@ -31,12 +31,14 @@ const EXTRA = {
 export const MOODS = Object.keys(FACES);
 export const moodOf = (verdict) => (['mistake', 'blunder'].includes(verdict) ? 'shock' : ['great', 'brilliant'].includes(verdict) ? 'spark' : 'calm');
 
+export const drawFace = (mood) => `<svg viewBox="0 0 240 240"><defs><pattern id="tone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.500" cy="2.500" r="1.350"/></pattern></defs>${HEAD}${FACES[mood]}${EXTRA[mood] ?? ''}</svg>`;
+
 export class Cast {
   constructor() { this.el = h('div', { class: 'cast', 'aria-hidden': 'true' }); }
   show(mood) {
     if (mood !== this.mood) {
       this.mood = mood; this.el.className = `cast mood-${mood}`;
-      this.el.innerHTML = `<svg viewBox="0 0 240 240"><defs><pattern id="tone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.500" cy="2.500" r="1.350"/></pattern></defs>${HEAD}${FACES[mood]}${EXTRA[mood] ?? ''}</svg><i class="tail"></i>`;
+      this.el.innerHTML = `${drawFace(mood)}<i class="tail"></i>`;
     }
     return this.el;
   }

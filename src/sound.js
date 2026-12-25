@@ -1,7 +1,7 @@
 // Sound effects made on the spot with Web Audio: no files to load, so they work offline.
 const MIN_GAP = 0.07; // seconds; keeps fast scrubbing from turning into noise
 
-// Each note: [start in seconds, frequency, length, loudness, wave, frequency it slides to].
+// The sounds of the Classic look. Each note: [start in seconds, frequency, length, loudness, wave, frequency it slides to].
 const TUNES = {
   check: [[0, 660, 0.12, 0.16, 'triangle'], [0.09, 880, 0.16, 0.16, 'triangle']],
   right: [[0, 523, 0.14, 0.15, 'triangle'], [0.1, 784, 0.24, 0.15, 'triangle']],
@@ -20,9 +20,11 @@ const TUNES = {
 };
 // Wooden knocks: [start, pitch of the body, loudness].
 const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]], slam: [[0, 110, 1], [0.03, 80, 0.9]], fall: [[0, 150, 0.7], [0.12, 130, 0.35]] };
+export const CLASSIC_SOUNDS = Object.fromEntries(Object.keys({ ...TUNES, ...KNOCKS }).map((name) => [name, { notes: TUNES[name], knocks: KNOCKS[name] }]));
 
 export class Sound {
-  constructor(isOn) { this.isOn = isOn; this.context = null; this.last = -1; }
+  // `sounds` gives the set to play from, so it can change with the look.
+  constructor(isOn, sounds) { Object.assign(this, { isOn, sounds, context: null, last: -1 }); }
 
   // Browsers allow sound only after a tap or key press, so call this from one.
   unlock() {
@@ -36,23 +38,51 @@ export class Sound {
   play(name) {
     const { context } = this;
     if (!context || context.state !== 'running' || !this.isOn()) return;
-    const now = context.currentTime;
-    if (name in KNOCKS && now - this.last < MIN_GAP) return;
+    const now = context.currentTime, { notes = [], knocks = [], brushes = [] } = this.sounds()[name];
+    if (knocks.length && now - this.last < MIN_GAP) return;
     this.last = now;
-    for (const [at, pitch, loud] of KNOCKS[name] ?? []) this.knock(now + at, pitch, loud);
-    for (const [at, pitch, length, loud, wave, endPitch] of TUNES[name] ?? []) this.tone(now + at, pitch, length, loud, wave, endPitch);
+    for (const [at, pitch, loud] of knocks) this.knock(now + at, pitch, loud);
+    for (const [at, pitch, length, loud, wave, endPitch] of notes) this.tone(now + at, pitch, length, loud, wave, endPitch);
+    for (const [at, length, loud, pitch, endPitch] of brushes) this.brush(now + at, length, loud, pitch, endPitch);
   }
 
   tone(start, pitch, length, loud, wave, endPitch = pitch) {
     const { context } = this, voice = context.createOscillator(), level = context.createGain();
-    voice.type = wave;
+    voice.type = wave === 'brass' ? 'sawtooth' : wave;
     voice.frequency.setValueAtTime(pitch, start);
     voice.frequency.exponentialRampToValueAtTime(endPitch, start + length);
     level.gain.setValueAtTime(0.0001, start);
     level.gain.exponentialRampToValueAtTime(loud, start + 0.006);
     level.gain.exponentialRampToValueAtTime(0.0001, start + length);
-    voice.connect(level).connect(context.destination);
+    level.connect(context.destination);
+    voice.connect(wave === 'brass' ? this.horn(level, start, pitch) : level);
     voice.start(start); voice.stop(start + length + 0.02);
+  }
+
+  // Brass opens up as it starts and then gets softer, like a horn.
+  horn(target, start, pitch) {
+    const filter = this.context.createBiquadFilter();
+    filter.type = 'lowpass'; filter.Q.value = 1.5;
+    filter.frequency.setValueAtTime(pitch * 1.5, start);
+    filter.frequency.exponentialRampToValueAtTime(pitch * 6, start + 0.05);
+    filter.frequency.exponentialRampToValueAtTime(pitch * 2, start + 0.4);
+    filter.connect(target);
+    return filter;
+  }
+
+  // Noise that slides from one pitch to another: a swish or a pen stroke.
+  brush(start, length, loud, pitch, endPitch) {
+    const { context } = this, air = context.createBufferSource(), filter = context.createBiquadFilter(), level = context.createGain();
+    this.air ??= this.makeNoise(1, 0);
+    air.buffer = this.air;
+    filter.type = 'bandpass'; filter.Q.value = 1.2;
+    filter.frequency.setValueAtTime(pitch, start);
+    filter.frequency.exponentialRampToValueAtTime(endPitch, start + length);
+    level.gain.setValueAtTime(0.0001, start);
+    level.gain.exponentialRampToValueAtTime(loud, start + Math.min(0.02, length / 3));
+    level.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    air.connect(filter).connect(level).connect(context.destination);
+    air.start(start); air.stop(start + length + 0.02);
   }
 
   // A short burst of soft noise for the tap, and a falling tone for the wooden body.
@@ -68,9 +98,10 @@ export class Sound {
     this.tone(start, pitch, 0.09, loud * 0.7, 'sine', pitch * 0.6);
   }
 
-  makeNoise() {
-    const { context } = this, length = Math.floor(context.sampleRate * 0.04), buffer = context.createBuffer(1, length, context.sampleRate), data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4;
+  // `fade`: how fast it dies away, 0 for never.
+  makeNoise(seconds = 0.04, fade = 4) {
+    const { context } = this, length = Math.floor(context.sampleRate * seconds), buffer = context.createBuffer(1, length, context.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** fade;
     return buffer;
   }
 }

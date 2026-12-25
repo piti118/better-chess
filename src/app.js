@@ -7,7 +7,7 @@ import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { gameGraph, chancesOf } from './graph.js';
 import { CapturedRow } from './captured.js';
 import { reducedMotion } from './drama.js';
-import { LOOKS, wearLook, playMate, playAccent } from './looks.js';
+import { LOOKS, wearLook, playMate, playAccent, lookSounds } from './looks.js';
 import { Cast, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, squareName, parseSquare } from './chess.js';
@@ -29,7 +29,7 @@ const EASY_CHECKS = 3; // danger checks that show the answer straight away, befo
 export function startApp({ root, workerSource, offline }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
-  const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound), cast = new Cast();
+  const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast();
   wearLook(store.data.look);
   for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
   board.onShown = (pos, m) => {
