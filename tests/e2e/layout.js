@@ -8,6 +8,8 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { once } from 'node:events';
+import { server } from '../../tools/serve.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = dirname(fileURLToPath(import.meta.url)), [,, wanted = 'sky', shots] = process.argv;
@@ -175,11 +177,11 @@ async function look(page, screen) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
-async function newPage() {
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })).newPage();
+async function newPage({ url = APP, ...options } = {}) {
+  const page = await (await browser.newContext({ ...options, viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })).newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror', (e) => problems.set(e.stack, []));
-  await page.goto(APP);
+  await page.goto(url);
   await page.evaluate((name) => localStorage.setItem('better-chess', JSON.stringify({ version: 1, look: name })), wanted);
   await page.reload();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.colors), LOOKS[wanted].colors);
@@ -200,7 +202,28 @@ async function playing(fen, coach = 'full', side = 0) {
   return page;
 }
 
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+server.listen(0, '127.0.0.1'); await once(server, 'listening');
+const site = `http://localhost:${server.address().port}/`;
+
 const journeys = [
+  async () => {
+    // What is about installing only shows on a real address, and depends on what the browser says it is.
+    const page = await newPage({ url: site, userAgent: `${IPHONE} Version/27.0 Mobile/15E148 Safari/604.1`, locale: 'ja-JP' });
+    await look(page, 'welcome on a phone'); await tap(page, 'I know the rules');
+    await tap(page, 'Progress'); await look(page, 'progress on a phone'); await tap(page, 'Show me how'); await tap(page, 'Copy my games'); await page.locator('.guide .notice').waitFor(); await look(page, 'install guide');
+    await page.evaluate((startFen) => {
+      const d = JSON.parse(localStorage.getItem('better-chess'));
+      d.games = [{ id: 'g', date: 1, startFen, moves: ['e2e4', 'e7e5'], side: 0, kind: 'play', feel: 'easy', opponent: 300, title: '', result: 0, reason: 'you resigned', takebacks: 0, counted: true, scores: null }];
+      localStorage.setItem('better-chess', JSON.stringify(d));
+    }, START);
+    await page.reload(); await page.getByRole('button', { name: 'Not now' }).waitFor(); await look(page, 'set up on a phone');
+    const line = await newPage({ url: site, userAgent: `${IPHONE} Mobile/15E148 Safari Line/15.1.0` });
+    await tap(line, 'Show me how'); await look(line, 'inside another app');
+    const app = await (await browser.newContext({ userAgent: `${IPHONE} Mobile/15E148` })).newPage();
+    await app.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    await app.goto(site); await look(app, 'installed, first time'); await tap(app, 'Bring my games'); await look(app, 'bring games');
+  },
   async () => {
     const page = await newPage();
     await tap(page, 'I know the rules');
@@ -321,6 +344,6 @@ const journeys = [
 // Two at a time, longest first: more would slow the engine down.
 const queue = journeys.reverse();
 await Promise.all([0, 1].map(async () => { while (queue.length) await queue.shift()(); }));
-await browser.close();
+await browser.close(); server.closeAllConnections(); server.close();
 assert.equal(problems.size, 0, `\n${[...problems].map(([text, sizes]) => `${text} (${sizes.join(', ')})`).join('\n')}`);
 console.log(`Layout, ${wanted} look: nothing is cut off on ${screens} screens at ${SIZES.length} window sizes, and all of it can be read in ${ALL_LOOKS.length} looks, day and night`);

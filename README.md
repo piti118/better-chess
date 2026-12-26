@@ -3,7 +3,7 @@
 A chess app for beginners that plays, reviews and explains entirely on the device. No server, no accounts, no dependencies.
 
 - `dist/better-chess.html` (after `npm run build`): the whole app in one file. Open it in a browser, with or without internet.
-- `dist/pwa/`: the installable web app, published from `main` to GitHub Pages. Open it once, then add it to the home screen.
+- `dist/pwa/`: the installable web app, published from `main` to GitHub Pages. The app shows how to add it to the home screen of the phone it is opened on.
 
 ## Commands
 
@@ -19,6 +19,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/resign.js    # giving up offers another game or a review, and counts exactly once
     node tests/e2e/walk.js      # every highlight of a game fits on a phone without scrolling
     node tests/e2e/players.js   # two people on one phone keep their progress apart, and deleting and backups do only what they say
+    node tests/e2e/install.js   # every phone gets the install steps that fit it, and games move into the installed app
     node tests/e2e/taken.js     # taken pieces fly to the pile, and the last one can be seen again
 
 ## How it fits together
@@ -36,6 +37,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/first-tips.js` | Rules the lesson leaves out, told in a game when they matter |
 | `src/store.js` | Saved progress of each player, backup and restore. The first player's progress stays under the key from before there were players |
 | `src/players.js`, `src/player-faces.js`, `src/player-screens.js` | The people who share a device: the list, their faces, and the screens to switch, add, change and delete |
+| `src/install.js`, `src/install-pictures.js`, `src/install-screens.js` | Which browser this is, the steps to install there with their pictures, and carrying games into the installed app |
 | `src/app.js`, `src/board.js`, `src/line.js` | Screens |
 | `src/graph.js` | The graph of who was ahead, and the way through the game |
 | `src/mate.js` | Exact answers from the legal moves: is it stalemate, is there a checkmate in one or two |

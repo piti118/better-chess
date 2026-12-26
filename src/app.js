@@ -24,6 +24,7 @@ import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, opponen
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
 import { Store, readBackup, freshGame } from './store.js';
 import { playerScreens, facePicture } from './player-screens.js';
+import { installScreens } from './install-screens.js';
 import { GENTLE } from './opponent.js';
 import { lessonScreens } from './lesson-screen.js';
 import { firstTip } from './first-tips.js';
@@ -39,7 +40,7 @@ const UPSET_PAUSE_MS = 1300, FACE_HEIGHT = 58; // time to read what an upset riv
 const JUST_ARRIVED_MS = 500; // a tap this soon after the moves stopped was still aimed at "Skip ahead"
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
-export function startApp({ root, workerSource, offline }) {
+export function startApp({ root, workerSource, offline, installer }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, removeItem: () => {}, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
@@ -420,6 +421,27 @@ export function startApp({ root, workerSource, offline }) {
   // ---------- who is playing ----------
   const home = () => (store.data.current ? playScreen(store.data.current) : setupScreen());
   const people = playerScreens({ store, open, draw, playAs, welcome, ask, closeSheet: () => sheet.close(), say: (x) => say(x) });
+  // Puts in a backup, from a file or pasted. Returns what went wrong, or nothing.
+  // `isWarned` says the player was already told that it replaces what is here.
+  function restoreText(text, isWarned = false) {
+    let backup;
+    try { backup = readBackup(text); } catch (e) { return e instanceof SyntaxError ? 'That is not a Better Chess backup.' : e.message; }
+    const done = () => { sheet.close(); welcome(); open(progressScreen()); say('Backup restored'); };
+    const { players } = backup, [{ data }] = players;
+    if (store.isShared || players.length > 1) { people.askRestore(backup, done); return ''; }
+    const replace = () => {
+      if (store.replaceMine(data)) done();
+      else ask('It does not fit', [h('p', {}, "This device won't let the app save, so this is only here until you close the app."), button('Close', done, 'main wide')]);
+    };
+    // One player here and one in the backup: there is nothing to choose, unless it would wipe out something unannounced.
+    if (isWarned || store.isEmpty) { replace(); return ''; }
+    const count = (n) => `${n} ${n === 1 ? 'game' : 'games'}`;
+    ask('Replace what is here?', [
+      h('p', {}, `You are bringing in ${count(data.games.length)}. This app has ${count(store.data.games.length)} and its own level. They can't be put together, so one takes the place of the other.`),
+      button('Keep what is here', () => sheet.close(), 'main wide'), button('Replace it', replace, 'wide')]);
+    return '';
+  }
+  const install = installScreens({ store, installer, open, draw, restoreText, isOpen: (x) => isOpen(x), say: (x) => say(x) });
   // Puts on what the current player picked, and finishes what they left.
   function welcome() { wearLook(store.data.look); showSound(); countLeftovers(); }
   function playAs(id) {
@@ -454,6 +476,7 @@ export function startApp({ root, workerSource, offline }) {
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
       panel: () => (!data.player ? [
         h('h2', {}, 'Have you played chess?'),
+        install.welcomeRow(() => open(setupScreen())),
         button(lessons.isStarted() ? 'Carry on with the lesson' : "I've never played. Teach me", learn, 'main wide'),
         h('p', {}, `If you know the moves, a short test finds your first opponent: ${PLACEMENT_LENGTH} positions, find the best move in each.`),
         button('Take the placement test', () => open(placementScreen()), 'wide'),
@@ -467,6 +490,7 @@ export function startApp({ root, workerSource, offline }) {
         coachChoice(pick('coach')),
         actions(button(asMe('Play') ?? 'Start playing', startGame, 'main wide')),
         h('p', { class: 'quiet' }, data.player.games < 5 ? 'The computer is still learning your level. The first few games may feel too easy or too hard.' : 'The computer follows your level as you get better.'),
+        install.playRow(() => open(setupScreen())),
         h('p', { class: 'offline' }, offline.text()),
       ]),
     };
@@ -1296,14 +1320,11 @@ export function startApp({ root, workerSource, offline }) {
         const [picked] = file.files;
         if (!picked) return;
         if (picked.size > 12e6) throw new Error('That file is too big to be a backup.');
-        const backup = readBackup(await picked.text());
-        const done = () => { welcome(); open(progressScreen()); say('Backup restored'); };
+        const text = await picked.text();
         file.value = ''; // so the same file can be picked again
-        // One player here and one in the file: there is nothing to choose.
-        if (store.isShared || backup.players.length > 1) people.askRestore(backup, done);
-        else if (store.replaceMine(backup.players[0].data)) done();
-        else throw new Error("This device won't let the app save, so the backup is only here until you close the app.");
-      } catch (e) { message = e instanceof SyntaxError ? 'That file is not a Better Chess backup.' : e.message; draw(); }
+        const problem = restoreText(text, true);
+        if (problem) throw new Error(problem);
+      } catch (e) { message = e.message; draw(); }
     } });
     const download = () => {
       const link = h('a', { href: URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), download: `better-chess-backup-${new Date().toLocaleDateString('sv')}.json` });
@@ -1322,6 +1343,7 @@ export function startApp({ root, workerSource, offline }) {
         h('section', { class: 'habit' }, h('h3', {}, 'Is your level off?'), h('p', {}, `Someone else playing as you can do that. The test sets your level again in ${PLACEMENT_LENGTH} positions, and you keep your games.`),
           button('Take the placement test', () => open(placementScreen('Progress')))),
         choice('Look', Object.entries(LOOKS).map(([key, { name, note }]) => [key, name, note]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
+        install.progressPart(() => open(progressScreen())),
         h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, `Everything is saved on this device only. Clearing your browser data erases it, so save a backup file now and then.${store.isShared ? ' The file holds all players.' : ''}`),
           h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = store.isShared ? 'Choose the file. You decide what to do with it before anything changes.' : 'Restoring replaces what is on this device. Choose the file to go ahead.', draw()))),
           message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file),
@@ -1339,6 +1361,7 @@ export function startApp({ root, workerSource, offline }) {
   }
 
   offline.isIdle = () => screen?.idle?.() === true;
+  installer.onChange(() => { if (screen?.plain && !sheet.open) draw(); });
   offline.onChange(() => { if (['play', 'progress'].includes(screen?.tab)) draw(); });
   const wasHere = () => { if (!screen.isAsking) store.touch(); };
   addEventListener('pagehide', wasHere);

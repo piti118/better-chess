@@ -196,5 +196,12 @@ header h1{flex:none;white-space:nowrap}
 .sheet,.btn.wide,.notice{overflow-wrap:anywhere}
 label[for=player-name]{font-weight:700;margin-bottom:-8px}
 
+/* The install guide. Its pictures show a phone, so they stay light at night, like everything drawn on paper. */
+.guide{list-style:none;display:grid;gap:18px;counter-reset:step}.guide li{counter-increment:step;display:grid;gap:8px;position:relative;padding-left:40px}
+.guide li::before{content:counter(step);position:absolute;left:0;top:-2px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--key);color:var(--on-key);font-weight:700;font-size:15px}
+.step-picture{--pic-ink:var(--pen,#14293b);display:block;width:100%;max-width:340px;border:2.5px solid var(--pic-ink);background:#dfe6ea;font:500 15px system-ui,sans-serif}
+.step-picture{.bar{fill:#fff;stroke:#9aa7af;stroke-width:1.5}.frame{fill:none;stroke:var(--pic-ink);stroke-width:2}.sign{fill:none;stroke:#26343d;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.dot,text{fill:#26343d}.faint{stroke:#c3ccd2;stroke-width:8;stroke-linecap:round}.mid{text-anchor:middle}.small{font-size:13px}.strong{font-weight:700}.on{fill:#34a853}.knob{fill:#fff}.look-here{fill:none;stroke:var(--blood,#c93a1b);stroke-width:4.5}}
+.today.install{display:grid;justify-content:stretch}
+
 /* Parts that only some looks use. */
 .cast,.rival,.form,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}

@@ -124,6 +124,13 @@ New parts follow the same split. The "who is ahead" graph has one bar for each m
 - A screen goes back to where it was opened from, and its tab stays lit: a game from the list under Progress is still Progress after its review.
 - A side step from the review doesn't repeat what the review explains already.
 
+## Installing
+
+- The guide shows one picture for each step, with a red ring around what to tap. The pictures look like the phone, not like the comic, because they have to be recognized.
+- It is offered before the first game, when there is nothing to carry over, and below the setup after the first game until someone says "Not now". It always stays under Progress, and never shows during a game or in the installed app.
+- On an iPhone, an iPad and in Safari on a Mac the installed app can't see what was saved in the browser. The guide says so by starting with "Copy my games". Copying takes nothing away, and pasting asks before it replaces anything.
+- Safari moves its buttons between versions. The steps for each are in `src/install.js`; check them after every new iOS.
+
 ## Adding a look
 
 `src/looks.js` lists the looks, and a player picks one under Progress. For new colors, add a set to `src/comic-colors.css`, an entry with `colors` in `LOOKS`, and its name in `LOOK_NAMES` in `src/store.js`. A look with other shapes needs:

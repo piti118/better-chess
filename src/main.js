@@ -1,4 +1,5 @@
 import { startApp } from './app.js';
+import { findPlace, Installer } from './install.js';
 
 const myVersion = document.querySelector('meta[name=version]')?.content;
 
@@ -53,5 +54,9 @@ async function prepareOffline() {
   } catch { offline.set('failed'); }
 }
 
-startApp({ root: document.getElementById('app'), workerSource: document.getElementById('worker').textContent, offline });
+const installer = new Installer(findPlace({
+  userAgent: navigator.userAgent, touchPoints: navigator.maxTouchPoints, protocol: location.protocol,
+  isStandalone: navigator.standalone === true || matchMedia('(display-mode: standalone)').matches,
+}));
+startApp({ root: document.getElementById('app'), workerSource: document.getElementById('worker').textContent, offline, installer });
 prepareOffline();

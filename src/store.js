@@ -122,6 +122,8 @@ export class Store {
 
   // ---------- players ----------
   get me() { return this.players.find(({ id }) => id === this.id); }
+  // Nothing here that anyone could miss.
+  get isEmpty() { const { player, games, cards, current, lesson } = this.data; return !this.isShared && !player && !games.length && !cards.length && !current && !lesson.at && !lesson.isDone; }
   get isShared() { return this.players.length > 1; }
   get isFull() { return this.players.length >= MAX_PLAYERS; }
 
