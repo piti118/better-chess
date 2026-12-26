@@ -7,7 +7,7 @@ const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/\s+/g,
 // The faces nobody has yet. There are more faces than places, so there is always one left.
 export const freeFaces = (players) => FACE_NAMES.filter((face) => !players.some((player) => player.face === face));
 export const nextFace = (players) => freeFaces(players)[0];
-// Someone who types no name is called after their face. A second Fox becomes "Fox 2".
+// Someone who types no name is called after their face. A second Zuzu becomes "Zuzu 2".
 export function nameFor(typed, face, others) {
   const name = cleanName(typed) || faceName(face), isTaken = (x) => others.some((other) => other.name.toLowerCase() === x.toLowerCase());
   for (let n = 1; ; n++) {

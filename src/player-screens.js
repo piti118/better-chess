@@ -1,7 +1,7 @@
 // The screens for people who share a device: who is playing, and adding, changing or deleting a player.
 import { h, button } from './dom.js';
 import { Position } from './chess.js';
-import { drawPlayer, faceName } from './player-faces.js';
+import { drawPlayer, faceName, faceStory } from './player-faces.js';
 import { freeFaces, nextFace, nameFor, MAX_NAME, MAX_PLAYERS } from './players.js';
 
 const NO_ROOM = "This device won't let the app save, so nothing was changed.";
@@ -59,6 +59,7 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
         return [
           h('h2', {}, title), text ? h('p', {}, text) : null, error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
           h('div', { class: 'people faces', role: 'group', 'aria-label': 'Face' }, freeFaces(others).map((key) => h('button', { type: 'button', 'aria-pressed': String(key === face), 'aria-label': faceName(key), onclick: () => { face = key; draw(); } }, facePicture(key)))),
+          h('p', { class: 'story', 'aria-live': 'polite' }, faceStory(face)),
           h('label', { for: 'player-name' }, 'Name'), input,
           h('div', { class: 'row' }, button(label, save, 'main'), button('Cancel', back)),
           canDelete ? button(`Delete ${player.name}`, () => askDelete(player), 'wide') : null,

@@ -108,19 +108,25 @@ test('bad backups and lists are refused or cleaned', () => {
   for (const bad of [{ version: 2 }, { version: 2, players: [] }, { version: 2, players: [{ id: 'a', name: 'A' }] }, { version: 2, players: [{ id: '../x', data }] }, { version: 2, players: [{ id: 'a', data }, { id: 'a', data }] }]) assert.throws(() => readBackup(JSON.stringify(bad)), /not a Better Chess backup/);
   assert.throws(() => readBackup('hello'), SyntaxError);
   const { players, playing } = cleanPlayers({ players: [{ id: 'a', name: '  Ann   Lee ', face: 'fox' }, { id: 'b', name: 'ann lee', face: 'fox' }, { id: 'c', name: 7, face: 'constructor' }, null], playing: 'zz' });
-  assert.deepEqual(players.map(({ name }) => name), ['Ann Lee', 'ann lee 2', 'Owl']);
+  assert.deepEqual(players.map(({ name }) => name), ['Ann Lee', 'ann lee 2', 'Nod']);
   assert.equal(new Set(players.map(({ face }) => face)).size, 3);
   assert.equal(playing, 'a');
   assert.equal(cleanPlayers('x').players[0].id, FIRST);
 });
 
 test('names fit, are never empty and never the same', () => {
-  assert.equal(nameFor('   ', 'fox', []), 'Fox');
-  assert.equal(nameFor('', 'fox', [{ name: 'fox' }]), 'Fox 2');
+  assert.equal(nameFor('   ', 'fox', []), 'Zuzu');
+  assert.equal(nameFor('', 'fox', [{ name: 'zuzu' }]), 'Zuzu 2');
   const long = nameFor('a'.repeat(50), 'fox', []);
   assert.equal(long.length, MAX_NAME);
   const second = nameFor(long, 'fox', [{ name: long }]);
   assert.ok(second.length === MAX_NAME && second !== long);
+});
+
+test('the faces people picked before are still there', () => {
+  assert.deepEqual(FACE_NAMES, ['fox', 'frog', 'owl', 'bear', 'bunny', 'cat', 'dino', 'robot']);
+  const saved = [{ id: 'a', name: 'Fox', face: 'fox' }, { id: 'b', name: 'Bo', face: 'robot' }];
+  assert.deepEqual(cleanPlayers({ players: saved, playing: 'b' }).players, saved);
 });
 
 test('there is a face for everyone, and room for six', () => {

@@ -182,9 +182,9 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
 @media(pointer:coarse){.line li button{min-height:40px}.moves button{min-height:40px}}
 
 /* The people who share the device. A face looks the same in every look, so its colors are its own. */
-.player-face{display:block;flex:none}.player-face svg{display:block;width:100%;height:100%;overflow:visible}
-.player-face :is(path,ellipse,circle){stroke:#14213d;stroke-width:6;stroke-linejoin:round;stroke-linecap:round}.player-face .stroke-only{fill:none}.player-face .flat *{stroke:none}
-.player{display:flex;align-items:center;gap:7px;flex:0 1 auto;min-height:44px;max-width:180px;border:0;background:none;padding:0 4px;border-radius:22px;font-weight:700}.player .player-face{width:34px;height:34px}.player>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-face{display:block;flex:none}.player-face svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+.player-face :is(path,ellipse,circle){stroke:#14213d;stroke-width:6;stroke-linejoin:round;stroke-linecap:round}.player-face .stroke-only{fill:none}.player-face .fine *{stroke-width:4}.player-face .flat *{stroke:none}
+.player{display:flex;align-items:center;gap:7px;flex:0 1 auto;min-height:44px;max-width:180px;border:0;background:none;padding:0 4px;border-radius:22px;font-weight:700}.player .player-face{width:40px;height:40px}.player>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header h1{flex:none;white-space:nowrap}
 .focus .player,.asking :is(nav,.player){display:none!important}
 .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px}.people button{display:grid;justify-items:center;align-content:center;gap:8px;border:2px solid var(--line);background:none;border-radius:12px;padding:12px 6px}

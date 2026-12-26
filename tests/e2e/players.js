@@ -29,15 +29,15 @@ await page.locator('.leave').click(); await tap('Save it for later'); await titl
 await chip.click(); await title('Players'); await shot('1-players');
 await tap('Add a player'); await title('First, who are you?'); await page.locator('#player-name').fill('Ann'); await shot('2-first');
 await tap('Next'); await title('Who else plays?'); await shot('3-new');
-assert.equal(await page.getByRole('button', { name: 'Fox', exact: true }).count(), 0, "a face that is taken can't be picked");
-await tap('Bunny'); await tap('Add player');
-await title('Have you played chess?'); assert.match(await chip.innerText(), /Bunny/); await shot('4-newcomer');
+assert.equal(await page.getByRole('button', { name: 'Zuzu', exact: true }).count(), 0, "a face that is taken can't be picked");
+await tap('Peg'); await tap('Add player');
+await title('Have you played chess?'); assert.match(await chip.innerText(), /Peg/); await shot('4-newcomer');
 await tap("I've played a little");
-assert.deepEqual(await levels(), [['Ann', 900], ['Bunny', 100]]);
-await page.getByRole('button', { name: 'Play as Bunny' }).waitFor(); await shot('5-play-as');
+assert.deepEqual(await levels(), [['Ann', 900], ['Peg', 100]]);
+await page.getByRole('button', { name: 'Play as Peg' }).waitFor(); await shot('5-play-as');
 
 // Their game is theirs, and the other game is still waiting.
-await tap('White'); await tap('Play as Bunny');
+await tap('White'); await tap('Play as Peg');
 await page.locator('.sq[aria-label^="d2"]').click(); await page.locator('.sq[aria-label^="d4"]').click();
 await page.locator('.leave').click(); await tap('Save it for later');
 await chip.click(); await title('Who is playing?'); await shot('6-who'); await tap('Ann');
@@ -50,14 +50,14 @@ await page.reload();
 await title('Who is playing?'); await shot('7-asking');
 assert.ok(await page.locator('nav').isHidden()); assert.ok(await chip.isHidden());
 await page.reload(); await title('Who is playing?'); // reloading is not an answer
-await tap('Bunny'); await page.locator('.sq[aria-label="d4, white pawn"]').waitFor();
+await tap('Peg'); await page.locator('.sq[aria-label="d4, white pawn"]').waitFor();
 // The same when the app comes back to the front.
 await page.locator('.sq.mine').first().waitFor();
 await pass(10);
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // the open app still remembers that it was in use
 await page.locator('.sq[aria-label="d4, white pawn"]').waitFor();
 await page.evaluate(() => { const { now } = Date; Date.now = () => now() + 600000; document.dispatchEvent(new Event('visibilitychange')); });
-await title('Who is playing?'); await tap('Bunny'); await page.locator('.sq[aria-label="d4, white pawn"]').waitFor();
+await title('Who is playing?'); await tap('Peg'); await page.locator('.sq[aria-label="d4, white pawn"]').waitFor();
 await page.locator('.leave').click(); await tap('Save it for later');
 
 // Each wears their own look.
@@ -78,7 +78,7 @@ await tap('Progress'); await page.getByText(`Your level: ${level}`).waitFor();
 
 // A backup of both. Then one is deleted, after a question that says what goes.
 const [file] = await Promise.all([page.waitForEvent('download'), tap('Save a backup')]), both = await file.path(), before = await levels();
-await chip.click(); await tap('Change a player'); await tap('Bunny'); await page.locator('#player-name').fill('<b>Bea</b>'); await tap('Save');
+await chip.click(); await tap('Change a player'); await tap('Peg'); await page.locator('#player-name').fill('<b>Bea</b>'); await tap('Save');
 await tap('<b>Bea</b>'); await shot('9-change'); await tap('Delete <b>Bea</b>'); await answerDoubleTap(); await shot('10-delete');
 await tap('Keep <b>Bea</b>'); assert.equal((await levels()).length, 2);
 await tap('Delete <b>Bea</b>'); await answerDoubleTap(); await tap('Delete <b>Bea</b> for good');
@@ -98,10 +98,10 @@ const old = join(folder, 'old.json'), { 'better-chess': mine } = await read();
 writeFileSync(old, JSON.stringify({ ...mine, player: { rating: 777, spread: 90, games: 5, history: [] }, current: null }));
 await restore(old); await title('Whose backup is this?'); await shot('13-old-backup'); await tap('Add as a new player');
 await page.locator('dialog[open]').waitFor({ state: 'detached' });
-assert.deepEqual(await levels(), [...before, ['Frog', 777]]); assert.match(await chip.innerText(), /Frog/);
-await chip.click(); await tap('Bunny'); await page.locator('.leave').click(); await tap('Save it for later');
-await restore(old); await tap('Replace what Bunny has here'); await page.locator('dialog[open]').waitFor({ state: 'detached' });
-assert.deepEqual(await levels(), [before[0], ['Bunny', 777], ['Frog', 777]]);
+assert.deepEqual(await levels(), [...before, ['Blub', 777]]); assert.match(await chip.innerText(), /Blub/);
+await chip.click(); await tap('Peg'); await page.locator('.leave').click(); await tap('Save it for later');
+await restore(old); await tap('Replace what Peg has here'); await page.locator('dialog[open]').waitFor({ state: 'detached' });
+assert.deepEqual(await levels(), [before[0], ['Peg', 777], ['Blub', 777]]);
 
 await browser.close();
 console.log('Two players keep their progress apart, the app asks after a break, and deleting and restoring touch only what they name');

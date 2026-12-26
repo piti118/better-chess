@@ -157,7 +157,7 @@ async function fromOlderRelease(folder) {
   await page.locator('.player').click(); await tap('Add a player'); await tap('Next'); await tap('Add player');
   await page.getByText('Have you played chess?').waitFor(); await tap('I play regularly');
   assert.deepEqual(await saved(page), progress);
-  await page.locator('.player').click(); await tap('Fox');
+  await page.locator('.player').click(); await tap('Zuzu');
   await page.locator('.sq[aria-label="e4, white pawn"]').waitFor();
   assert.deepEqual(await saved(page), progress);
   site.publish(current, 'a');

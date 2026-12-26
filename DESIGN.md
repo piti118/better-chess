@@ -70,7 +70,7 @@ Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the
 
 ### The players
 
-People who share a device each pick a face (`src/player-faces.js`): an animal or a robot, in the same ink, in a round frame. Never a horse or a castle, because those talk. A face keeps its own colors in every look, since it stands for a person, and nobody shares one.
+People who share a device each pick one of Pon's friends (`src/player-faces.js`). They are pawns too, each of another wood, and each is dressed as what they would like to be in things from around the house: a paper bag, a saucepan, two socks. A friend needs one joke that shows without words (the owl costume is awake, the one inside is asleep), an outline of their own that stands out over the disc, and a pawn's base or something else to sit in. Never a horse or a castle, because those talk. The saved keys (`fox`, `frog`…) never change. A face keeps its own colors in every look, since it stands for a person, and nobody shares one.
 
 - With several players, the header shows who is playing on every screen with tabs, and the button that starts a game says their name.
 - After a break of five minutes the app asks "Who is playing?" before anything else. The question has no way around it, and one tap answers it. It never interrupts a lesson, a puzzle or a review.
