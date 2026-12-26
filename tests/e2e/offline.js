@@ -453,7 +453,7 @@ async function checkCoach(page) {
   await page.getByRole('heading', { name: 'Brilliant move!' }).waitFor();
   await shot(page, 'coach-1-brilliant');
   assert.ok(await theyHaveNot(), 'the computer waits for the answer');
-  await tap(page, "I'll follow through");
+  await tap(page, "I'll find it");
   await theyPlayed(page);
   assert.doesNotMatch(await readMore(page), HELPED, 'following through alone is not help');
   await move(page, 'h6', 'f7');

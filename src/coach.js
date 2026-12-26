@@ -242,11 +242,11 @@ export const HABITS = {
   fork: ['Walking into double attacks', 'Look for squares where one enemy piece, often a knight, could hit two of yours at once.'],
   pin: ['Pieces stuck in a line', 'Watch for your pieces standing in a row with an enemy bishop, rook or queen looking down that row.'],
   mated: ['Leaving the king open', 'Before each move, check every way your opponent could give check next.'],
-  backrank: ['Back-rank trouble', 'Once you castle, give your king an escape square by moving one pawn in front of it when you have time.'],
-  stalemate: ['Stalemating a won game', 'When you are far ahead, ask before every move: is it check, or do they still have a move?'],
+  backrank: ['King stuck on the back row', 'Once you castle, give your king an escape square by moving one pawn in front of it when you have time.'],
+  stalemate: ['Stalemate in a won game', 'If they have no move and are not in check, it is a draw. When you are far ahead, ask before every move: is it check, or can they still move?'],
   missedmate: ['Missing checkmate', 'When the enemy king is short of squares, look at every check you have first.'],
   missedwin: ['Missing free pieces', 'Each turn, scan for enemy pieces that nobody is protecting.'],
-  line: ['Longer tactics', 'Check forcing moves first: checks, then captures, then threats.'],
+  line: ['Not looking ahead', 'Before each move, look at the checks first, then at what can be taken, then at what can be attacked. Yours and theirs.'],
 };
 
 const mark = (...squares) => squares.filter((s) => s !== undefined && s >= 0).map(squareName);
@@ -276,7 +276,7 @@ export function whyNotTake(pos, m, isMe = true) {
         const holder = heldBy(pos, s, to);
         if (holder === undefined) return null;
         return { squares: [s, holder], text: s === king ? `${capital(their)} king can't take the ${piece}, because ${mine} ${at(holder)} protects it.`
-          : `${capital(their)} ${at(s)} can't take the ${piece}, because that would open the line from ${mine} ${at(holder)} to ${their} king.` };
+          : `${capital(their)} ${at(s)} can't take the ${piece}, because that would open the way from ${mine} ${at(holder)} to ${their} king.` };
       }).filter(Boolean);
       return reasons.length ? say(reasons.slice(0, 2).map((r) => r.text).join(' '), reasons.flatMap((r) => r.squares)) : null;
     }
@@ -289,7 +289,7 @@ export function whyNotTake(pos, m, isMe = true) {
       }
     }
     if (won && gained >= cost) return { kind: 'paid', text: `${capital(their)} ${taker} can take the ${piece}, but ${isMe ? 'you' : 'they'} already got ${aPiece(won)} for it${gained > cost ? '' : ', so that is even'}.` };
-    return punishTaking(pos, c, { us, gained, isMe, start: `If ${their} ${taker} takes the ${piece}, ` }) ?? { kind: 'unclear', text: `${capital(their)} ${taker} can take the ${piece}. The engine likes this move best anyway, but I can't show you a simple reason.` };
+    return punishTaking(pos, c, { us, gained, isMe, start: `If ${their} ${taker} takes the ${piece}, ` }) ?? { kind: 'unclear', text: `${capital(their)} ${taker} can take the ${piece}. I still think this move is best, but I can't show you a simple reason.` };
   });
 }
 
@@ -353,6 +353,12 @@ function noTakingBack(pos, m, isMe) {
   return note?.kind === 'illegal' ? note : null;
 }
 
+// How far away a checkmate is that can't be stopped, after the move that was just named.
+const countdown = (left) => (left === 1 ? 'After that, the very next move is checkmate, whatever the other side does.' : `After that, it is ${left} more moves to checkmate, and nothing can stop it.`);
+
+// The same news for the player whose checkmate it is. `left`: how many more moves of their own they need.
+export const mateNews = (left) => (left === 1 ? 'Whatever they do now, you can checkmate them on your next move.' : `They can't stop it now. Find ${left} more good moves and it is checkmate, or sooner if they slip.`);
+
 // What makes the first move of `line` strong for the side to move? null when no known pattern is confirmed.
 // The wording is a clause in the third person: "it attacks your king and your rook at the same time".
 export function findIdea(pos, line, ownerOfVictim) {
@@ -361,10 +367,11 @@ export function findIdea(pos, line, ownerOfVictim) {
   const us = pos.turn, to = moveTo(m), piece = nameAt(pos, moveFrom(m)), isMe = ownerOfVictim !== 'your';
   const result = lineResult(pos, line, us);
   if (result.outcome === 'checkmate' && line.length % 2 === 1) {
+    const left = (line.length - 1) / 2;
     if (backRankMate(pos, line)) {
-      return { tag: 'backrank', text: `The king is stuck behind its own pawns on the back row, so a rook or queen landing there is checkmate.`, squares: mark(withMoves(pos, line, () => pos.kings[us ^ 1])) };
+      return { tag: 'backrank', text: `The king is stuck behind its own pawns on the back row, so a rook or queen landing there is checkmate.${left ? ` ${countdown(left)}` : ''}`, squares: mark(withMoves(pos, line, () => pos.kings[us ^ 1])) };
     }
-    return { tag: 'mate', text: line.length === 1 ? `It is checkmate: the king is attacked and has nowhere to go.` : `It forces checkmate in ${(line.length + 1) / 2} moves.`, squares: mark(pos.kings[us ^ 1]) };
+    return { tag: 'mate', text: line.length === 1 ? `It is checkmate: the king is attacked and has nowhere to go.` : countdown(left), squares: mark(pos.kings[us ^ 1]) };
   }
   if (result.change <= 0) return null;
   const captured = capturedType(pos, m);
@@ -385,26 +392,26 @@ export function findIdea(pos, line, ownerOfVictim) {
   const targets = forkTargets(pos, m);
   if (targets.length && pays(...targets)) {
     const names = targets.map((s) => `the ${nameAt(pos, s)} on ${squareName(s)}`);
-    return { tag: 'fork', text: `This is a fork: the ${piece} on ${squareName(to)} attacks ${listWords(names)} at the same time, and only one can be saved.`, squares: mark(to, ...targets) };
+    return { tag: 'fork', text: `This is called a fork: the ${piece} on ${squareName(to)} attacks ${listWords(names)} at the same time, and only one can be saved.`, squares: mark(to, ...targets) };
   }
   const row = withMoves(pos, [m], () => linedUp(pos, to));
   if (row && pays(row.front, row.back)) {
     const [front, back] = [row.front, row.back].map((s) => `${nameAt(pos, s)} on ${squareName(s)}`);
     const text = row.kind === 'pin'
-      ? `This is a pin: the ${front} can't step aside without exposing the ${back} behind it.`
-      : `This is a skewer: the ${front} is attacked, and when it moves, the ${back} behind it can be taken.`;
+      ? `This is called a pin: ${typeAt(pos, row.back) === KING ? `the ${front} can't move away, because that would leave the ${back} under attack` : `if the ${front} moves away, the ${back} behind it can be taken`}.`
+      : `This is called a skewer: the ${front} is attacked, and when it moves, the ${back} behind it can be taken.`;
     return { tag: 'pin', text, squares: mark(to, row.front, row.back) };
   }
   const uncovered = discoveredTarget(pos, m);
   if (uncovered && pays(uncovered.target)) {
-    return { tag: 'discovered', text: `This is a discovered attack: moving the ${piece} opens the line for the ${nameAt(pos, uncovered.attacker)} on ${squareName(uncovered.attacker)}, which now attacks the ${nameAt(pos, uncovered.target)} on ${squareName(uncovered.target)}.`, squares: mark(uncovered.attacker, uncovered.target) };
+    return { tag: 'discovered', text: `Moving the ${piece} opens the way for the ${nameAt(pos, uncovered.attacker)} on ${squareName(uncovered.attacker)}, which now attacks the ${nameAt(pos, uncovered.target)} on ${squareName(uncovered.target)}.`, squares: mark(uncovered.attacker, uncovered.target) };
   }
   if (movePromo(m)) return { tag: 'promotion', text: `The pawn reaches the last row and becomes a ${NAMES[movePromo(m)]}.`, squares: mark(to) };
   const prey = withMoves(pos, [m], () => (pos.inCheck() ? [] : withPass(pos, () => pos.attacksFrom(to)
     .filter((s) => pos.board[s] && colorAt(pos, s) !== us && typeAt(pos, s) !== KING && exchangeGain(pos, s) > 0))));
   const lost = prey.find((s) => taken.has(s));
   if (lost !== undefined) {
-    return { tag: 'attack', prey: nameAt(pos, lost), text: `It attacks the ${nameAt(pos, lost)} on ${squareName(lost)}, which has no good way out in this line.`, squares: mark(to, lost) };
+    return { tag: 'attack', prey: nameAt(pos, lost), text: `It attacks the ${nameAt(pos, lost)} on ${squareName(lost)}, which has no good way out.`, squares: mark(to, lost) };
   }
   return twoStep(pos, line, ownerOfVictim);
 }
@@ -431,7 +438,7 @@ function discoveredCheck(pos, line, isMe) {
   const { king, checkers } = withMoves(pos, [m], () => ({ king: pos.kings[us ^ 1], checkers: pos.attackersOf(pos.kings[us ^ 1], us) })), checker = checkers.find((s) => s !== to);
   if (checker === undefined) return null;
   const isDouble = checkers.length > 1, name = `${mine} ${nameAt(pos, checker)} on ${squareName(checker)}`;
-  const text = [`This is a ${isDouble ? 'double' : 'discovered'} check: the ${piece} steps aside, and ${name} attacks ${their} king${isDouble ? `. The ${piece} gives check too` : ''}.`];
+  const text = [`This is called a ${isDouble ? 'double' : 'discovered'} check: the ${piece} steps aside, and ${name} attacks ${their} king${isDouble ? `. The ${piece} gives check too` : ''}.`];
   const takes = withMoves(pos, [m], () => pos.attackersOf(to, us ^ 1).length > 0 && cheapestCapture(pos, to) === null);
   if (isDouble) text.push(`Only the king can move${takes ? `, so nothing else can take the ${piece}` : ''}.`);
   else text.push(`${they} must answer that first${takes ? `, so ${isMe ? 'they' : 'you'} can't take the ${piece}` : ''}.`);
@@ -574,13 +581,13 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     const back = afterMove(() => backRankMate(pos, line));
     const text = opponentMate === 1
       ? `Your opponent can checkmate you right away: ${reply1}.`
-      : `Your opponent can now force checkmate in ${opponentMate} moves, starting with ${reply1}.`;
+      : `Your opponent can now checkmate you in ${opponentMate} moves, and you can't stop it. It starts with ${reply1}.`;
     return back
-      ? out('backrank', 'Back-rank checkmate', `${text} Your king is boxed in by its own pawns on the back row.`, mark(pos.kings[us]))
-      : out('mated', 'This allows checkmate', text, mark(afterMove(() => pos.kings[us])));
+      ? out('backrank', 'Checkmate on the back row', `${text} Your king is boxed in by its own pawns on the back row.`, mark(pos.kings[us]))
+      : out('mated', 'Now they can checkmate you', text, mark(afterMove(() => pos.kings[us])));
   }
   if (ownMate && (ownMate <= 3 || isBig) && !(mateIn(after) > 0)) {
-    const text = ownMate === 1 ? `You had checkmate on the board: ${describeMove(pos, b)}.` : `You could force checkmate in ${ownMate} moves, starting with ${describeMove(pos, b)}.`;
+    const text = ownMate === 1 ? `You had checkmate on the board: ${describeMove(pos, b)}.` : `You could checkmate them in ${ownMate} moves, and they couldn't stop it. It starts with ${describeMove(pos, b)}.`;
     return { ...out('missedmate', 'You missed checkmate', text, mark(pos.kings[us ^ 1])), side: 'best' };
   }
 
@@ -623,7 +630,7 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     }
     const idea = afterMove(() => findIdea(pos, reply, 'your'));
     if (idea) {
-      const title = { fork: 'This allows a fork', pin: 'Your pieces are lined up', discovered: 'This allows a hidden attack', opencheck: 'This allows a discovered check', promotion: 'A pawn gets through', attack: `Your ${idea.prey} can't be saved` }[idea.tag] ?? `This ends up costing ${afterMove(() => lineWinnings(pos, reply, us ^ 1)) ?? 'material'}`;
+      const title = { fork: 'Now one piece attacks two of yours', pin: 'Your pieces are lined up', discovered: 'Now a hidden piece attacks you', opencheck: 'Now they have a hidden check', promotion: 'A pawn gets through', attack: `Your ${idea.prey} can't be saved` }[idea.tag] ?? `This ends up costing ${afterMove(() => lineWinnings(pos, reply, us ^ 1)) ?? 'something'}`;
       const tag = idea.tag === 'fork' || idea.tag === 'pin' ? idea.tag : 'line';
       return { ...out(tag, title, `Your opponent plays ${afterMove(() => describeMove(pos, r))}. ${idea.text}`, idea.squares), ...ideaExtras(idea) };
     }
@@ -633,18 +640,18 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     if (!isBig || wanted.change > played.change) return { ...out(isBig ? 'line' : 'quiet', 'Right idea, different piece', `Taking on ${squareName(to)} was right, but take with the ${nameAt(pos, moveFrom(b))} instead. ${own ? own.text : tellLine(pos, best, us)}`, mark(moveFrom(b), to)), side: 'best' };
   }
   if (isWon) {
-    const idea = findIdea(pos, best, "your opponent's"), prize = lineWinnings(pos, best, us) ?? 'material';
+    const idea = findIdea(pos, best, "your opponent's"), prize = lineWinnings(pos, best, us) ?? 'something';
     if (idea) {
-      const title = idea.tag === 'free' ? `You missed a ${NAMES[capturedType(pos, b)]}` : idea.tag === 'fork' ? 'You missed a fork' : idea.tag === 'opencheck' ? 'You missed a discovered check' : `There was a way to win ${prize}`;
+      const title = idea.tag === 'free' ? `You missed a ${NAMES[capturedType(pos, b)]}` : idea.tag === 'fork' ? 'One move could attack two pieces' : idea.tag === 'opencheck' ? 'You missed a hidden check' : `There was a way to win ${prize}`;
       return { ...out('missedwin', title, `You could play ${describeMove(pos, b)}. ${idea.text}`, idea.squares), side: 'best', ...ideaExtras(idea) };
     }
   }
   if (isLost && wanted.change > played.change) {
     const cost = afterMove(() => lineWinnings(pos, reply, us ^ 1));
-    return { ...out('line', `This ends up costing ${cost ?? 'material'}`, afterMove(() => tellLine(pos, reply, us)), [], false), isCovered: takesBack(reply) };
+    return { ...out('line', `This ends up costing ${cost ?? 'something'}`, afterMove(() => tellLine(pos, reply, us)), [], false), isCovered: takesBack(reply) };
   }
   if (isWon) {
-    return { ...out('line', `There was a way to win ${lineWinnings(pos, best, us) ?? 'material'}`, tellLine(pos, best, us), [], false), side: 'best', isCovered: takesBack(best) };
+    return { ...out('line', `There was a way to win ${lineWinnings(pos, best, us) ?? 'something'}`, tellLine(pos, best, us), [], false), side: 'best', isCovered: takesBack(best) };
   }
   // General advice can't be the reason for a big drop. Then it is better to say that there is no simple one.
   if (isBig) {
@@ -653,9 +660,9 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
   const position = explainPlacement(pos, m, b);
   if (position) return { ...out('quiet', position.title, position.text, position.squares), side: 'best' };
   if (isLost) {
-    return { ...out('subtle', 'You were losing something either way', `Even the best move, ${describeMove(pos, b)}, gives up some material here. The real problem started a few moves earlier.`, [], false), side: 'best' };
+    return { ...out('subtle', 'You were losing something either way', `Even the best move, ${describeMove(pos, b)}, loses something here. The real problem started a few moves earlier.`, [], false), side: 'best' };
   }
-  return { ...out('subtle', 'A subtle one, fine to skip', `Nothing gets lost right away. The engine likes ${describeMove(pos, b)} better, but the reason sits many moves deep and I can't show you a clear one. Don't worry about this move.`, [], false), side: 'best' };
+  return { ...out('subtle', 'Don\'t worry about this one', `Nothing gets lost right away. ${capital(describeMove(pos, b))} is a little better, but the reason is many moves away and I can't show you a clear one.`, [], false), side: 'best' };
 }
 
 // Quiet reasons a beginner can use. Each compares facts about the two moves, not engine opinion.
@@ -686,10 +693,15 @@ function explainPlacement(pos, m, b) {
 function explainGood(pos, m, line, before) {
   const us = pos.turn, to = moveTo(m), piece = nameAt(pos, moveFrom(m));
   const found = findIdea(pos, line, "your opponent's"), idea = found && ['mate', 'backrank'].includes(found.tag) || !isAvoidable(pos, line, us) ? found : null;
-  if (idea?.tag === 'mate' || idea?.tag === 'backrank') return { title: line.length === 1 ? 'Checkmate!' : 'This wins by force', text: idea.text, squares: idea.squares, strong: true, idea: idea.tag };
+  if (idea?.tag === 'mate' || idea?.tag === 'backrank') {
+    const left = (line.length - 1) / 2, facts = { squares: idea.squares, strong: true, idea: idea.tag };
+    if (!left) return { ...facts, title: 'Checkmate!', text: idea.text };
+    // `mate`: how many more moves of their own the player needs.
+    return { ...facts, mate: left, title: left === 1 ? 'Checkmate is one move away!' : `Checkmate in ${left} more moves!`, text: mateNews(left) };
+  }
   const saved = threatenedSquares(pos);
   const stillInDanger = withMoves(pos, [m], () => ALL_SQUARES.filter((s) => pos.board[s] && colorAt(pos, s) === us && exchangeGain(pos, s) > 0));
-  if (idea) return { title: idea.tag === 'free' ? 'You won material' : idea.tag === 'fork' ? 'A fork!' : idea.tag === 'opencheck' ? 'A discovered check!' : 'This wins material', text: idea.text, squares: idea.squares, strong: true, idea: idea.tag, prey: idea.prey, ...ideaExtras(idea) };
+  if (idea) return { title: idea.tag === 'fork' ? 'Two attacks in one move!' : idea.tag === 'opencheck' ? 'A hidden check!' : `This wins ${lineWinnings(pos, line, us) ?? 'something'}`, text: idea.text, squares: idea.squares, strong: true, idea: idea.tag, prey: idea.prey, ...ideaExtras(idea) };
   const captured = capturedType(pos, m);
   if (saved.length && !stillInDanger.length) {
     const { square } = saved[0], name = nameAt(pos, square), where = squareName(square);
@@ -725,7 +737,7 @@ const BIG_DROP = 15;
 export const costOf = ({ scoreBefore, scoreAfter }) => Math.min(MOST_SHOWN, clamp(scoreBefore) - clamp(scoreAfter)) / 100;
 export const isCostly = ({ loss, scoreBefore, scoreAfter }) => loss >= BIG_DROP || clamp(scoreBefore) - clamp(scoreAfter) >= PIECE_SWING;
 export const hardToSee = (pos, better) => ({ tag: 'hard', title: 'This one is hard to see', squares: [], side: 'best',
-  text: `Your chances dropped here, but the reason is many moves deep and I can't show you a simple one.${better === undefined ? '' : ` The engine wanted ${describeMove(pos, better)}.${forcingNote(pos, better) ? ` ${forcingNote(pos, better)}` : ''}`}` });
+  text: `Your chances dropped here, but the reason is many moves away and I can't show you a simple one.${better === undefined ? '' : ` The best move was ${describeMove(pos, better)}.${forcingNote(pos, better) ? ` ${forcingNote(pos, better)}` : ''}`}` });
 
 // Praise has to be earned. "Great" is the best move with a tactic behind it that still needs following through.
 const TACTICS = ['mate', 'backrank', 'fork', 'pin', 'discovered', 'opencheck', 'attack'];
@@ -772,7 +784,7 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   // Without a reason a beginner could use there is nothing to learn, and the engine may simply be wrong.
   if (isBad && why.tag === 'subtle') verdict = 'okay';
   if (why.tag === 'hard') verdict = 'hard';
-  if (!isBad && !why.strong && why.safe === false) why.text = 'The engine sees no real harm in it. There was no big chance here to miss.';
+  if (!isBad && !why.strong && why.safe === false) why.text = 'I see no real harm in it. There was no big chance here to miss.';
   const tests = isBad ? {} : withMoves(pos, [m], () => ({
     // The opponent can take the piece that just moved: worth showing why that is fine.
     bait: exchangeGain(pos, moveTo(m)) > 0 ? capturesOn(pos, moveTo(m)).sort((a, b) => typeAt(pos, moveFrom(a)) - typeAt(pos, moveFrom(b)))[0] : null,
@@ -800,22 +812,22 @@ export function explainStanding(pos, side, score) {
   const chance = winChance(score), lead = balance(pos, side), mate = mateIn(score);
   const mine = countPieces(pos, side), theirs = countPieces(pos, side ^ 1);
   const extra = listDifference(mine, theirs), missing = listDifference(theirs, mine);
-  if (mate > 0) return { state: 'winning', text: `You can force checkmate in ${mate === 1 ? '1 move' : `${mate} moves`}.`, goal: 'Look at every check first.' };
-  if (mate < 0) return { state: 'losing', text: `Your opponent can force checkmate in ${mate === -1 ? '1 move' : `${-mate} moves`}.`, goal: 'Look for a move that gives your king an escape square or blocks the attack.' };
+  if (mate > 0) return { state: 'winning', text: mate === 1 ? 'You can checkmate them on your next move.' : `You can checkmate them in ${mate} moves, and they can't stop it.`, goal: mate === 1 ? 'Look at every check.' : 'Look for checks, and for moves that leave their king fewer squares.' };
+  if (mate < 0) return { state: 'losing', text: mate === -1 ? 'Your opponent can checkmate you on their next move.' : `Your opponent can checkmate you in ${-mate} moves.`, goal: 'Look for a move that gives your king an escape square or blocks the attack.' };
   const trade = theirs.reduce((a, n, t) => a + (t > PAWN && t < KING ? n : 0), 0) > 0
-    ? 'Trade pieces when you can do it evenly. The fewer pieces are left, the more your extra ones count.'
+    ? 'Swap pieces one for one when you can. The fewer pieces are left, the more your extra ones count.'
     : 'Walk your king up the board and push a pawn to the last row to get a new queen.';
   if (chance >= 65) {
     if (lead > 0) return { state: chance >= 85 ? 'winning' : 'ahead', text: `You are ahead because you have ${extra}${missing ? ` for ${missing}` : ''}.`, goal: trade };
     const reason = kingReason(pos, side ^ 1, 'Their');
-    return { state: 'ahead', text: reason ? `The pieces are ${lead === 0 ? 'level' : 'not in your favor'}, but ${reason}` : `The engine prefers your position, but you are not ahead in pieces. It depends on finding strong moves, so treat it as an even game.`, goal: reason ? 'Bring more pieces toward their king and look for checks.' : 'Look for forcing moves: checks, captures, then threats.', fragile: !reason };
+    return { state: 'ahead', text: reason ? `${lead === 0 ? 'Your pieces are worth the same as theirs' : 'They have more in pieces'}, but ${reason}` : `You look a little better here, but not because of pieces. It takes strong moves to make it count, so play as if the game is even.`, goal: reason ? 'Bring more pieces toward their king and look for checks.' : 'Look at your checks first, then at what you can take, then at what you can attack.', fragile: !reason };
   }
   if (chance <= 35) {
-    if (lead < 0) return { state: chance <= 15 ? 'losing' : 'behind', text: `You are behind because your opponent has ${missing}${extra ? ` for ${extra}` : ''}.`, goal: 'Avoid even trades, keep your pieces protected, and look for forks and checks.' };
+    if (lead < 0) return { state: chance <= 15 ? 'losing' : 'behind', text: `You are behind because your opponent has ${missing}${extra ? ` for ${extra}` : ''}.`, goal: 'Don\'t swap pieces one for one. Keep yours protected, and look for checks and for moves that attack two pieces at once.' };
     const reason = kingReason(pos, side, 'your');
-    return { state: 'behind', text: reason ? `The pieces are level, but ${reason}` : 'The engine prefers your opponent here, though you have not lost any pieces. It depends on strong moves from them.', goal: 'Check what your opponent threatens before each move.', fragile: !reason };
+    return { state: 'behind', text: reason ? `Your pieces are worth the same as theirs, but ${reason}` : 'Your opponent looks a little better here, but not because of pieces. They need strong moves to make it count.', goal: 'Check what your opponent threatens before each move.', fragile: !reason };
   }
-  return { state: 'even', text: lead === 0 ? 'The game is about even, and both sides have the same amount of material.' : lead > 0 ? `You have ${extra}, but your opponent has enough activity to make up for it.` : `Your opponent has ${missing}, but your active pieces make up for it.`, goal: 'Bring every piece into play and keep them protected.' };
+  return { state: 'even', text: lead === 0 ? 'The game is about even, and both sides have pieces worth the same.' : lead > 0 ? `You have ${extra}, but their pieces stand on better squares, and that makes up for it.` : `Your opponent has ${missing}, but your pieces stand on better squares, and that makes up for it.`, goal: 'Bring every piece into play and keep them protected.' };
 }
 
 function countPieces(pos, side) {
@@ -845,7 +857,9 @@ function kingReason(pos, side, owner) {
 export function hintsFor(pos, line) {
   const [m] = line;
   const idea = findIdea(pos, trimLine(pos, line, pos.turn), "your opponent's");
-  const nudge = { mate: 'There is a forced checkmate. Look at checks.', backrank: 'Look at the back row.', free: 'Something can be taken.', fork: 'One piece can attack two things at once.', pin: 'Look for enemy pieces standing in a line.', discovered: 'Moving one piece can uncover another.', opencheck: 'Moving one piece can open a check from another.', twostep: 'Something is almost free, but one move has to come first.' }[idea?.tag];
+  const isCheck = withMoves(pos, [m], () => pos.inCheck()), isNow = withMoves(pos, [m], () => !pos.legalMoves().length);
+  const mate = isNow ? 'You can checkmate them right now. Look at every check.' : `You can checkmate them soon, and they can't stop it. ${isCheck ? 'Start with a check.' : 'The first move is not a check yet. It gets the checkmate ready.'}`;
+  const nudge = { mate, backrank: 'Their king is stuck behind its own pawns. Look at the back row.', free: 'Something can be taken.', fork: 'One piece can attack two things at once.', pin: 'Look for enemy pieces standing in a line.', discovered: 'Moving one piece can uncover another.', opencheck: 'Moving one piece can open a check from another.', twostep: 'Something is almost free, but one move has to come first.' }[idea?.tag];
   const danger = threatenedSquares(pos)[0];
   const first = nudge ?? (danger ? `Your ${nameAt(pos, danger.square)} on ${squareName(danger.square)} is in danger.` : 'Which of your pieces is doing the least?');
   return [
@@ -907,6 +921,6 @@ const countOthers = (pos, side) => ALL_SQUARES.filter((s) => pos.board[s] && col
 
 export function materialText(pos, side) {
   const lead = balance(pos, side), extra = listDifference(countPieces(pos, side), countPieces(pos, side ^ 1)), missing = listDifference(countPieces(pos, side ^ 1), countPieces(pos, side));
-  if (lead === 0) return 'Pieces are level.';
+  if (lead === 0) return 'Both sides have pieces worth the same.';
   return lead > 0 ? `You have ${extra}${missing ? ` for ${missing}` : ''}.` : `They have ${missing}${extra ? ` for ${extra}` : ''}.`;
 }

@@ -112,7 +112,7 @@ test('a discovered check is named first, with why the pawn cannot be taken', asy
   const pos = new Position('rnb1kbnr/pppp3p/5qP1/4p2Q/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 1'), engine = new Engine();
   const look = (moves, isLong) => { const at = pos.clone(); for (const m of moves) at.make(at.findUci(m)); return engine.search(at, { nodes: isLong ? 450000 : 150000 }); };
   const missed = await judgeWithCare(pos, ['g6h7'], look), found = await judgeWithCare(pos, ['g6g7'], look);
-  assert.equal(missed.why.title, 'You missed a discovered check');
+  assert.equal(missed.why.title, 'You missed a hidden check');
   for (const { why } of [missed, found]) {
     assert.match(why.text, /your queen on h5 attacks their king\. They must answer that first, so they can't take the pawn\. If they answer with .*your pawn takes rook on h8/);
     assert.deepEqual(why.line, ['h5', 'e8']);
@@ -148,7 +148,7 @@ test('a calm move near the limit is a small slip, however the engine look falls'
 test('says why a piece that looks loose cannot be taken', () => {
   const ask = (fen, uci) => { const pos = new Position(fen); return whyNotTake(pos, pos.findUci(uci)); };
   assert.equal(ask('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', 'e2e4'), null, 'nothing could take it');
-  assert.match(ask('4k3/3n4/8/8/B7/8/8/2R1K3 w - - 0 1', 'c1c5').text, /knight on d7 can't take the rook on c5, because that would open the line from your bishop on a4 to their king/);
+  assert.match(ask('4k3/3n4/8/8/B7/8/8/2R1K3 w - - 0 1', 'c1c5').text, /knight on d7 can't take the rook on c5, because that would open the way from your bishop on a4 to their king/);
   assert.match(ask('4k3/7Q/8/8/2B5/8/8/4K3 w - - 0 1', 'h7f7').text, /king can't take the queen on f7, because your bishop on c4 protects it/);
 
   assert.match(ask('4k3/8/8/2q5/8/2P2N2/8/4K3 w - - 0 1', 'f3d4').text, /If their queen takes the knight on d4, your pawn on c3 takes back, and they lose a queen for a knight/);
@@ -200,7 +200,7 @@ test('a swing on the graph only says what happened or what can be played out', (
       const moves = steps.slice(i, i + 5).map(({ m }) => m), text = judgeSwing(start, moves, side, j);
       if (!text) return;
       assert.doesNotMatch(text, /undefined|null|NaN/);
-      const kind = text.match(/^(You lost|They lost|You checkmated|They checkmated|This could cost you|Here you could win|You missed a checkmate|They let you force|This let them force)/)?.[1];
+      const kind = text.match(/^(You lost|They lost|You checkmated|They checkmated|This could cost you|Here you could win|You missed a checkmate|Here you could checkmate|Here they could checkmate)/)?.[1];
       assert.ok(kind, text); seen[kind] = (seen[kind] ?? 0) + 1;
       if (/lost$/.test(kind)) {
         const loser = kind === 'You lost' ? side : side ^ 1, at = start.clone();
@@ -215,6 +215,33 @@ test('a swing on the graph only says what happened or what can be played out', (
 });
 
 // Keeps the gate the only way through. Without this, one new screen could bring the old bugs back.
+test('a checkmate that is coming is said in plain words, with the moves that are left', () => {
+  const start = '2kr2nr/p7/5b1p/q5p1/5N2/6P1/p4P1P/1R4K1 b - - 0 1';
+  const engine = new Engine(), look = (at) => engine.search(at, { nodes: 60000 });
+  const pos = new Position(start), m = pos.findUci('a2b1q'), after = pos.clone(); after.make(m);
+  const now = judgeMove(pos, m, look(pos), look(after));
+  assert.match(now.why.title, /^Checkmate (in \d more moves|is one move away)!$/);
+  const [proof] = now.proofs, left = (proof.moves.length - 1) / 2;
+  assert.equal(now.why.mate, left);
+  assert.equal(proof.title, 'The way to checkmate');
+  if (left > 1) assert.match(now.why.text, new RegExp(`Find ${left} more good moves`));
+});
+
+test('says so when a checkmate it announced got away, and only then', () => {
+  const engine = new Engine(), pos = new Position('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'), m = pos.findUci('a1a8');
+  const before = { score: 29995, pv: [m] }, other = pos.findUci('a1a7'), after = pos.clone(); after.make(other);
+  const calm = { ...engine.search(after, { nodes: 4000 }), score: -29000 + 28000 - 1500 };
+  const told = judgeMove(pos, other, before, calm, { isChasing: true }), untold = judgeMove(pos, other, before, calm);
+  assert.notEqual(untold.why.tag, 'lostmate');
+  if (!isBad(told)) { assert.equal(told.why.tag, 'lostmate'); assert.equal(told.proofs[0].moves[0], m); }
+});
+
+test('the coach uses no words that need a chess book', () => {
+  const source = readFileSync(new URL('../src/coach.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/judge.js', import.meta.url), 'utf8');
+  const said = source.split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n').match(/'[^'\n]*'|`[^`\n]*`/g).filter((x) => / [a-z]+ /.test(x));
+  for (const words of said) assert.doesNotMatch(words, /by force|\bforce(s|d)?\b|\bmaterial\b|the engine|initiative|\btempo|\bactivity\b|back-rank|exchange\b/i);
+});
+
 test('no screen goes around the gate', () => {
   const source = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
   for (const name of readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.js') && !['coach.js', 'judge.js'].includes(f))) {
