@@ -31,7 +31,7 @@ test('real opponents of known strength are placed in the right order and near th
     for (let run = 0; run < 40; run++) {
       const placement = new Placement();
       while (!placement.done) {
-        const { fen } = placement.current, pos = new Position(fen), m = chooseMove(cached(fen), pos, step / 10, random, 0); // the odds were measured without the help in endings
+        const { fen } = placement.current, pos = new Position(fen), m = chooseMove(cached(fen), pos, step / 10, random, null); // the odds were measured without the help in endings
         placement.answer(POSITIONS.find((p) => p.fen === fen).answers.find((u) => pos.findUci(u) === m) ?? null);
       }
       assert.equal(placement.answered.length, PLACEMENT_LENGTH);

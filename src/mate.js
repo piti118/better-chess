@@ -10,7 +10,7 @@ function after(pos, m, read) {
 
 export const isStalemating = (pos, m) => after(pos, m, () => isStalemate(pos));
 
-const mateInOne = (pos) => pos.legalMoves().find((m) => after(pos, m, () => isCheckmate(pos)));
+export const mateInOne = (pos) => pos.legalMoves().find((m) => after(pos, m, () => isCheckmate(pos)));
 
 // The moves of a forced checkmate in one or two, or null. The longest defense is not searched for, any reply will do.
 // Checks come first, because that is where a player should look too, and a check can never be stalemate.

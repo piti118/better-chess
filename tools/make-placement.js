@@ -52,7 +52,7 @@ if (isMainThread) {
       const cached = { scoreMoves: (p, d) => { if (!cache.has(d)) cache.set(d, engine.scoreMoves(p, d)); return cache.get(d); } };
       const odds = Array.from({ length: 11 }, (_, i) => {
         let solved = 0;
-        for (let n = 0; n < SAMPLES; n++) if (answers.includes(chooseMove(cached, position, i / 10, random, 0))) solved++;
+        for (let n = 0; n < SAMPLES; n++) if (answers.includes(chooseMove(cached, position, i / 10, random, null))) solved++;
         return solved / SAMPLES;
       });
       if (seen.has(position.fen())) continue;

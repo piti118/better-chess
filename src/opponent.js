@@ -2,6 +2,7 @@
 // looking too little, as a person's do, not from perfect play with random blunders mixed in.
 import { PAWN, KING, moveFrom, moveTo } from './chess.js';
 import { evaluate } from './engine.js';
+import { mateInOne } from './mate.js';
 
 const mix = (from, to, t) => from + (to - from) * t;
 
@@ -26,6 +27,23 @@ export function lateness(pos) {
   return Math.min(1, Math.max(0, (MANY_PIECES - count) / (MANY_PIECES - FEW_PIECES)));
 }
 
+// The other side is down to a king, or to a king and pawns, and there is enough left to checkmate it. Such a game is
+// decided, and wandering about does not make it easier, only longer. So here the opponent looks properly, whatever its
+// level: it closes in, and the engine counts a repeated position as a draw, so it never goes around in circles.
+const VALUES = [0, 1, 3, 3, 5, 9, 0], ENOUGH = 5, FINISH_NODES = 40000;
+export function isDecided(pos, canHavePawns = true) {
+  const us = pos.turn;
+  let lead = 0;
+  for (const p of pos.board) {
+    const type = p & 7, isOurs = p >> 3 === us;
+    if (!type || type === KING) continue;
+    if (!isOurs && (type > PAWN || !canHavePawns)) return false;
+    lead += isOurs ? VALUES[type] : -VALUES[type];
+  }
+  return lead >= ENOUGH;
+}
+const finish = (engine, pos) => mateInOne(pos) ?? engine.search(pos, { nodes: FINISH_NODES }).pv[0];
+
 const isHardToSee = (pos, m) => {
   const rows = (moveTo(m) >> 4) - (moveFrom(m) >> 4), files = (moveTo(m) & 7) - (moveFrom(m) & 7);
   const backward = pos.turn ? rows > 1 : rows < -1;
@@ -37,14 +55,20 @@ const isHardToSee = (pos, m) => {
 export const GENTLE = -1;
 const GENTLE_LOOKS = 0.15, GENTLE_PLIES = 80;
 function chooseGentle(engine, pos, random) {
+  if (isDecided(pos, false)) return finish(engine, pos);
   const moves = pos.legalMoves(), givesMate = (m) => { pos.make(m); const isMate = pos.inCheck() && !pos.legalMoves().length; pos.undo(); return isMate; };
   const kind = pos.ply < GENTLE_PLIES ? moves.filter((m) => !givesMate(m)) : moves, options = kind.length ? kind : moves;
   const seen = random() < GENTLE_LOOKS ? chooseMove(engine, pos, 0, random) : 0;
   return options.includes(seen) ? seen : options[Math.floor(random() * options.length)];
 }
 
+// `late` is null for the first version of the opponent, which the levels are measured against.
 export function chooseMove(engine, pos, skill, random = Math.random, late = lateness(pos)) {
   if (skill === GENTLE) return chooseGentle(engine, pos, random);
+  if (late !== null && isDecided(pos, skill > 0)) return finish(engine, pos);
+  // In an ending nobody but a total beginner walks past a checkmate.
+  const mate = late > 0 && skill > 0 ? mateInOne(pos) : undefined;
+  if (mate !== undefined) return mate;
   const { depth, tunnel, overlook, slip } = habits(skill, late);
   let scored;
   if (random() < tunnel) {

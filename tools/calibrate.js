@@ -27,7 +27,7 @@ function personMove(engine, pos, careless, random) {
 function playGame(engine, { step, side, offset }, random) {
   const pos = new Position();
   while (!pos.outcome() && pos.ply < MAX_PLIES) {
-    pos.make(pos.turn === side ? (offset === null ? chooseMove(engine, pos, step / 10, random, 0) : chooseMove(engine, pos, step / 10 + offset, random)) : personMove(engine, pos, CARELESS[step], random));
+    pos.make(pos.turn === side ? (offset === null ? chooseMove(engine, pos, step / 10, random, null) : chooseMove(engine, pos, step / 10 + offset, random)) : personMove(engine, pos, CARELESS[step], random));
   }
   const winner = pos.outcome()?.winner ?? null;
   return winner === null ? 0.5 : winner === side ? 1 : 0;
