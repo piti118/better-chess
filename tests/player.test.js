@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newPlayer, updatePlayer, opponentRating, skillForRating, ratingForSkill, SKILL_RATINGS, YARDSTICK_RATINGS, SKILL_LOSSES, FEELS, STARTS, START_SPREAD, MAX_RATING } from '../src/player.js';
+import { newPlayer, updatePlayer, updateHelped, moveHelped, matchedPlayer, opponentRating, skillForRating, ratingForSkill, SKILL_RATINGS, YARDSTICK_RATINGS, SKILL_LOSSES, FEELS, STARTS, START_SPREAD, MAX_RATING } from '../src/player.js';
 import { Store, readBackup, cleanData, emptyData, freshGame, INTERVALS } from '../src/store.js';
 
 test('calibration tables rise and fall steadily', () => {
@@ -44,6 +44,44 @@ for (const truth of [0.15, 0.5, 0.8]) for (const start of ['new', 'regular']) fo
     assert.ok(Math.abs(wins / counted - wanted) < 0.12, `won ${wins / counted}, wanted ${wanted}`);
   });
 }
+
+test('with help the opponent fits how well they do together, and their own level stays', () => {
+  let seed = 7;
+  const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  const player = { rating: 400, spread: 80, games: 20, history: [400] }, withHelp = 700, start = structuredClone(player);
+  let wins = 0, counted = 0;
+  for (let run = 0; run < 60; run++) {
+    let helped = null;
+    for (let g = 0; g < 40; g++) {
+      const opponent = opponentRating(matchedPlayer({ coach: 'full', player, helped }), 'challenging');
+      const result = random() < 1 / (1 + 10 ** ((opponent - withHelp) / 400)) ? 1 : 0;
+      helped = updateHelped(player, helped, { result, opponent, averageLoss: lossFor(withHelp) + (random() - 0.5) * 3, moves: 30 });
+      if (g >= 25) { wins += result; counted++; }
+    }
+  }
+  assert.ok(Math.abs(wins / counted - 0.5) < 0.12, `won ${wins / counted}`);
+  assert.deepEqual(player, start);
+});
+
+test('the estimate with help is only used while the coach holds their hand, and follows their own level', () => {
+  const player = { rating: 400 }, helped = { rating: 600, spread: 100, games: 3 };
+  assert.equal(matchedPlayer({ coach: 'full', player, helped }).rating, 600);
+  assert.equal(matchedPlayer({ coach: 'full', player, helped: null }).rating, 400);
+  for (const coach of ['marks', 'off']) assert.equal(matchedPlayer({ coach, player, helped }).rating, 400);
+  assert.deepEqual(moveHelped(helped, 50), { rating: 650, spread: 100, games: 3 });
+  assert.equal(moveHelped(null, 50), null);
+  assert.equal(moveHelped(helped, -5000).rating, 0);
+});
+
+test('saves from before the hand-holding mode load, and what it adds is kept', () => {
+  const old = { ...emptyData(), player: newPlayer(500, 90), coach: 'full', games: [{ ...freshGame({ moves: ['e2e4', 'e7e5'], result: 1, counted: true }) }] };
+  delete old.helped; delete old.games[0].isGuided;
+  const data = cleanData(old);
+  assert.deepEqual([data.player.rating, data.coach, data.helped, data.games[0].isGuided, data.games[0].counted], [500, 'full', null, false, true]);
+  data.helped = { rating: 650, spread: 120, games: 4 }; data.games[0].isGuided = true;
+  assert.deepEqual(cleanData(JSON.parse(JSON.stringify(data))), data);
+  assert.equal(cleanData({ ...data, helped: { rating: 'x' } }).helped, null);
+});
 
 const fakeStorage = (limit = Infinity) => {
   const map = new Map();

@@ -72,3 +72,16 @@ export function updatePlayer(player, { result, opponent, averageLoss, moves }) {
   rating = Math.round(clamp(rating, MIN_RATING, MAX_RATING));
   return { rating, spread: Math.max(MIN_SPREAD, Math.sqrt(variance)), games: player.games + 1, history: [...player.history, rating].slice(-200) };
 }
+
+// How strong someone is while the coach holds their hand. It is never shown: it only finds them a fair opponent for such
+// games, so that `player` can mean what they do alone. It starts from their own level, less sure, because nobody knows
+// yet how much the help is worth to them.
+const HELP_SPREAD = 200;
+export function updateHelped(player, helped, game) {
+  const { rating, spread, games } = updatePlayer({ history: [], ...(helped ?? { rating: player.rating, spread: Math.max(player.spread, HELP_SPREAD), games: 0 }) }, game);
+  return { rating, spread, games };
+}
+// When someone gets better alone, they are better with help too.
+export const moveHelped = (helped, change) => helped && { ...helped, rating: clamp(helped.rating + change, MIN_RATING, MAX_RATING) };
+// The estimate that the next opponent is picked with.
+export const matchedPlayer = ({ coach, player, helped }) => (coach === 'full' && helped) || player;

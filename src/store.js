@@ -12,7 +12,7 @@ const DAY = 24 * 60 * 60 * 1000, BREAK_MS = 5 * 60 * 1000;
 export const INTERVALS = [1, 3, 7, 21];
 
 export const DEFAULT_LOOK = 'sky', LOOK_NAMES = ['sky', 'festival', 'forest', 'ink', 'classic'];
-export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, player: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -29,7 +29,7 @@ function cleanGame(game) {
     kind: game.kind === 'import' ? 'import' : 'play', feel: FEELS[game.feel] ? game.feel : null,
     opponent: isNumber(game.opponent, 0, MAX_RATING) ? game.opponent : null, title: text(game.title),
     result: [0, 0.5, 1].includes(game.result) ? game.result : null, reason: text(game.reason),
-    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, counted: game.counted === true, isChecked: game.isChecked === true,
+    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, isGuided: game.isGuided === true, counted: game.counted === true, isChecked: game.isChecked === true,
     // Engine results are recomputed rather than trusted when they do not fit the game.
     scores: Array.isArray(game.scores) && game.scores.length === game.moves.length + 1 && game.scores.every(isAnalysis) ? game.scores : null,
   };
@@ -57,6 +57,8 @@ export function cleanData(raw) {
   if (isObject(player) && isNumber(player.rating, 0, MAX_RATING) && isNumber(player.games, 0, 1e6)) {
     data.player = { rating: player.rating, spread: isNumber(player.spread, 1, 1000) ? player.spread : START_SPREAD, games: player.games, history: Array.isArray(player.history) ? player.history.filter((r) => isNumber(r, 0, MAX_RATING)).slice(-200) : [] };
   }
+  const { helped } = raw;
+  if (data.player && isObject(helped) && isNumber(helped.rating, 0, MAX_RATING) && isNumber(helped.spread, 1, 1000) && isNumber(helped.games, 0, 1e6)) data.helped = { rating: helped.rating, spread: helped.spread, games: helped.games };
   if (FEELS[raw.feel]) data.feel = raw.feel;
   if ([0, 1, 'random'].includes(raw.side)) data.side = raw.side;
   if (['full', 'marks', 'off'].includes(raw.coach)) data.coach = raw.coach;
@@ -211,4 +213,4 @@ export class Store {
   }
 }
 
-export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, counted: false, isChecked: false, scores: null, ...fields });
+export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, isGuided: false, counted: false, isChecked: false, scores: null, ...fields });

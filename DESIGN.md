@@ -115,6 +115,15 @@ These rules are older than the comic look, and they win:
 
 New parts follow the same split. The "who is ahead" graph has one bar for each move: up in the coach's color (the scarf) when you lead, down in the rival's color (the cape) when they do, with a face beside each half and pale bars while it is about even. Red is only for the "?" of a mistake, and "!" is a move played well. "Turned here" marks the move from which the side that was ahead at the end stayed ahead. The reason for a move that isn't allowed is an ordinary balloon, not a shout.
 
+## Holding the player's hand
+
+- **Holds your hand** is the coach setting for learning (`full` in saved data). The coach stops at big moments, and points out danger before the player moves (`src/danger.js`). **Marks only** and **Silent** leave the player to it.
+- He says what is in danger and what attacks it, never what to do about it. Only a checkmate they have ready, or a piece that is lost for real when the line is played out. A loose pawn is not worth an interruption.
+- Each danger is said once, with one red arrow. If it is still there on the next move, only the red square stays.
+- The level means "what I can do alone", so these games never change it, also when the setting is turned off halfway. A game counts if the coach was switched off before he helped with anything.
+- A second estimate, never shown, finds a fair opponent for these games (`updateHelped` in `src/player.js`). It moves along when the level changes, and starts over after a new placement test.
+- Say so where people wonder: at the setup, at the end of the game and under Progress. Every third such game suggests one that counts, without pushing.
+
 ## Finding your way
 
 - Whatever opens on top of the walk-through (a line that plays, trying a move, finishing a position) has **Back to review** at the left end of the bottom row, always in the same place and the same size.

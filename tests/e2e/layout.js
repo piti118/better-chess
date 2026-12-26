@@ -208,6 +208,11 @@ const site = `http://localhost:${server.address().port}/`;
 
 const journeys = [
   async () => {
+    // The coach points out a danger by himself: a guarded piece has the longest words.
+    const page = await playing('r1bqk2r/pp1p1p1p/n5pb/P1p1p3/2P2BnP/3P3N/1P2PPP1/RN1QKB1R w KQkq - 3 8');
+    await page.getByRole('heading', { name: 'Watch your bishop' }).waitFor(); await look(page, 'danger pointed out');
+  },
+  async () => {
     // What is about installing only shows on a real address, and depends on what the browser says it is.
     const page = await newPage({ url: site, userAgent: `${IPHONE} Version/27.0 Mobile/15E148 Safari/604.1`, locale: 'ja-JP' });
     await look(page, 'welcome on a phone'); await tap(page, 'I know the rules');

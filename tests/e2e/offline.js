@@ -56,7 +56,7 @@ async function readMore(page) {
   await tap(page, 'Close');
   return text;
 }
-const HELPED = /You used help/;
+const HELPED = /You used help/, HAND_HELD = /The coach holds your hand in this one, so it will not change your level/;
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
 
@@ -455,7 +455,7 @@ async function checkCoach(page) {
   assert.ok(await theyHaveNot(), 'the computer waits for the answer');
   await tap(page, "I'll follow through");
   await theyPlayed(page);
-  assert.doesNotMatch(await readMore(page), HELPED, 'following through alone is not help');
+  assert.match(await readMore(page), HAND_HELD);
   await move(page, 'h6', 'f7');
   // The final board stays up, with the reason, until the player moves on.
   await page.getByRole('heading', { name: 'Checkmate, you won!' }).waitFor();
@@ -463,7 +463,7 @@ async function checkCoach(page) {
   await tap(page, 'Go over the game');
   await page.getByRole('heading', { name: 'You won' }).waitFor();
 
-  // Ask for the reason. That is help.
+  // Ask for the reason.
   await coachMoment(page, 'full', fork, 'd5', 'e7');
   await page.getByRole('heading', { name: 'Great move!' }).waitFor();
   await tap(page, 'Show me why');
@@ -472,7 +472,7 @@ async function checkCoach(page) {
   await shot(page, 'coach-2-why');
   await tap(page, 'Play on');
   await theyPlayed(page);
-  assert.match(await readMore(page), HELPED);
+  assert.match(await readMore(page), HAND_HELD);
 
   // See what is wrong with a blunder, then take it back.
   await coachMoment(page, 'full', opening, 'd1', 'g4');
