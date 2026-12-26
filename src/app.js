@@ -674,7 +674,12 @@ export function startApp({ root, workerSource, offline, installer }) {
       const title = following ? 'Look for the next step.' : followed ? 'That was the follow-up.' : review.why.title;
       return coachLine(review, { ...told(), title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
     }
-    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.`, onShow: look, shown: line?.label });
+    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: look, shown: line?.label });
+    // The computer has answered, and not with the move that the reason is about.
+    function wentAnotherWay() {
+      const { review: { why, reply }, ply } = note, answered = game.moves[ply + 1];
+      return isBad(note.review) && why.side === 'reply' && answered !== undefined && reply.length > 0 && moveToUci(reply[0]) !== answered;
+    }
     // Plays a line about the last move, even after the computer has answered. The game itself does not change.
     function look(proof) {
       if (!isDrop(note.review) && note.review.verdict !== 'okay') { game.takebacks++; store.save(); } // it gives the plan away

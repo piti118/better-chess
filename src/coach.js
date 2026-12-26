@@ -318,6 +318,35 @@ function punishTaking(pos, c, { us, gained, isMe, start }) {
   const end = isWon ? (line.length === 2 ? 'is checkmate' : `leads to checkmate in ${line.length / 2} moves`) : net > 0 ? `wins ${prize}` : `gets ${you === 'you' ? 'your' : 'their'} piece's worth back`;
   return { kind: 'tactic', text: `${start}${you} answer with ${answer}, which ${end}.`, line };
 }
+// Does `line` only win or lose what it does because the losing side goes along with it? The engine's line is one
+// story of many. So at each turn of the loser, the other sensible moves are tried: if one gives away at most half as
+// much, and less than a piece, nobody has to lose this, and the coach must not say so. The change is counted for `side`, from `pos` on.
+const DOUBT_NODES = 3000, SENSIBLE = 80, AS_GOOD = 40, MOST_TRIED = 4, LOOK_ON = 7;
+export function isAvoidable(pos, line, side) {
+  const claim = lineResult(pos, line, side), winner = claim.change < 0 ? side ^ 1 : side, loser = winner ^ 1, size = Math.abs(claim.change);
+  if (claim.outcome || !size) return false;
+  // Something that can simply be taken right now is a plain fact. It only stops counting if it all comes back.
+  const first = pos.turn === winner ? 0 : 1, taking = line[first];
+  const isPlain = taking !== undefined && withMoves(pos, line.slice(0, first), () => Boolean(capturedType(pos, taking)) && exchangeAfter(pos, taking) > 0);
+  quickEngine ??= new Engine();
+  // Counted at the last few moves, because a trade may be half done at any one of them.
+  const costOfLine = (moves, least) => Math.max(...[0, 1, 2].filter((cut) => moves.length - cut >= least).map((cut) => { const end = lineResult(pos, moves.slice(0, moves.length - cut), winner); return end.outcome === 'checkmate' ? Infinity : end.change; }));
+  // The first move is the one being judged or suggested, so it stays. For a plain fact only the direct answer counts.
+  const last = isPlain ? first + 1 : line.length;
+  for (let n = 1; n <= last; n++) {
+    const played = line.slice(0, n), hasWayOut = withMoves(pos, played, () => {
+      if (pos.turn !== loser) return null;
+      const quick = quickEngine.scoreMoves(pos.clone(), 2), tried = quick.filter(({ score }) => score >= quick[0]?.score - SENSIBLE).slice(0, MOST_TRIED).map(({ move }) => move);
+      if (line[n] !== undefined && !tried.includes(line[n])) tried.push(line[n]);
+      return tried.map((move) => withMoves(pos, [move], () => { const { score, pv } = quickEngine.search(pos.clone(), { nodes: DOUBT_NODES }); return { move, score: -score, pv }; }));
+    });
+    if (!hasWayOut) continue;
+    const top = Math.max(...hasWayOut.map(({ score }) => score));
+    if (hasWayOut.some(({ move, score, pv }) => move !== line[n] && score >= top - AS_GOOD && costOfLine([...played, move, ...pv].slice(0, n + LOOK_ON), n + 1) <= (isPlain ? 0 : Math.min(size / 2, POINTS[KNIGHT] - 1)))) return true;
+  }
+  return false;
+}
+
 // "nothing can take back", unless something looks able to. Then it says why that piece can't.
 function noTakingBack(pos, m, isMe) {
   const note = whyNotTake(pos, m, isMe);
@@ -522,6 +551,7 @@ export function forcingNote(pos, m) {
 }
 
 // tellLine has already said what happens when the piece that just moved is taken.
+const SOON = 4;
 const takesBack = ([m, r]) => r !== undefined && moveTo(m) === moveTo(r);
 const ideaExtras = ({ line, isCovered = false }) => ({ line, isCovered });
 
@@ -554,8 +584,10 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     return { ...out('missedmate', 'You missed checkmate', text, mark(pos.kings[us ^ 1])), side: 'best' };
   }
 
-  const loss = -played.change;
-  if (r !== undefined && loss > 0 && wanted.change - played.change > 0) {
+  // A loss or a win is only named when nobody can sidestep it, and for a small slip only when it comes soon.
+  const isReal = (line) => (isBig || lineResult(pos, line.slice(0, SOON), us).change * lineResult(pos, line, us).change > 0) && !isAvoidable(pos, line, us);
+  const loss = -played.change, isLost = r !== undefined && loss > 0 && isReal([m, ...reply]), isWon = b !== undefined && wanted.change > 0 && wanted.change > played.change && isReal(best);
+  if (isLost && wanted.change - played.change > 0) {
     const victimSquare = moveTo(r);
     const threat = afterMove(() => {
       const captured = capturedType(pos, r);
@@ -600,18 +632,18 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     const own = explainPlacement(pos, m, b);
     if (!isBig || wanted.change > played.change) return { ...out(isBig ? 'line' : 'quiet', 'Right idea, different piece', `Taking on ${squareName(to)} was right, but take with the ${nameAt(pos, moveFrom(b))} instead. ${own ? own.text : tellLine(pos, best, us)}`, mark(moveFrom(b), to)), side: 'best' };
   }
-  if (b !== undefined && wanted.change > 0 && wanted.change > played.change) {
+  if (isWon) {
     const idea = findIdea(pos, best, "your opponent's"), prize = lineWinnings(pos, best, us) ?? 'material';
     if (idea) {
       const title = idea.tag === 'free' ? `You missed a ${NAMES[capturedType(pos, b)]}` : idea.tag === 'fork' ? 'You missed a fork' : idea.tag === 'opencheck' ? 'You missed a discovered check' : `There was a way to win ${prize}`;
       return { ...out('missedwin', title, `You could play ${describeMove(pos, b)}. ${idea.text}`, idea.squares), side: 'best', ...ideaExtras(idea) };
     }
   }
-  if (played.change < 0 && wanted.change > played.change) {
+  if (isLost && wanted.change > played.change) {
     const cost = afterMove(() => lineWinnings(pos, reply, us ^ 1));
     return { ...out('line', `This ends up costing ${cost ?? 'material'}`, afterMove(() => tellLine(pos, reply, us)), [], false), isCovered: takesBack(reply) };
   }
-  if (wanted.change > 0 && wanted.change > played.change) {
+  if (isWon) {
     return { ...out('line', `There was a way to win ${lineWinnings(pos, best, us) ?? 'material'}`, tellLine(pos, best, us), [], false), side: 'best', isCovered: takesBack(best) };
   }
   // General advice can't be the reason for a big drop. Then it is better to say that there is no simple one.
@@ -620,7 +652,7 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
   }
   const position = explainPlacement(pos, m, b);
   if (position) return { ...out('quiet', position.title, position.text, position.squares), side: 'best' };
-  if (played.change < 0) {
+  if (isLost) {
     return { ...out('subtle', 'You were losing something either way', `Even the best move, ${describeMove(pos, b)}, gives up some material here. The real problem started a few moves earlier.`, [], false), side: 'best' };
   }
   return { ...out('subtle', 'A subtle one, fine to skip', `Nothing gets lost right away. The engine likes ${describeMove(pos, b)} better, but the reason sits many moves deep and I can't show you a clear one. Don't worry about this move.`, [], false), side: 'best' };
@@ -633,6 +665,11 @@ function explainPlacement(pos, m, b) {
   const bestPiece = typeAt(pos, moveFrom(b));
   if (piece === KING && !isCastle(m) && pos.castling & (us ? 12 : 3) && pos.full < 20) {
     return { title: 'Your king can no longer castle', text: `Once the king moves, castling is gone for the whole game. Castling tucks the king into the corner, away from the middle where the fighting happens.`, squares: mark(moveTo(m)) };
+  }
+  const knightHome = back * 16 + 6, knightSquare = (us ? 5 : 2) * 16 + 5;
+  if (pos.full <= 8 && piece === PAWN && moveTo(m) === knightSquare && pos.board[knightHome] === (KNIGHT | (us << 3))) {
+    const isOpen = pos.kings[us] === back * 16 + 4;
+    return { title: 'That square was for your knight', text: `Your knight on ${squareName(knightHome)} likes to go to ${squareName(knightSquare)}, and now a pawn is in the way.${isOpen ? ' This pawn also helped to cover your king.' : ''} ${capital(describeMove(pos, b))} was a better use of the turn.`, squares: mark(knightSquare, knightHome) };
   }
   if (isCastle(b)) return { title: 'It was a good time to castle', text: `Castling moves your king out of the middle and brings a rook into play in a single turn.`, squares: mark(moveTo(b)) };
   if (pos.full <= 6 && bestPiece === PAWN && CENTER.includes(moveTo(b)) && !(piece === PAWN && CENTER.includes(moveTo(m)))) {
@@ -648,7 +685,7 @@ function explainPlacement(pos, m, b) {
 // What did a good move do? Always at least one concrete, checked fact.
 function explainGood(pos, m, line, before) {
   const us = pos.turn, to = moveTo(m), piece = nameAt(pos, moveFrom(m));
-  const idea = findIdea(pos, line, "your opponent's");
+  const found = findIdea(pos, line, "your opponent's"), idea = found && ['mate', 'backrank'].includes(found.tag) || !isAvoidable(pos, line, us) ? found : null;
   if (idea?.tag === 'mate' || idea?.tag === 'backrank') return { title: line.length === 1 ? 'Checkmate!' : 'This wins by force', text: idea.text, squares: idea.squares, strong: true, idea: idea.tag };
   const saved = threatenedSquares(pos);
   const stillInDanger = withMoves(pos, [m], () => ALL_SQUARES.filter((s) => pos.board[s] && colorAt(pos, s) === us && exchangeGain(pos, s) > 0));

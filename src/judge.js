@@ -1,7 +1,7 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
 import { isStalemating } from './mate.js';
 
@@ -97,6 +97,8 @@ export async function judgeWithCare(pos, moves, look, options) {
 export function judgeChance(pos, { pv }) {
   const side = pos.turn, moves = trimLine(pos, pv, side), end = endOf(pos, moves, side);
   if (!moves.length || !end.isLegal || !(end.won || end.wins)) return null;
+  // They can sidestep it, so it is not a chance to point at.
+  if (!end.wins && isAvoidable(pos, moves, side)) return null;
   const idea = findIdea(pos, moves, "your opponent's"), taking = idea?.isCovered ? null : whyNotTake(pos, moves[0]);
   if (taking?.kind === 'unclear') return null;
   return {

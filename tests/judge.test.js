@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Position, moveToUci, moveTo } from '../src/chess.js';
 import { Engine } from '../src/engine.js';
-import { whyNotTake } from '../src/coach.js';
+import { whyNotTake, isAvoidable } from '../src/coach.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from '../src/judge.js';
 
 let state = 11;
@@ -75,7 +75,7 @@ test('whatever the engine says, the coach never criticises without a proof that 
     if (chance) checkProof(chance.proofs[0], pos, pos.turn, true);
     for (const proof of standing.proofs) checkProof(proof, pos, 0, false);
   }
-  assert.ok(bad > 100, `only ${bad} criticisms to check`);
+  assert.ok(bad > 40, `only ${bad} criticisms to check`);
 });
 
 test('real games: every criticism holds on the board', () => {
@@ -155,6 +155,21 @@ test('says why a piece that looks loose cannot be taken', () => {
   const offer = ask('5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1', 'c4g8');
   assert.equal(offer.kind, 'tactic');
   assert.match(offer.text, /you answer with knight to f7, which is checkmate/);
+});
+
+test('names a loss only if nobody can sidestep it', () => {
+  const engine = new Engine();
+  const judge = (fen, uci) => { const pos = new Position(fen), after = pos.clone(), m = pos.findUci(uci); after.make(m); return judgeMove(pos, m, engine.search(pos.clone(), { nodes: 150000 }), engine.search(after, { nodes: 150000 })); };
+  const line = (fen, ucis) => { const pos = new Position(fen), end = pos.clone(); return [pos, ucis.split(' ').map((uci) => { const m = end.findUci(uci); end.make(m); return m; })]; };
+  // The pawn on d5 only falls if Black offers it and then does not take back with the queen.
+  const fen = 'rnbqkbnr/pppp1ppp/8/4p3/N7/8/PPPPPPPP/R1BQKBNR b KQkq - 0 2', weak = judge(fen, 'f7f6');
+  assert.ok(isAvoidable(...line(fen, 'f7f6 e2e4 d7d5 e4d5 g8e7'), 1));
+  assert.equal(weak.verdict, 'slip');
+  assert.equal(weak.why.title, 'That square was for your knight');
+  assert.doesNotMatch(weak.why.text, /lose|win|cost/);
+  // A piece that can simply be taken is still named.
+  assert.ok(!isAvoidable(...line('4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1', 'c3e4 d5e4'), 0));
+  assert.match(judge('4k3/8/8/3p4/8/2N5/PP6/4K3 w - - 0 1', 'c3e4').why.title, /knight on e4/);
 });
 
 test('says why taking back does not work, and can show it', () => {
