@@ -137,11 +137,29 @@ async function fromOlderRelease(folder) {
   const { site, page, close } = await visit(folder);
   await startGame(page);
   const before = await saved(page);
+  // Someone with a level and games behind them, saved the way that release saves it.
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('better-chess')), old = { ...d.current, id: 'old', moves: ['e2e4', 'e7e5'], result: 1, reason: 'checkmate', counted: true };
+    Object.assign(d, { player: { rating: 612, spread: 90, games: 9, history: [500, 560, 612] }, games: [old], look: 'forest', coach: 'marks', lesson: { at: '', isDone: true }, daily: { day: '2026-01-02', days: 4, free: 9, mate: 6 } });
+    localStorage.setItem('better-chess', JSON.stringify(d));
+  });
+  const progress = await saved(page);
   site.publish(current);
   await page.reload();
   await page.waitForFunction(() => document.querySelector('meta[name=version]')?.content, null, { polling: 100 });
   await page.locator('.sq[aria-label="e4, white pawn"]').waitFor();
   assert.deepEqual((await saved(page)).current.moves, before.current.moves);
+  // All of it belongs to the first player, without anyone doing anything. A second player leaves it alone.
+  assert.deepEqual(await saved(page), progress);
+  assert.equal(await page.evaluate(() => localStorage.length), 1);
+  const tap = (name) => page.locator('.panel, dialog[open]').getByRole('button', { name, exact: true }).first().click();
+  await page.locator('.leave').click(); await tap('Save it for later');
+  await page.locator('.player').click(); await tap('Add a player'); await tap('Next'); await tap('Add player');
+  await page.getByText('Have you played chess?').waitFor(); await tap('I play regularly');
+  assert.deepEqual(await saved(page), progress);
+  await page.locator('.player').click(); await tap('Fox');
+  await page.locator('.sq[aria-label="e4, white pawn"]').waitFor();
+  assert.deepEqual(await saved(page), progress);
   site.publish(current, 'a');
   await page.reload();
   await page.waitForFunction(() => document.querySelector('meta[name=version]').content === 'aaaaaaaaaaaa');

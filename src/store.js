@@ -1,10 +1,13 @@
-// Everything the app remembers lives on this device, under one key. A backup file can carry it elsewhere.
+// Everything the app remembers lives on this device. A backup file can carry it elsewhere.
+// Each player's progress has a key of its own. The first player keeps the key from before there were several, so nobody's
+// progress ever had to move, and the list of players is only written once there is something to say in it.
 import { Position, START_FEN } from './chess.js';
 import { replay } from './engine.js';
+import { cleanPlayers, nextFace, newId, FIRST, MAX_PLAYERS } from './players.js';
 import { FEELS, MAX_RATING, START_SPREAD } from './player.js';
 
-const KEY = 'better-chess', VERSION = 1, MAX_GAMES = 60, MAX_CARDS = 200;
-const DAY = 24 * 60 * 60 * 1000;
+const KEY = 'better-chess', LIST_KEY = 'better-chess/players', VERSION = 1, BACKUP_VERSION = 2, MAX_GAMES = 60, MAX_CARDS = 200;
+const DAY = 24 * 60 * 60 * 1000, BREAK_MS = 5 * 60 * 1000;
 // Days until a solved mistake comes back. It is learned after the last step.
 export const INTERVALS = [1, 3, 7, 21];
 
@@ -74,13 +77,36 @@ export function cleanData(raw) {
   return data;
 }
 
+const keyOf = (id) => (id === FIRST ? KEY : `${KEY}/player/${id}`);
+
+// Reads a backup file: { players: [{ id, name, face, data }], playing }. Files from before there were players hold one, without a name.
+export function readBackup(text) {
+  const raw = JSON.parse(text);
+  if (!isObject(raw) || raw.version !== BACKUP_VERSION) return { players: [{ id: FIRST, name: '', face: nextFace([]), data: cleanData(raw) }], playing: FIRST };
+  const { players, playing } = cleanPlayers(raw), found = Array.isArray(raw.players) ? raw.players : [];
+  if (!found.length || found.length !== players.length) throw new Error('This is not a Better Chess backup.');
+  return { players: players.map((player) => ({ ...player, data: cleanData(found.find((x) => x.id === player.id)?.data) })), playing };
+}
+
 export class Store {
   constructor(storage) {
-    this.storage = storage; this.data = emptyData(); this.saves = true;
+    this.storage = storage; this.saves = true;
+    const { players, playing, seenAt } = this.readList();
+    this.players = players; this.id = playing; this.seenAt = seenAt;
+    this.data = this.dataOf(playing);
+  }
+
+  readList() {
+    try { return cleanPlayers(JSON.parse(this.storage.getItem(LIST_KEY))); } catch { return cleanPlayers(null); }
+  }
+  // What someone has saved, or a fresh start.
+  dataOf(id) {
+    if (id === this.id && this.data) return this.data;
     try {
-      const text = storage.getItem(KEY);
-      if (text) this.data = cleanData(JSON.parse(text));
-    } catch { this.broken = true; }
+      const text = this.storage.getItem(keyOf(id));
+      if (text) return cleanData(JSON.parse(text));
+    } catch { /* what can't be read counts as nothing */ }
+    return emptyData();
   }
 
   // Returns false when the device refuses to save, so the screen can say so.
@@ -89,13 +115,77 @@ export class Store {
     data.games = data.games.slice(0, MAX_GAMES);
     data.cards = data.cards.slice(0, MAX_CARDS);
     for (let keep = data.games.length; ; keep = Math.floor(keep / 2)) {
-      try { this.storage.setItem(KEY, JSON.stringify({ ...data, games: data.games.slice(0, keep) })); return (this.saves = true); }
+      try { this.storage.setItem(keyOf(this.id), JSON.stringify({ ...data, games: data.games.slice(0, keep) })); return (this.saves = true); }
       catch { if (keep === 0) return (this.saves = false); }
     }
   }
 
-  backup() { return JSON.stringify(this.data); }
-  restore(text) { this.data = cleanData(JSON.parse(text)); return this.save(); }
+  // ---------- players ----------
+  get me() { return this.players.find(({ id }) => id === this.id); }
+  get isShared() { return this.players.length > 1; }
+  get isFull() { return this.players.length >= MAX_PLAYERS; }
+
+  // Writes the list, or changes nothing at all when the device refuses.
+  setPlayers(players, playing = this.id) {
+    try { this.storage.setItem(LIST_KEY, JSON.stringify({ players, playing, seenAt: this.seenAt })); } catch { return false; }
+    this.players = players;
+    return true;
+  }
+  // The sound belongs to the room the phone is in, so it stays as it is when somebody else plays.
+  switchTo(id) {
+    if (id === this.id || !this.players.some((player) => player.id === id)) return;
+    const { sound } = this.data, data = this.dataOf(id), isNews = data.sound !== sound;
+    this.id = id; this.data = data; data.sound = sound;
+    if (isNews) this.save();
+    this.setPlayers(this.players);
+  }
+  // Returns the new player, or null when there is no room. The one who is playing stays the same.
+  addPlayer({ name, face }, data = { ...emptyData(), look: this.data.look }) {
+    if (this.isFull) return null;
+    const player = { id: newId(this.players), name, face };
+    try { this.storage.setItem(keyOf(player.id), JSON.stringify(data)); } catch { return null; }
+    if (this.setPlayers([...this.players, player])) return player;
+    this.storage.removeItem(keyOf(player.id));
+    return null;
+  }
+  editPlayer(id, { name, face }) { return this.setPlayers(this.players.map((player) => (player.id === id ? { ...player, name, face } : player))); }
+  // Takes the player out of the list first, so nothing half deleted can ever be opened.
+  removePlayer(id) {
+    const rest = this.players.filter((player) => player.id !== id);
+    if (!rest.length || rest.length === this.players.length) return false;
+    if (id === this.id) this.switchTo(rest[0].id);
+    if (!this.setPlayers(rest)) return false;
+    this.storage.removeItem(keyOf(id));
+    return true;
+  }
+
+  // Remembers that the app was in use just now. With one player there is nobody to mix up, so nothing is written.
+  touch(now = Date.now()) { if (this.isShared) { this.seenAt = now; this.setPlayers(this.players); } }
+  // After a break, whoever picks up the phone may be someone else.
+  shouldAsk(now = Date.now()) { return this.isShared && Math.abs(now - this.seenAt) > BREAK_MS; }
+
+  // ---------- backups ----------
+  backup() { return JSON.stringify({ version: BACKUP_VERSION, playing: this.id, players: this.players.map((player) => ({ ...player, data: this.dataOf(player.id) })) }); }
+  // Puts someone's progress in the place of what the current player has here.
+  replaceMine(data) { this.data = data; return this.save(); }
+  // Puts back everyone from a backup, in place of everyone here. If they don't all fit, everything stays as it was.
+  restoreAll({ players, playing }) {
+    const keys = [LIST_KEY, ...new Set([...this.players, ...players].map(({ id }) => keyOf(id)))], before = keys.map((key) => [key, this.storage.getItem(key)]);
+    const clear = () => { for (const key of keys) this.storage.removeItem(key); };
+    try {
+      clear();
+      for (const { id, data } of players) this.storage.setItem(keyOf(id), JSON.stringify(data));
+      this.storage.setItem(LIST_KEY, JSON.stringify({ players: players.map(({ id, name, face }) => ({ id, name, face })), playing, seenAt: Date.now() }));
+    } catch {
+      clear();
+      for (const [key, text] of before) if (text !== null) this.storage.setItem(key, text);
+      return false;
+    }
+    this.seenAt = Date.now(); this.data = null;
+    this.players = players.map(({ id, name, face }) => ({ id, name, face })); this.id = playing;
+    this.data = this.dataOf(playing);
+    return true;
+  }
 
   // `kind` is 'own' for the player's own mistakes, which are due at once. A missed puzzle ('mate' or 'free',
   // with the right move) waits a day.

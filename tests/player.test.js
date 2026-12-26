@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newPlayer, updatePlayer, opponentRating, skillForRating, ratingForSkill, SKILL_RATINGS, YARDSTICK_RATINGS, SKILL_LOSSES, FEELS, STARTS, START_SPREAD, MAX_RATING } from '../src/player.js';
-import { Store, cleanData, emptyData, freshGame, INTERVALS } from '../src/store.js';
+import { Store, readBackup, cleanData, emptyData, freshGame, INTERVALS } from '../src/store.js';
 
 test('calibration tables rise and fall steadily', () => {
   assert.equal(SKILL_RATINGS.length, 11);
@@ -47,7 +47,7 @@ for (const truth of [0.15, 0.5, 0.8]) for (const start of ['new', 'regular']) fo
 
 const fakeStorage = (limit = Infinity) => {
   const map = new Map();
-  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { if (v.length > limit) throw new Error('quota'); map.set(k, v); } };
+  return { getItem: (k) => map.get(k) ?? null, removeItem: (k) => map.delete(k), keys: () => [...map.keys()], setItem: (k, v) => { if (v.length > limit) throw new Error('quota'); map.set(k, v); } };
 };
 
 test('progress survives a restart and a backup round trip', () => {
@@ -59,7 +59,7 @@ test('progress survives a restart and a backup round trip', () => {
   const again = new Store(storage);
   assert.deepEqual(again.data, store.data);
   const other = new Store(fakeStorage());
-  other.restore(store.backup());
+  other.replaceMine(readBackup(store.backup()).players[0].data);
   assert.deepEqual(other.data, store.data);
 });
 

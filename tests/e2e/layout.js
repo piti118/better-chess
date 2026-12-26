@@ -57,8 +57,9 @@ function findClipped() {
     const range = document.createRange(); range.selectNodeContents(node);
     for (const r of range.getClientRects()) {
       if (r.width < 1) continue;
-      const trim = r.height * 0.15, rect = { left: r.left, right: r.right, top: r.top + trim, bottom: r.bottom - trim }, what = `"${text.slice(0, 40)}"`;
-      if (getComputedStyle(el).textOverflow !== 'ellipsis') check(rect, el, what);
+      // Text that ends in dots takes no more room than its box, but the range measures all of it.
+      const isShort = getComputedStyle(el).textOverflow === 'ellipsis', trim = r.height * 0.15, rect = { left: r.left, right: isShort ? Math.min(r.right, el.getBoundingClientRect().right) : r.right, top: r.top + trim, bottom: r.bottom - trim }, what = `"${text.slice(0, 40)}"`;
+      if (!isShort) check(rect, el, what);
       if (rect.left < EDGE || rect.right > innerWidth - EDGE) found.add(`${what} touches the edge of the window`);
       const box = el.closest('button, .badge, .btn')?.getBoundingClientRect();
       if (box && (rect.left < box.left - 0.5 || rect.right > box.right + 0.5 || rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5)) found.add(`${what} spills out of its button or badge`);
@@ -139,7 +140,7 @@ function findUnreadable(looks) {
     }
     for (const svg of root.querySelectorAll('button svg')) {
       const button = svg.closest('button');
-      if (svg.closest('.sq, .form, .promo, .tally') || !svg.checkVisibility({ visibilityProperty: true })) continue;
+      if (svg.closest('.sq, .form, .promo, .tally, .player-face') || !svg.checkVisibility({ visibilityProperty: true })) continue;
       const shape = [...svg.querySelectorAll('path, circle, rect')].find((el) => el.checkVisibility()); if (!shape) continue;
       const s = getComputedStyle(shape), color = s.stroke !== 'none' && rgba(s.stroke)[3] ? s.stroke : s.fill;
       check(button, color, LARGE, `The icon of "${(button.innerText || button.ariaLabel || '').trim().slice(0, 30)}"`);
@@ -227,6 +228,16 @@ const journeys = [
   async () => {
     const page = await newPage();
     await look(page, 'welcome');
+    const people = await newPage(), name = (text) => people.locator('#player-name').fill(text);
+    await tap(people, 'I know the rules');
+    await people.locator('.player').click(); await look(people, 'one player');
+    await tap(people, 'Add a player'); await look(people, 'first player'); await name('WWWWWWWWWWWWWWWW'); await tap(people, 'Next');
+    await look(people, 'new player'); await name('Mia'); await tap(people, 'Add player'); await tap(people, 'I play regularly');
+    for (let i = 0; i < 4; i++) { await people.locator('.player').click(); await tap(people, 'Add a player'); await tap(people, 'Add player'); }
+    await people.locator('.player').click(); await look(people, 'who is playing');
+    await tap(people, 'Change a player'); await look(people, 'which player to change'); await tap(people, 'WWWWWWWWWWWWWWWW'); await look(people, 'change a player');
+    await tap(people, /^Delete W/); await look(people, 'delete question'); await tap(people, /^Keep W/); await tap(people, 'Cancel'); await tap(people, 'Done');
+    await tap(people, 'WWWWWWWWWWWWWWWW'); await look(people, 'set up with a long name');
     const lesson = await newPage();
     await tap(lesson, "I've never played. Teach me"); await look(lesson, 'lesson step');
     await square(lesson, 'e3'); await lesson.locator('.panel').getByText('A rook only goes straight').waitFor(); await look(lesson, 'lesson refusal');

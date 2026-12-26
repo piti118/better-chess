@@ -18,6 +18,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/scenes.js    # the castling, queen and promotion scenes are short, can be skipped and leave nothing behind
     node tests/e2e/resign.js    # giving up offers another game or a review, and counts exactly once
     node tests/e2e/walk.js      # every highlight of a game fits on a phone without scrolling
+    node tests/e2e/players.js   # two people on one phone keep their progress apart, and deleting and backups do only what they say
     node tests/e2e/taken.js     # taken pieces fly to the pile, and the last one can be seen again
 
 ## How it fits together
@@ -33,7 +34,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/placement.js` | Placement test |
 | `src/lesson.js`, `src/lesson-screen.js` | The first lesson, for someone who has never played: the steps and their rules, and the screens |
 | `src/first-tips.js` | Rules the lesson leaves out, told in a game when they matter |
-| `src/store.js` | Saved progress, backup and restore |
+| `src/store.js` | Saved progress of each player, backup and restore. The first player's progress stays under the key from before there were players |
+| `src/players.js`, `src/player-faces.js`, `src/player-screens.js` | The people who share a device: the list, their faces, and the screens to switch, add, change and delete |
 | `src/app.js`, `src/board.js`, `src/line.js` | Screens |
 | `src/graph.js` | The graph of who was ahead, and the way through the game |
 | `src/mate.js` | Exact answers from the legal moves: is it stalemate, is there a checkmate in one or two |

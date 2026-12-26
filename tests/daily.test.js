@@ -4,7 +4,7 @@ import { Position, moveTo } from '../src/chess.js';
 import { dangerCheck, puzzleFeedback, puzzleReason } from '../src/coach.js';
 import { MATE_PUZZLES, FREE_PUZZLES } from '../src/puzzles.js';
 import { DAILY_SIZE, planDaily, gradePuzzle, finishDaily, isDailyDone } from '../src/daily.js';
-import { Store, cleanData } from '../src/store.js';
+import { Store, readBackup } from '../src/store.js';
 
 const DAY = 86400000, NOW = Date.UTC(2026, 0, 10, 12);
 const names = (list) => list.map((x) => x.name);
@@ -68,7 +68,7 @@ test('the daily set is five long, moves on, and brings missed puzzles back the n
   assert.ok(!isDailyDone(store, NOW + DAY));
   assert.equal(second.puzzles[0].fen, first.puzzles[0].fen);
   assert.equal(new Set([...first.puzzles, ...second.puzzles].map((p) => p.fen)).size, 9, 'the rest is new');
-  assert.deepEqual(cleanData(JSON.parse(store.backup())), store.data, 'survives saving');
+  assert.deepEqual(readBackup(store.backup()).players[0].data, store.data, 'survives saving');
 });
 
 test('own mistakes join the daily set, and it never runs out', () => {
@@ -84,5 +84,5 @@ test('a checkmate saved as a mistake by an early release is cleared, other mista
   const store = newStore();
   store.addCard('2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1', 'g6g8', 'missedmate', 'own', NOW);
   store.addCard('2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1'.replace('w - - 0', 'w - - 1'), 'a2a3', 'missedmate', 'own', NOW);
-  assert.deepEqual(cleanData(JSON.parse(store.backup())).cards.map((c) => c.move), ['a2a3']);
+  assert.deepEqual(readBackup(store.backup()).players[0].data.cards.map((c) => c.move), ['a2a3']);
 });

@@ -56,6 +56,7 @@
   .focus .actions .btn:not(.main){background:var(--sky);color:var(--ink)}
   .btn:active{transform:translate(2px,2px)}
   .choice button{border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.choice [aria-pressed=true]{background:var(--tag);color:var(--on-tag);box-shadow:none}.choice [aria-pressed=true] span{color:inherit}
+  .people button{background:var(--paper);border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.people :is([aria-current],[aria-pressed=true]){background:var(--tag);color:var(--on-tag);box-shadow:none}#player-name{border:2.5px solid var(--pen);border-radius:0;background:#fff}
   .games button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}
   .icon{stroke-width:2.4;stroke-linecap:square;stroke-linejoin:miter}.i-more{stroke-width:4.5;stroke-linecap:round}.tool{color:var(--ink);font-weight:700}
   .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.has-more .actions::before{background:linear-gradient(#0000,var(--field))}
@@ -96,6 +97,7 @@
 /* A tall phone has room to spare: the board is as wide as the screen either way. */
 /* While the moves play, the balloon is short, so the coach sits beside it and the graph gets the room. */
 @media(max-width:1000px) and (max-aspect-ratio:1/1) and (min-height:701px){:root[data-look=comic] .graph+.says:has(.turn){position:relative;z-index:1;max-width:calc(100% - 92px);.turn{font-size:16px}+.cast{--lift:60px;margin-top:-68px}}}
+@media(max-width:500px){:root[data-look=comic] h1{font-size:16px}}
 @media(max-width:500px) and (min-height:720px){:root[data-look=comic] .rival:not([hidden]){width:58px;height:56px}}
 @property --split{syntax:"<percentage>";inherits:false;initial-value:37%}
 @media(prefers-reduced-motion:no-preference){

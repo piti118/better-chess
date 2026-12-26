@@ -68,6 +68,15 @@ Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the
 - The rival talks on his turn and right after he takes something (`src/banter.js`). His lines come from his mood, so they give away no more than his face. The coach's words always go first, and only the coach teaches.
 - They only take space that is left over, and the board never gets smaller for them. Without room for both, the rival moves to the header.
 
+### The players
+
+People who share a device each pick a face (`src/player-faces.js`): an animal or a robot, in the same ink, in a round frame. Never a horse or a castle, because those talk. A face keeps its own colors in every look, since it stands for a person, and nobody shares one.
+
+- With several players, the header shows who is playing on every screen with tabs, and the button that starts a game says their name.
+- After a break of five minutes the app asks "Who is playing?" before anything else. The question has no way around it, and one tap answers it. It never interrupts a lesson, a puzzle or a review.
+- With one player, nothing asks anything.
+- The look, the coach and the level belong to the player. The sound belongs to the device.
+
 ## Motion
 
 - Drawn on few frames: `steps()`, not smooth easing.

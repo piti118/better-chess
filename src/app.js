@@ -22,7 +22,8 @@ import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeed
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
-import { Store, freshGame } from './store.js';
+import { Store, readBackup, freshGame } from './store.js';
+import { playerScreens, facePicture } from './player-screens.js';
 import { GENTLE } from './opponent.js';
 import { lessonScreens } from './lesson-screen.js';
 import { firstTip } from './first-tips.js';
@@ -40,7 +41,7 @@ const EASY_CHECKS = 3; // danger checks that show the answer straight away, befo
 
 export function startApp({ root, workerSource, offline }) {
   let storage;
-  try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem: () => { throw new Error('no storage'); } }; }
+  try { storage = window.localStorage; } catch { storage = { getItem: () => null, removeItem: () => {}, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
   const captured = new CapturedRow(() => showCapture()), taken = new Taken(board, captured);
   wearLook(store.data.look);
@@ -109,6 +110,15 @@ export function startApp({ root, workerSource, offline }) {
   }
   const showSound = () => soundButton.setAttribute('aria-pressed', String(store.data.sound));
   showSound();
+  // Who is playing, on every screen that has tabs. A tap changes it.
+  const playerButton = h('button', { type: 'button', class: 'player', onclick: () => open(people.who()) });
+  function showPlayer() {
+    const { name, face } = store.me, key = `${face} ${name}`;
+    if (playerButton.dataset.key === key) return;
+    playerButton.dataset.key = key;
+    playerButton.setAttribute('aria-label', name ? `${name} is playing. Change player` : 'Players');
+    playerButton.replaceChildren(facePicture(face), h('span', {}, name || 'Players'));
+  }
   const panel = h('div', { class: 'panel' }), nav = h('nav', { 'aria-label': 'Main' });
   const live = h('p', { class: 'sr', 'aria-live': 'polite' });
   const leaveButton = h('button', { type: 'button', class: 'leave', onclick: () => screen.leave() }), where = h('p', { class: 'where' });
@@ -130,7 +140,7 @@ export function startApp({ root, workerSource, offline }) {
   // With room for both, the rival stands beside the coach instead of in the header.
   const showDuet = () => root.classList.toggle('duet', Boolean(cast.other) && cast.el.isConnected && cast.el.clientHeight > FACE_HEIGHT);
   new ResizeObserver(showDuet).observe(cast.el);
-  root.replaceChildren(h('header', {}, leaveButton, rival.el, h('h1', {}, 'Better Chess'), where, captured.el, captured.note, nav, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), sheet, live);
+  root.replaceChildren(h('header', {}, leaveButton, rival.el, h('h1', {}, 'Better Chess'), where, captured.el, captured.note, nav, playerButton, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), sheet, live);
   let screen = null;
 
   const TABS = [['play', 'Play', () => open(setupScreen())], ['fix', 'Practice', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
@@ -142,6 +152,7 @@ export function startApp({ root, workerSource, offline }) {
   // `where` is the short text beside the way out, and `more` fills the sheet behind the More button.
   // `idle` says that reopening the app now would lose nothing.
   // `onRefused` replaces the usual reason for a move that is not allowed.
+  // `isAsking` hides everything that leads past the question.
   // `plain` screens don't need the board, so phones leave it out.
   function open(next) {
     screen?.close?.(); sheet.close(); scene?.stop();
@@ -178,7 +189,8 @@ export function startApp({ root, workerSource, offline }) {
     if (from !== screen) return;
     const due = store.dueCards().length;
     nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
-    root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave));
+    root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave)); root.classList.toggle('asking', Boolean(screen.isAsking));
+    showPlayer();
     showLeave(screen); where.replaceChildren(...[screen.where?.() ?? ''].flat());
     let view = screen.view();
     const isChecked = view.canMove && view.pos.inCheck(), rule = refusedRule(view);
@@ -259,10 +271,11 @@ export function startApp({ root, workerSource, offline }) {
       hasReview ? button('Resign and go over it', resign, 'wide') : button('Resign', resign, 'wide'),
       button('Keep playing', () => sheet.close(), 'main wide'),
     ]);
-    // The second half of a double tap on Resign must not answer the question. It closes the sheet instead.
-    more.inert = true;
-    setTimeout(() => { more.inert = false; }, 350);
+    ignoreDoubleTap();
   }
+  // The second half of a double tap must not answer the question it opened. It closes the sheet instead.
+  function ignoreDoubleTap() { more.inert = true; setTimeout(() => { more.inert = false; }, 350); }
+  function ask(title, elements) { openSheet(title, [h('h2', {}, title), ...elements]); ignoreDoubleTap(); }
   const moreButton = () => tool('more', 'More', () => openSheet('More', screen.more()));
   const soundChoice = () => button(store.data.sound ? 'Turn sound off' : 'Turn sound on', () => { soundButton.click(); draw(); });
   // The buttons for the next step. They stay in view when the text above them is long.
@@ -404,6 +417,20 @@ export function startApp({ root, workerSource, offline }) {
   }
   const lessons = lessonScreens({ store, board, sound, open, draw, isOpen: (x) => isOpen(x), say: (x) => say(x), actions: (...x) => actions(...x), endMarks, playFirstGame });
 
+  // ---------- who is playing ----------
+  const home = () => (store.data.current ? playScreen(store.data.current) : setupScreen());
+  const people = playerScreens({ store, open, draw, playAs, welcome, ask, closeSheet: () => sheet.close(), say: (x) => say(x) });
+  // Puts on what the current player picked, and finishes what they left.
+  function welcome() { wearLook(store.data.look); showSound(); countLeftovers(); }
+  function playAs(id) {
+    if (id !== store.id) { store.switchTo(id); welcome(); }
+    store.touch();
+    open(home());
+    if (store.isShared) say(`${store.me.name} is playing`);
+  }
+  // With several players, the button that goes on says who it is for.
+  const asMe = (words) => (store.isShared ? `${words} as ${store.me.name}` : null);
+
   function setupScreen() {
     const { data } = store;
     const feelChoices = () => {
@@ -416,7 +443,7 @@ export function startApp({ root, workerSource, offline }) {
     const waiting = (game) => [
       h('h2', {}, 'Your game is waiting'),
       h('p', {}, `You play ${sideName(game.side)}, and it is move ${moveNumber(game, game.moves.length)}.`),
-      button('Continue', () => open(playScreen(game)), 'main wide'),
+      button(asMe('Continue') ?? 'Continue', () => open(playScreen(game)), 'main wide'),
       button('Resign', () => askResign(playScreen(game)), 'wide'),
       today(),
       h('p', { class: 'offline' }, offline.text()),
@@ -438,7 +465,7 @@ export function startApp({ root, workerSource, offline }) {
         choice('How should it feel?', feelChoices(), data.feel, pick('feel'), rivalPicture),
         choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
         coachChoice(pick('coach')),
-        actions(button('Start playing', startGame, 'main wide')),
+        actions(button(asMe('Play') ?? 'Start playing', startGame, 'main wide')),
         h('p', { class: 'quiet' }, data.player.games < 5 ? 'The computer is still learning your level. The first few games may feel too easy or too hard.' : 'The computer follows your level as you get better.'),
         h('p', { class: 'offline' }, offline.text()),
       ]),
@@ -447,7 +474,7 @@ export function startApp({ root, workerSource, offline }) {
 
   // ---------- placement test ----------
   function placementScreen(leaveTo) {
-    const test = new Placement();
+    const test = new Placement(), isAgain = Boolean(store.data.player);
     let pos = new Position(test.current.fen), feedback = null, last = 0;
     const answer = (m) => {
       const solved = test.answer(m === null ? null : moveToUci(m));
@@ -459,7 +486,8 @@ export function startApp({ root, workerSource, offline }) {
     };
     function finish() {
       const { rating, spread } = test.result(), old = store.data.player;
-      store.data.player = { ...newPlayer(rating, spread), games: old?.games ?? 0, history: old?.history ?? [] };
+      // Taken again, the new level is the next point on the line. The games before it stay.
+      store.data.player = { ...newPlayer(rating, spread), games: old?.games ?? 0, history: old?.history.length ? [...old.history, rating].slice(-200) : [] };
       store.save();
       open(resultScreen());
     }
@@ -468,7 +496,7 @@ export function startApp({ root, workerSource, offline }) {
       const solved = test.answered.filter((a) => a.solved).length, items = missed();
       return { tab: 'play', plain: true, view: () => ({ pos, flip: pos.turn === 1 }), panel: () => [
         h('h2', {}, `You solved ${solved} of ${test.answered.length}`),
-        h('p', {}, `Your starting level is ${store.data.player.rating} on this app's own scale, which runs from 0 to ${MAX_RATING}. It is not a chess.com rating.`),
+        h('p', {}, `Your ${isAgain ? 'level is now' : 'starting level is'} ${store.data.player.rating} on this app's own scale, which runs from 0 to ${MAX_RATING}. It is not a chess.com rating.`),
         h('p', {}, 'It is a first guess. Your next few games will settle it.'),
         button('Set up a game', () => open(setupScreen()), 'main wide'),
         items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game', leaveTo: 'Play' }))) : null] };
@@ -790,8 +818,10 @@ export function startApp({ root, workerSource, offline }) {
   }
   // Counts a game nobody is looking at. The computer's moves go first, and what a closed app cuts short is picked up at the next start.
   const countLater = (game) => reviewGame(game).catch((error) => console.error(error));
+  // It stops when somebody else plays, so a game never counts for the wrong person.
   async function countLeftovers() {
-    for (const game of store.data.games.filter((g) => g.kind === 'play' && g.result !== null && !g.counted)) await countLater(game);
+    const { data } = store;
+    for (const game of data.games.filter((g) => g.kind === 'play' && g.result !== null && !g.counted)) { if (store.data !== data) return; await countLater(game); }
   }
 
   // Where the summary was opened from, 'play' after a game or 'progress' from the list. It stays that tab's screen.
@@ -1265,10 +1295,14 @@ export function startApp({ root, workerSource, offline }) {
       try {
         const [picked] = file.files;
         if (!picked) return;
-        if (picked.size > 6e6) throw new Error('That file is too big to be a backup.');
-        store.restore(await picked.text());
-        showSound();
-        wearLook(store.data.look); open(Object.assign(progressScreen(), {})); say('Backup restored');
+        if (picked.size > 12e6) throw new Error('That file is too big to be a backup.');
+        const backup = readBackup(await picked.text());
+        const done = () => { welcome(); open(progressScreen()); say('Backup restored'); };
+        file.value = ''; // so the same file can be picked again
+        // One player here and one in the file: there is nothing to choose.
+        if (store.isShared || backup.players.length > 1) people.askRestore(backup, done);
+        else if (store.replaceMine(backup.players[0].data)) done();
+        else throw new Error("This device won't let the app save, so the backup is only here until you close the app.");
       } catch (e) { message = e instanceof SyntaxError ? 'That file is not a Better Chess backup.' : e.message; draw(); }
     } });
     const download = () => {
@@ -1281,13 +1315,15 @@ export function startApp({ root, workerSource, offline }) {
       panel: () => [
         h('h2', {}, 'Your progress'),
         player?.history.length > 1 ? levelChart(player.history) : h('p', {}, 'Your level line starts after two finished games.'),
-        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen())), button('Take the placement test', () => open(placementScreen('Progress')))),
+        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen()))),
         games.length ? h('ul', { class: 'games' }, games.map((g) => h('li', {}, h('button', { type: 'button', onclick: () => openSummary(g, 'progress') },
           h('strong', {}, g.kind === 'import' ? g.title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[g.result] ?? 'Game'),
           h('span', {}, `${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${Math.ceil(g.moves.length / 2)} moves${g.feel ? `, ${FEELS[g.feel].name.toLowerCase()}` : ''}`))))) : null,
+        h('section', { class: 'habit' }, h('h3', {}, 'Is your level off?'), h('p', {}, `Someone else playing as you can do that. The test sets your level again in ${PLACEMENT_LENGTH} positions, and you keep your games.`),
+          button('Take the placement test', () => open(placementScreen('Progress')))),
         choice('Look', Object.entries(LOOKS).map(([key, { name, note }]) => [key, name, note]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
-        h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, 'Everything is saved on this device only. Clearing your browser data erases it, so save a backup file now and then.'),
-          h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = 'Restoring replaces what is on this device. Choose the file to go ahead.', draw()))),
+        h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, `Everything is saved on this device only. Clearing your browser data erases it, so save a backup file now and then.${store.isShared ? ' The file holds all players.' : ''}`),
+          h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = store.isShared ? 'Choose the file. You decide what to do with it before anything changes.' : 'Restoring replaces what is on this device. Choose the file to go ahead.', draw()))),
           message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file),
         h('p', { class: 'offline' }, offline.text()),
         offline.version ? h('p', { class: 'offline' }, `Version ${offline.version.slice(0, 6)}`) : null,
@@ -1304,6 +1340,13 @@ export function startApp({ root, workerSource, offline }) {
 
   offline.isIdle = () => screen?.idle?.() === true;
   offline.onChange(() => { if (['play', 'progress'].includes(screen?.tab)) draw(); });
+  const wasHere = () => { if (!screen.isAsking) store.touch(); };
+  addEventListener('pagehide', wasHere);
+  // After a break, ask who is playing before anything can count for the wrong person.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') wasHere();
+    else if (!screen.isAsking && store.shouldAsk() && screen.idle?.()) open(people.who({ isAsking: true }));
+  });
   countLeftovers();
-  open(store.data.current ? playScreen(store.data.current) : setupScreen());
+  open(store.shouldAsk() ? people.who({ isAsking: true }) : home());
 }
