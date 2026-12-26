@@ -68,7 +68,7 @@ test('"ahead" always has a reason', () => {
   assert.ok(up.goal);
   const vague = explainStanding(new Position(), 0, 250);
   assert.equal(vague.fragile, true);
-  assert.match(vague.text, /not ahead in pieces/);
+  assert.match(vague.text, /not because of pieces/);
 });
 
 test('hints lead up to the move', () => {

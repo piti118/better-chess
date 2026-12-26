@@ -1,7 +1,7 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { capital, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
 import { isStalemating } from './mate.js';
 
@@ -42,7 +42,11 @@ function isFullStory(pos, m, { best, reply, ...scores }) {
 }
 
 const unclear = (pos, best) => ({ tag: 'unclear', title: 'Nothing clear to learn here', squares: [], side: 'best',
-  text: `The engine likes ${describeMove(pos, best[0])} a little better, but there is no simple reason I can show you. Don't worry about this move.` });
+  text: `${capital(describeMove(pos, best[0]))} is a little better, but there is no simple reason I can show you. Don't worry about this move.` });
+
+// For someone who was told that a checkmate is coming. "I can't see one" is all that is certain.
+const lostMate = { tag: 'lostmate', squares: [], side: 'best', title: 'The checkmate got away',
+  text: "Before this move, you had a checkmate they couldn't stop. Now I can't see one. Take the move back if you want another try." };
 
 // What there is to say about the better move when its button is used: that it is a check or a threat, and why it is safe.
 function noteOn(pos, m) {
@@ -50,7 +54,7 @@ function noteOn(pos, m) {
   return [forcingNote(pos, m), taking].filter(Boolean).join(' ') || null;
 }
 
-// `before` and `after` are engine results for the positions around the move.
+// `before` and `after` are engine results for the positions around the move. `isChasing`: the player knows of a checkmate.
 export function judgeMove(pos, m, before, after, options) {
   const review = reviewMove(pos, m, before, after, options), { best, reply, why } = review;
   const better = best.length && best[0] !== m ? [{ label: 'Better move', title: 'The better move', kind: 'best', moves: best, note: noteOn(pos, best[0]) }] : [];
@@ -73,7 +77,7 @@ export function judgeMove(pos, m, before, after, options) {
   if (isBad(review)) review.proofs = why.side === 'reply' ? [played('What goes wrong', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
   else if (review.verdict === 'hard') review.proofs = [...(reply.length > 1 ? [played('What happens next', 'What happens next', 'bad')] : []), ...better];
   else if (review.verdict === 'okay') review.proofs = better;
-  else review.proofs = why.strong && reply.length ? [played('How it works', 'How it works', 'best')] : [];
+  else review.proofs = why.strong && reply.length ? [why.mate ? played('Show me the moves', 'The way to checkmate', 'best') : played('How it works', 'How it works', 'best')] : [];
   // Praise for a plan needs the plan, and an answer to "but they can just take it".
   if (isSpecial(review) && (!review.proofs.length || review.why.taking?.kind === 'unclear')) review.verdict = 'best';
   // When taking loses to something else, that can be played out too: from the move itself, or from the better one.
@@ -81,6 +85,9 @@ export function judgeMove(pos, m, before, after, options) {
   if (taking?.kind === 'tactic' && !taking.isReply) review.proofs.push({ label: 'If they take it', title: 'If they take it', kind: 'best', moves: [taking.move, ...taking.line] });
   // The question of whoever had a guard there: why not just take back?
   if (isBad(review) && review.why.takeBack) review.proofs.splice(1, 0, { label: 'If you take back', title: 'If you take back', kind: 'bad', moves: review.why.takeBack });
+  if (options?.isChasing && better.length && !why.mate && ['good', 'okay'].includes(review.verdict) && mateIn(before.score) > 0 && !(mateIn(after.score) < 0)) {
+    Object.assign(review, { verdict: 'okay', why: lostMate, proofs: better });
+  }
   for (const proof of review.proofs) if (proof.note && text.includes(proof.note)) proof.note = null; // said already
   return Object.assign(review, { m, base: pos.clone(), before });
 }
@@ -90,7 +97,7 @@ export function judgeMove(pos, m, before, after, options) {
 export async function judgeWithCare(pos, moves, look, options) {
   const m = pos.findUci(moves.at(-1)), views = (isLong) => Promise.all([look(moves.slice(0, -1), isLong), look(moves, isLong)]);
   const first = judgeMove(pos, m, ...await views(false), options);
-  return isDrop(first) ? judgeMove(pos, m, ...await views(true), options) : first;
+  return isDrop(first) || first.why.tag === 'lostmate' ? judgeMove(pos, m, ...await views(true), options) : first;
 }
 
 // The opponent gave something away: what could be done about it? null if there is no gain to show.
@@ -102,7 +109,7 @@ export function judgeChance(pos, { pv }) {
   const idea = findIdea(pos, moves, "your opponent's"), taking = idea?.isCovered ? null : whyNotTake(pos, moves[0]);
   if (taking?.kind === 'unclear') return null;
   return {
-    why: { title: end.wins ? 'You can force checkmate here' : `You can win ${end.won} here`, text: `${idea ? `You can answer with ${describeMove(pos, moves[0])}. ${idea.text}` : tellLine(pos, moves, side)}${taking ? ` ${taking.text}` : ''}`, line: idea?.line },
+    why: { title: end.wins ? 'You can checkmate them from here' : `You can win ${end.won} here`, text: `${idea ? `You can answer with ${describeMove(pos, moves[0])}. ${idea.text}` : tellLine(pos, moves, side)}${taking ? ` ${taking.text}` : ''}`, line: idea?.line },
     proofs: [{ label: 'Your chance', title: 'Your chance', kind: 'best', moves }],
   };
 }
@@ -125,7 +132,7 @@ export function judgeSwing(pos, moves, side, judgement) {
   const lost = moments.every(({ won }) => won) ? moments[0].won : null;
   if (!isMine) {
     const end = endOf(after, judgement.proofs[0].moves, side);
-    return end.wins ? 'They let you force checkmate here' : lost ? `They lost ${lost} here` : `Here you could win ${end.won}`;
+    return end.wins ? 'Here you could checkmate them' : lost ? `They lost ${lost} here` : `Here you could win ${end.won}`;
   }
   const { why: { tag, side: from }, best, reply } = judgement;
   if (tag === 'stalemate') return 'Stalemate threw the win away here';
@@ -133,5 +140,5 @@ export function judgeSwing(pos, moves, side, judgement) {
   if (tag === 'quiet' || tag === 'unclear') return null;
   if (from === 'best') { const end = endOf(pos, best, side); return end.wins ? 'You missed a checkmate here' : `Here you could win ${end.won}`; }
   const bad = endOf(pos, [moves[0], ...reply], side);
-  return bad.loses ? 'This let them force checkmate' : lost ? `You lost ${lost} here` : `This could cost you ${bad.lost}`;
+  return bad.loses ? 'Here they could checkmate you' : lost ? `You lost ${lost} here` : `This could cost you ${bad.lost}`;
 }

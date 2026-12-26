@@ -96,7 +96,7 @@ await Promise.all([
   },
   async () => {
     const { page, play, hasReplied } = await game({ fen: SACRIFICE, coach: 'full', reply: replyTo(SACRIFICE, 'c4g8', 'f8g8') });
-    await play('c4', 'g8'); await page.getByRole('button', { name: "I'll follow through" }).click(); await hasReplied();
+    await play('c4', 'g8'); await page.getByRole('button', { name: "I'll find it" }).click(); await hasReplied();
     assert.equal(await page.locator('.scene').count(), 0);
   },
   // An even trade is not a triumph, and with reduced motion nothing moves.

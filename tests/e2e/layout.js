@@ -239,7 +239,7 @@ const journeys = [
     }, LONG_REASON);
     await page.reload();
     await tap(page, 'Progress'); await page.locator('.games button').first().click(); await tap(page, 'Walk through the game');
-    await page.getByRole('heading', { name: 'You missed a discovered check' }).waitFor();
+    await page.getByRole('heading', { name: 'You missed a hidden check' }).waitFor();
     assert.equal(await page.locator('.arrow.check').count(), 1);
     await look(page, 'long reason');
     await page.setViewportSize({ width: 430, height: 745 });
@@ -302,6 +302,14 @@ const journeys = [
     const guard = await playing('rq2k2r/p6p/n1p1p1pb/1p1p1b2/3P3P/N1P2N2/PP2QPB1/R3K1R1 b Qkq - 0 19', 'marks', 1);
     await square(guard, 'g6'); await square(guard, 'g5'); await tap(guard, 'Why?');
     await guard.getByRole('button', { name: 'If you take back' }).waitFor(); await look(guard, 'three buttons');
+  },
+  async () => {
+    const page = await playing('2kr2nr/p7/5b1p/q5p1/5N2/6P1/p4P1P/1R4K1 b - - 0 1', 'full', 1);
+    await square(page, 'a2'); await square(page, 'b1'); await page.locator('.promo button').first().click();
+    await page.getByRole('button', { name: "I'll find it" }).waitFor(); await look(page, 'checkmate coming');
+    await tap(page, "I'll find it"); await page.locator('.tool:enabled').getByText('Danger check').waitFor(); await look(page, 'checkmate count');
+    await tap(page, 'Why?'); await look(page, 'checkmate count open');
+    await tap(page, 'Give me a clue'); await page.locator('.hint').waitFor(); await look(page, 'checkmate clue');
   },
   async () => {
     const page = await playing('r1bqk1nr/pppp1ppp/2n5/8/1b2P3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 5');

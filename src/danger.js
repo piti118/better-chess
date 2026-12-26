@@ -21,7 +21,7 @@ export async function realDangers(pos, analyze) {
   const side = pos.turn, idle = afterNothing(pos), mate = mateInOne(idle);
   if (mate) {
     const by = moveFrom(mate), square = pos.kings[side];
-    return [{ square, by, to: moveTo(mate), key: `mate ${mate}`, title: 'Watch your king', text: `They have a checkmate ready: ${describeMove(idle, mate)}.` }];
+    return [{ square, by, to: moveTo(mate), key: `mate ${mate}`, title: 'Watch your king', text: `They can checkmate you on their next move: ${describeMove(idle, mate)}.` }];
   }
   const dangers = await Promise.all(dangerCheck(pos).mine.filter(({ gain }) => gain >= REAL_COST).map(async ({ square, by, text }) => {
     const m = idle.legalMoves().find((x) => moveFrom(x) === by && moveTo(x) === square && [0, QUEEN].includes(movePromo(x)));

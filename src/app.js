@@ -18,7 +18,7 @@ import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, move
 import { replay } from './engine.js';
 import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
-import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
+import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
 import { realDangers } from './danger.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, updateHelped, moveHelped, matchedPlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
@@ -546,6 +546,7 @@ export function startApp({ root, workerSource, offline, installer }) {
     let pos = replay(game.startFen, game.moves), last = pos.ply ? pos.undoMove[pos.ply - 1] : 0, thinking = false, hint = -1, hints = null;
     // note: the coach's view of the player's last move. While `answer` is set, the game waits for the player.
     let note = null, answer = null, line = null, following = false, turnId = 0, tipAt = null, stoppedAt = -GENTLE_QUIET;
+    const matesAt = new Set(); // the player's moves after which the coach announced a checkmate
     const tipsAt = {}, isGentle = game.feel === 'gentle';
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
     let warning = null; // a move that would throw the win away by stalemate, held back until the player decides
@@ -606,6 +607,7 @@ export function startApp({ root, workerSource, offline, installer }) {
     async function lookForDanger() {
       const { ply } = pos;
       if (store.data.coach !== 'full' || isOver || pos.turn !== game.side || pos.outcome()) return;
+      if (note?.review.why.mate) return; // they are about to give checkmate, and nothing else matters now
       const found = await realDangers(pos, (taken) => brain.run({ kind: 'analyze', startFen: taken.fen(), moves: [] }, true));
       await sceneOver;
       if (!isOpen(me) || isOver || pos.ply !== ply || pos.turn !== game.side || store.data.coach !== 'full') return;
@@ -618,7 +620,7 @@ export function startApp({ root, workerSource, offline, installer }) {
       draw(me); toTop();
     }
     // Ordinary moves pass without a word. The reason for them is under More, and behind the mark on the board.
-    const speaksUp = () => isSpecial(note.review) || isDrop(note.review) || note.followed || following;
+    const speaksUp = () => isSpecial(note.review) || isDrop(note.review) || note.review.why.mate || note.review.why.tag === 'lostmate' || note.followed || following;
     // A remark about the player's move stays until their next move, whatever the computer answers.
     const hasRemark = () => Boolean(note && (speaksUp() || note.asked));
     function askWhy() {
@@ -696,9 +698,10 @@ export function startApp({ root, workerSource, offline, installer }) {
     }
     function coachNote() {
       if (!hasRemark()) return null;
-      const { review, open: isShown, followed } = note;
-      const title = following ? 'Look for the next step.' : followed ? 'That was the follow-up.' : review.why.title;
-      return coachLine(review, { ...told(), title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
+      const { review, open: isShown, followed } = note, isNews = review.why.mate || review.why.tag === 'lostmate';
+      const title = isNews ? review.why.title : following ? 'Now find the next step.' : followed ? 'Yes, that was the next step.' : review.why.title;
+      const clue = review.why.mate && !thinking && pos.turn === game.side ? [button('Give me a clue', showHint)] : [];
+      return coachLine(review, { ...told(), extra: clue, title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
     }
     const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: look, shown: line?.label });
     // The computer has answered, and not with the move that the reason is about.
@@ -717,13 +720,13 @@ export function startApp({ root, workerSource, offline, installer }) {
     function stopLooking() { line?.stop(); line = null; looking = false; draw(me); }
     // The game stops here until the player picks what to do.
     function bigMoment() {
-      const { review, revealed } = note, bad = isBad(review), { did } = told();
-      const title = { brilliant: 'Brilliant move!', great: 'Great move!', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
+      const { review, revealed } = note, { mate } = review.why, bad = isBad(review), { did } = told();
+      const title = { brilliant: 'Brilliant move!', great: mate ? review.why.title : 'Great move!', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
       return [
-        ...(revealed ? [coachBox(review, told())] : [h('h2', { class: `shout ${bad ? 'bad' : ''}` }, lettered(title)), h('p', {}, `${did} `, !bad ? 'Can you see why it works, and what comes next?' : review.why.side === 'best' ? 'There was something better. Can you see it?' : 'Can you see what they can do now?')]),
+        ...(revealed ? [coachBox(review, told())] : [h('h2', { class: `shout ${bad ? 'bad' : ''}` }, lettered(title)), h('p', {}, `${did} `, mate ? `${mateNews(mate)} Can you find it?` : !bad ? 'Can you see why it works, and what comes next?' : review.why.side === 'best' ? 'There was something better. Can you see it?' : 'Can you see what they can do now?')]),
         line?.render(),
-        actions(bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
-          revealed ? null : button('Show me why', reveal), bad ? button('Play on', () => answer('on')) : null),
+        actions(bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : mate ? "I'll find it" : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
+          revealed ? null : button(mate ? 'Show me the moves' : 'Show me why', reveal), bad ? button('Play on', () => answer('on')) : null),
       ];
     }
     async function reveal() {
@@ -738,12 +741,15 @@ export function startApp({ root, workerSource, offline, installer }) {
     // Judges the player's last move. Resolves to 'on', 'follow' or 'back' once the game may continue.
     async function coachMove() {
       const id = turnId, inBook = game.startFen === START_FEN && findOpening(sansOf(game)).known >= game.moves.length;
-      const review = await judge(game.startFen, [...game.moves], { inBook }), wasFollowing = following;
+      const ply = game.moves.length - 1, isChasing = matesAt.has(ply - 2);
+      const review = await judge(game.startFen, [...game.moves], { inBook, isChasing }), wasFollowing = following;
       if (!isOpen(me) || id !== turnId || store.data.coach === 'off') return 'on';
       following = false;
-      note = { review, ply: game.moves.length - 1, open: false, revealed: false, followed: wasFollowing && ['best', 'great', 'brilliant'].includes(review.verdict) };
+      if (review.why.mate) matesAt.add(ply); else matesAt.delete(ply);
+      note = { review, ply, open: false, revealed: false, followed: wasFollowing && ['best', 'great', 'brilliant'].includes(review.verdict) };
       // Someone in their first games slips on most moves, so there only the worst ones stop the game, and not all the time.
-      const isBig = isSpecial(review) || (isGentle ? review.verdict === 'blunder' && game.moves.length - stoppedAt >= GENTLE_QUIET : ['mistake', 'blunder'].includes(review.verdict));
+      // A checkmate stops it once, when it comes into sight. After that the count is enough.
+      const isBig = isSpecial(review) && !(review.why.mate && isChasing) || (isGentle ? review.verdict === 'blunder' && game.moves.length - stoppedAt >= GENTLE_QUIET : ['mistake', 'blunder'].includes(review.verdict));
       if (speaksUp() || store.data.coach === 'marks') say(`${VERDICTS[review.verdict]}. ${review.why.title}`);
       if (isBig) sound.play(isBad(review) ? 'wrong' : 'right');
       if (!isBig || store.data.coach !== 'full') { draw(me); return 'on'; }

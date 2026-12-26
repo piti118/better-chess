@@ -75,6 +75,14 @@ await Promise.all([
     await play('h2', 'h3'); await hasReplied();
     assert.equal((await saved(page)).current.isGuided, false);
   })(),
+  // With a checkmate of their own in sight, nothing draws them away from it.
+  (async () => {
+    const fen = '6k1/8/8/8/3p4/4N3/1R4PP/R5K1 w - - 0 1', { page, play, hasReplied } = await game({ fen, coach: 'full', reply: replyTo(fen, 'b2b7', 'g8f8') });
+    await play('b2', 'b7');
+    await page.getByRole('button', { name: "I'll find it" }).click(); await hasReplied();
+    await page.waitForTimeout(2500);
+    assert.equal(await warning(page).count() + await page.locator('.sq.danger').count(), 0);
+  })(),
 ]);
 await browser.close();
 console.log('Real danger is pointed out once, only while the coach holds the hand, and such a game leaves the level alone');
