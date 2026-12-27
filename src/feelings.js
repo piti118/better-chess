@@ -36,7 +36,7 @@ function afterMine(pos, verdict) {
     : isPromotion ? feel('greedy', 'stunned', 3) : isCastle(pos.undoMove[pos.ply - 1]) ? feel('grin', 'side', 2) : pos.inCheck() ? feel('proud', 'sweat', 2) : feel('calm', 'think');
   if (['brilliant', 'great'].includes(verdict)) return feel('spark', 'stunned', 3);
   if (['mistake', 'blunder'].includes(verdict)) return feel('shock', verdict === 'blunder' ? 'gloat' : 'smug', 3);
-  if (verdict === 'slip') return feel('side', 'smug');
+  if (['slip', 'missed'].includes(verdict)) return feel('side', 'smug');
   if (verdict === 'hard') return feel('think', 'calm');
   if (['best', 'good'].includes(verdict) && !taken && !isPromotion && !isCastle(pos.undoMove[pos.ply - 1])) return feel('proud', pos.inCheck() ? 'sweat' : 'side');
   return seen;

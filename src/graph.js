@@ -5,8 +5,8 @@ import { winChance } from './player.js';
 
 const AHEAD = 65, BEHIND = 35, LEAST = 3; // the smallest bar in percent
 const LEADERS = ['They are ahead', 'About even', 'You are ahead'];
-const SIGNS = { bad: '?', great: '!' }; // the same marks as on the board
-export const KINDS = { bad: 'Your mistake', great: 'Well played' };
+const SIGNS = { bad: '?', missed: '?!', great: '!' }; // the same marks as on the board
+export const KINDS = { bad: 'Your mistake', missed: 'Missed chance', great: 'Well played' };
 export const sign = (kind) => h('b', { class: `sign ${kind}`, 'aria-hidden': 'true' }, SIGNS[kind]);
 
 

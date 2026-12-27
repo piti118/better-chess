@@ -16,12 +16,14 @@ import { Cast, drawFace, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
-import { judgeMove, judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
+import { judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
+import { judgeGame, lookAgain, pickHighlights, chanceAfter, sansOf } from './review.js';
+import { writeGameLog } from './gamelog.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
 import { realDangers } from './danger.js';
 import { findOpening } from './openings.js';
-import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, updateHelped, moveHelped, matchedPlayer, opponentRating, skillForRating, moveLoss, MAX_RATING } from './player.js';
+import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, updateHelped, moveHelped, matchedPlayer, opponentRating, skillForRating, MAX_RATING } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
 import { Store, readBackup, freshGame } from './store.js';
 import { playerScreens, facePicture } from './player-screens.js';
@@ -32,7 +34,7 @@ import { firstTip } from './first-tips.js';
 import { ENDINGS, nextEnding, gradeEnding } from './endings.js';
 import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
 
-const BIG_SWING = 15, BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
+const BIG_SWING = 15;
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
 const LEAD_MOVES = 5; // how many moves before a mistake are played back as a reminder
 const REACT_MS = 2400, GLANCE_MS = 1100; // how long the faces react to a move, and look at it
@@ -281,6 +283,21 @@ export function startApp({ root, workerSource, offline, installer }) {
   function ask(title, elements) { openSheet(title, [h('h2', {}, title), ...elements]); ignoreDoubleTap(); }
   const moreButton = () => tool('more', 'More', () => openSheet('More', screen.more()));
   const soundChoice = () => button(store.data.sound ? 'Turn sound off' : 'Turn sound on', () => { soundButton.click(); draw(); });
+  // Puts the game on the clipboard as text. If the browser refuses, the text is shown to copy by hand.
+  function copyLogButton(write) {
+    const el = button('Copy game log', async () => {
+      const text = write();
+      try { await navigator.clipboard.writeText(text); el.textContent = 'Copied. Now paste it in a chat'; say(el.textContent); } catch {
+        const box = h('textarea', { rows: 8, readonly: true, 'aria-label': 'Game log' });
+        box.value = text;
+        openSheet('Game log', [h('h2', {}, 'Game log'), h('p', {}, 'Select all of this text and copy it.'), box, button('Done', () => sheet.close(), 'main wide')]);
+        box.focus(); box.select();
+      }
+    });
+    return el;
+  }
+  const logOf = (game, extra) => writeGameLog({ game, version: offline.version, coach: game.isGuided ? 'full' : store.data.coach, ...extra });
+  const finishedLog = (game, viewing) => logOf(game, { ...reviewsOf(game), highlights: highlightsOf(game), viewing });
   // The buttons for the next step. They stay in view when the text above them is long.
   const actions = (...buttons) => h('div', { class: 'row actions' }, buttons);
   // New text always comes first, so showing it means going back to the top.
@@ -302,23 +319,11 @@ export function startApp({ root, workerSource, offline, installer }) {
   // What the coach thinks of the last of `moves`. Every screen asks here.
   const judge = (startFen, moves, options) => judgeWithCare(replay(startFen, moves.slice(0, -1)), moves, (list, isLong) => analyze(startFen, list, true, isLong), options);
 
-  const sansOf = (game) => {
-    const pos = new Position(game.startFen);
-    return game.moves.map((uci) => { const m = pos.findUci(uci), san = pos.san(m); pos.make(m); return san; });
-  };
-
   const reviewsByGame = new WeakMap();
   // Reviews the player's own moves. Needs game.scores.
   function reviewsOf(game) {
     if (reviewsByGame.has(game)) return reviewsByGame.get(game);
-    const opening = game.startFen === START_FEN ? findOpening(sansOf(game)) : { name: null, known: 0 };
-    const pos = new Position(game.startFen), reviews = [];
-    game.moves.forEach((uci, ply) => {
-      const m = pos.findUci(uci);
-      if (pos.turn === game.side) reviews[ply] = judgeMove(pos, m, game.scores[ply], game.scores[ply + 1], { inBook: ply < opening.known });
-      pos.make(m);
-    });
-    const result = { reviews, opening: opening.name };
+    const result = judgeGame(game);
     reviewsByGame.set(game, result);
     return result;
   }
@@ -333,18 +338,7 @@ export function startApp({ root, workerSource, offline, installer }) {
       .map(({ ply, review }) => ({ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: Math.floor(ply / 2) + 1 }));
   }
 
-  // The moves worth going back to: the biggest mistakes, and the times the player punished one of theirs.
-  function highlightsOf(game) {
-    const { reviews } = reviewsOf(game), bad = [], great = [];
-    reviews.forEach((review, ply) => {
-      if (isBad(review)) { bad.push({ ply, kind: 'bad', review }); return; }
-      const theyLost = ply > 0 ? moveLoss(game.scores[ply - 1].score, -game.scores[ply].score) : 0;
-      if (ply === game.moves.length - 1 && game.result === 1 && game.reason === 'checkmate' || isSpecial(review) || theyLost >= BIG_CHANCE && review.why.strong) great.push({ ply, kind: 'great', review, theyLost });
-    });
-    bad.sort((a, b) => b.review.loss - a.review.loss);
-    great.sort((a, b) => isSpecial(b.review) - isSpecial(a.review) || b.theyLost - a.theyLost);
-    return [...bad.slice(0, MAX_BAD), ...great.slice(0, MAX_GREAT)].sort((a, b) => a.ply - b.ply);
-  }
+  const highlightsOf = (game) => pickHighlights(game, reviewsOf(game).reviews);
   const chancesFor = (game) => chancesOf(game.scores, new Position(game.startFen).turn, game.side);
   // The moves that swung the game, with what they were about. A swing without a reason on the board gets no words.
   function swingsOf(game) {
@@ -593,7 +587,7 @@ export function startApp({ root, workerSource, offline, installer }) {
           h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || store.data.coach === 'full' ? ' The coach holds your hand in this one, so it will not change your level.' : game.takebacks ? ' You used help, so this game will not change your level.' : ''}`)),
         game.moves.length ? moveList(game) : null,
         coachChoice((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; dangers = []; draw(me); lookForDanger(); }),
-        h('div', { class: 'row' }, soundChoice(), button('Resign', () => askResign(me))),
+        h('div', { class: 'row' }, soundChoice(), button('Resign', () => askResign(me)), game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null),
       ],
     };
     // The way out of a game that has started. Saving is one tap, giving up takes two.
@@ -721,9 +715,9 @@ export function startApp({ root, workerSource, offline, installer }) {
     // The game stops here until the player picks what to do.
     function bigMoment() {
       const { review, revealed } = note, { mate } = review.why, bad = isBad(review), { did } = told();
-      const title = { brilliant: 'Brilliant move!', great: mate ? review.why.title : 'Great move!', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
+      const title = { brilliant: 'Brilliant move!', great: mate ? review.why.title : 'Great move!', missed: 'You missed a chance', mistake: 'That was a mistake', blunder: 'That was a blunder' }[review.verdict];
       return [
-        ...(revealed ? [coachBox(review, told())] : [h('h2', { class: `shout ${bad ? 'bad' : ''}` }, lettered(title)), h('p', {}, `${did} `, mate ? `${mateNews(mate)} Can you find it?` : !bad ? 'Can you see why it works, and what comes next?' : review.why.side === 'best' ? 'There was something better. Can you see it?' : 'Can you see what they can do now?')]),
+        ...(revealed ? [coachBox(review, told())] : [h('h2', { class: `shout ${bad && review.verdict !== 'missed' ? 'bad' : ''}` }, lettered(title)), h('p', {}, `${did} `, mate ? `${mateNews(mate)} Can you find it?` : !bad ? 'Can you see why it works, and what comes next?' : review.why.side === 'best' ? 'There was something better. Can you see it?' : 'Can you see what they can do now?')]),
         line?.render(),
         actions(bad ? button('Take it back', () => answer('back'), 'main') : button(revealed ? 'Play on' : mate ? "I'll find it" : "I'll follow through", () => answer(revealed ? 'on' : 'follow'), 'main'),
           revealed ? null : button(mate ? 'Show me the moves' : 'Show me why', reveal), bad ? button('Play on', () => answer('on')) : null),
@@ -749,7 +743,7 @@ export function startApp({ root, workerSource, offline, installer }) {
       note = { review, ply, open: false, revealed: false, followed: wasFollowing && ['best', 'great', 'brilliant'].includes(review.verdict) };
       // Someone in their first games slips on most moves, so there only the worst ones stop the game, and not all the time.
       // A checkmate stops it once, when it comes into sight. After that the count is enough.
-      const isBig = isSpecial(review) && !(review.why.mate && isChasing) || (isGentle ? review.verdict === 'blunder' && game.moves.length - stoppedAt >= GENTLE_QUIET : ['mistake', 'blunder'].includes(review.verdict));
+      const isBig = isSpecial(review) && !(review.why.mate && isChasing) || (isGentle ? review.verdict === 'blunder' && game.moves.length - stoppedAt >= GENTLE_QUIET : ['missed', 'mistake', 'blunder'].includes(review.verdict));
       if (speaksUp() || store.data.coach === 'marks') say(`${VERDICTS[review.verdict]}. ${review.why.title}`);
       if (isBig) sound.play(isBad(review) ? 'wrong' : 'right');
       if (!isBig || store.data.coach !== 'full') { draw(me); return 'on'; }
@@ -757,7 +751,7 @@ export function startApp({ root, workerSource, offline, installer }) {
       stoppedAt = game.moves.length;
       const choiceMade = await new Promise((resolve) => {
         answer = resolve; draw(me); toTop();
-        if (me.form && review.verdict !== 'mistake') playCutIn(board, drawRival(me.form, me.feelings().rival.mood), moveTo(review.m));
+        if (me.form && !['missed', 'mistake'].includes(review.verdict)) playCutIn(board, drawRival(me.form, me.feelings().rival.mood), moveTo(review.m));
       });
       line?.stop(); line = null; answer = null;
       following = choiceMade === 'follow';
@@ -861,14 +855,8 @@ export function startApp({ root, workerSource, offline, installer }) {
       game.scores ??= scores; // the summary and the background may be at it together
     }
     if (!game.isChecked) {
-      // A second, longer look around every move that seems to lose something. A new score can change how the move
-      // next to it looks, so go on until every one of those has had it too.
-      for (const looked = new Set(); ;) {
-        const plies = [...new Set(reviewsOf(game).reviews.flatMap((review, ply) => (isDrop(review) ? [ply, ply + 1] : [])))].filter((i) => !looked.has(i));
-        if (!plies.length) break;
-        await Promise.all(plies.map(async (i) => { looked.add(i); game.scores[i] = await analyze(game.startFen, game.moves.slice(0, i), false, true); }));
-        reviewsByGame.delete(game);
-      }
+      await lookAgain(game, (i) => analyze(game.startFen, game.moves.slice(0, i), false, true));
+      reviewsByGame.delete(game);
       game.isChecked = true;
     }
     // A backup restored in the meantime has its own games and level.
@@ -911,6 +899,7 @@ export function startApp({ root, workerSource, offline, installer }) {
           main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
           finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `At move ${Math.floor(finishFrom.length / 2) + 1} you had a winning position. Play on from there and bring it home.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)), leaveTo: 'Summary' })))) : null,
           moments.length ? button(`Practice just the ${moments.length === 1 ? 'mistake' : `${moments.length} mistakes`}`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the summary', leaveTo: 'Summary' }))) : null,
+          h('section', { class: 'habit' }, h('h3', {}, 'Does something look wrong?'), h('p', {}, 'Copy the whole game with what the coach said, and paste it to whoever can look into it. Your name is not in it.'), copyLogButton(() => finishedLog(game))),
         ];
       },
     };
@@ -944,7 +933,7 @@ export function startApp({ root, workerSource, offline, installer }) {
   }
 
   function countBad(game) {
-    const n = reviewsOf(game).reviews.filter((r) => r && ['mistake', 'blunder', 'slip'].includes(r.verdict) && r.why.tag !== 'subtle').length;
+    const n = reviewsOf(game).reviews.filter((r) => isBad(r) && r.why.tag !== 'subtle').length;
     return n === 1 ? '1 move' : `${n} moves`;
   }
   const commonTag = (items) => {
@@ -1160,7 +1149,7 @@ export function startApp({ root, workerSource, offline, installer }) {
           swings.length ? h('div', { class: 'stack' }, h('h3', {}, 'What decided the game'), h('ul', { class: 'games highlights' }, swings.map(({ ply: at, label }) => h('li', {}, h('button', { type: 'button', onclick: () => { sheet.close(); goTo(at); } }, h('strong', {}, label), h('span', {}, `Move ${moveNumber(game, at)}`)))))) : null,
           moveList(game, ply, (at) => { sheet.close(); goTo(at); }, highlights),
           opening ? h('p', { class: 'quiet' }, `Opening: ${opening}`) : null,
-          h('div', { class: 'row' }, soundChoice(), button('Back to the summary', () => open(summaryScreen(game)))),
+          h('div', { class: 'row' }, soundChoice(), copyLogButton(() => finishedLog(game, ply)), button('Back to the summary', () => open(summaryScreen(game)))),
         ];
       },
     };
@@ -1178,7 +1167,7 @@ export function startApp({ root, workerSource, offline, installer }) {
     function theirMove(base, m, after) {
       const did = `They played ${describeMove(base, m)}.`;
       if (after.outcome()) return h('div', { class: 'stack' }, h('p', {}, did), endBox(after, game.side));
-      const chance = moveLoss(game.scores[ply].score, -game.scores[ply + 1].score) >= 10 ? judgeChance(after, game.scores[ply + 1]) : null;
+      const chance = chanceAfter(game, ply, after);
       return chance ? coachBox(chance, { did, onShow: showFrom(after), shown: line?.label }) : h('p', {}, did);
     }
     return me;
@@ -1227,7 +1216,7 @@ export function startApp({ root, workerSource, offline, installer }) {
       if (moves.length > from.length && skipCheck !== true) {
         const judged = await judge(startFen, now);
         if (!isOpen(me)) return;
-        if (isBad(judged) && judged.loss >= 10) { isClean = false; slip = judged; stage = 'slip'; sound.play('wrong'); return show(judged.proofs[0]); }
+        if (isBad(judged) && judged.loss >= 10 && !(judged.verdict === 'missed' && judged.scoreAfter >= 300)) { isClean = false; slip = judged; stage = 'slip'; sound.play('wrong'); return show(judged.proofs[0]); }
       }
       const [m] = await Promise.all([brain.run({ kind: 'play', startFen, moves: now, skill }, true), new Promise((done) => setTimeout(done, BOT_PAUSE_MS))]);
       if (!isOpen(me) || stage !== 'thinking') return;
@@ -1350,9 +1339,10 @@ export function startApp({ root, workerSource, offline, installer }) {
         h('div', { class: 'row' }, button('Review this game', () => {
           try {
             const { startFen, moves, tags } = parsePgn(text.value);
-            const title = tags.White && tags.Black ? `${tags.White} against ${tags.Black}`.slice(0, 80) : 'Imported game';
-            const result = { '1-0': 1 - side, '0-1': side, '1/2-1/2': 0.5 }[tags.Result] ?? null;
-            const game = freshGame({ kind: 'import', startFen, moves, side, title, result });
+            const mine = tags.PlayerSide === 'Black' ? 1 : tags.PlayerSide === 'White' ? 0 : side; // a copied game log says so itself
+            const title = tags.PlayerSide ? 'Copied game' : tags.White && tags.Black ? `${tags.White} against ${tags.Black}`.slice(0, 80) : 'Imported game';
+            const result = { '1-0': 1 - mine, '0-1': mine, '1/2-1/2': 0.5 }[tags.Result] ?? null;
+            const game = freshGame({ kind: 'import', startFen, moves, side: mine, title, result });
             store.data.games.unshift(game); store.save();
             openSummary(game, 'progress');
           } catch (e) { error = e.message; draw(); }

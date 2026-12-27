@@ -43,7 +43,7 @@ function checkJudgement(j, pos, side) {
     if (taking.kind === 'trade') assert.ok(captures.length);
   }
   // The label and the kind of reason fit the size of the drop that the graph shows.
-  if (j.loss >= 15 && j.verdict !== 'book') assert.ok(['mistake', 'blunder', 'hard'].includes(j.verdict), `lost ${j.loss.toFixed(0)} but says ${j.verdict}: ${text}`);
+  if (j.loss >= 15 && j.verdict !== 'book') assert.ok(['missed', 'mistake', 'blunder', 'hard'].includes(j.verdict), `lost ${j.loss.toFixed(0)} but says ${j.verdict}: ${text}`);
   if (j.loss >= 15) assert.ok(!['quiet', 'subtle', 'unclear'].includes(j.why.tag), `lost ${j.loss.toFixed(0)} but only says: ${text}`);
   if (j.verdict === 'hard') assert.match(text, /hard to see/);
   // A better move that is a check is called one, in the reason or beside its button.
@@ -246,6 +246,6 @@ test('no screen goes around the gate', () => {
   const source = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
   for (const name of readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.js') && !['coach.js', 'judge.js'].includes(f))) {
     assert.doesNotMatch(source(name), /\b(reviewMove|explainStanding|findIdea|tellLine)\b/, `${name} must ask judge.js`);
-    if (name !== 'coachbox.js') assert.doesNotMatch(source(name), /why\.text|new LinePlayer/, `${name} must use coachbox.js to show a reason`);
+    if (!['coachbox.js', 'gamelog.js'].includes(name)) assert.doesNotMatch(source(name), /why\.text|new LinePlayer/, `${name} must use coachbox.js to show a reason`);
   }
 });

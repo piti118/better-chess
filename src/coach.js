@@ -21,7 +21,7 @@ export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const aPiece = (type) => `a ${NAMES[type]}`;
 // Values are given in pawns, the unit every beginner can picture.
 const worth = (more, less) => (POINTS[more] > POINTS[less] && more !== PAWN ? `, and a ${NAMES[more]} is worth about ${POINTS[more]} pawns` : '');
-const capturedType = (pos, m) => (isEnPassant(m) ? PAWN : typeAt(pos, moveTo(m)));
+export const capturedType = (pos, m) => (isEnPassant(m) ? PAWN : typeAt(pos, moveTo(m)));
 
 // "knight takes pawn on e5"
 // What the last move of `pos` took, in words, for the player whose piece it was. Null if it took nothing.
@@ -199,10 +199,12 @@ export function trimLine(pos, line, side, need = 0) {
   }
   const start = balance(pos, side);
   if (goal === 0) return line.slice(0, Math.min(3, line.length));
-  // Stop when it is really off the board, even if that takes a move or two more.
+  // Stop when it is really off the board, even if that takes a move or two more. A gain that is given back on the way is
+  // only half of a trade.
+  const isKept = (from) => { for (let k = from + 1; k <= limit; k++) if (lineResult(pos, line.slice(0, k), side).change * Math.sign(goal) < Math.abs(goal) / 2) return false; return true; };
   for (let n = 1; n <= line.length; n++) {
     const reached = withMoves(pos, line.slice(0, n), () => balance(pos, side) - start);
-    if (reached === goal && lineResult(pos, line.slice(0, n), side).change === goal) return line.slice(0, n);
+    if (reached === goal && lineResult(pos, line.slice(0, n), side).change === goal && isKept(n)) return line.slice(0, n);
   }
   return line.slice(0, limit);
 }
@@ -557,8 +559,16 @@ export function forcingNote(pos, m) {
   });
 }
 
+// A sound idea even when there was something better: ahead in pieces, `m` trades one piece for another of the same worth.
+export function isGoodTrade(pos, m, [r]) {
+  const us = pos.turn, to = moveTo(m), mine = POINTS[typeAt(pos, moveFrom(m))], got = POINTS[capturedType(pos, m)];
+  if (balance(pos, us) < 2 || mine < POINTS[KNIGHT] || r === undefined || moveTo(r) !== to) return false;
+  if (got) return got === mine;
+  return withMoves(pos, [m], () => POINTS[typeAt(pos, moveFrom(r))] === mine && withMoves(pos, [r], () => capturesOn(pos, to).length > 0));
+}
+
 // tellLine has already said what happens when the piece that just moved is taken.
-const SOON = 4;
+const SOON = 4, AHEAD = 100;
 const takesBack = ([m, r]) => r !== undefined && moveTo(m) === moveTo(r);
 const ideaExtras = ({ line, isCovered = false }) => ({ line, isCovered });
 
@@ -593,7 +603,11 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
 
   // A loss or a win is only named when nobody can sidestep it, and for a small slip only when it comes soon.
   const isReal = (line) => (isBig || lineResult(pos, line.slice(0, SOON), us).change * lineResult(pos, line, us).change > 0) && !isAvoidable(pos, line, us);
-  const loss = -played.change, isLost = r !== undefined && loss > 0 && isReal([m, ...reply]), isWon = b !== undefined && wanted.change > 0 && wanted.change > played.change && isReal(best);
+  const loss = -played.change, isWon = b !== undefined && wanted.change > 0 && wanted.change > played.change && isReal(best);
+  // Still ahead, and the missed gain is bigger than the little that goes: then the story is the chance, not the loss.
+  const soon = -lineResult(pos, [m, ...reply].slice(0, SHORT_LINE), us).change;
+  const isChance = isWon && after >= AHEAD && soon < POINTS[KNIGHT] && wanted.change > soon;
+  const isLost = !isChance && r !== undefined && loss > 0 && isReal([m, ...reply]);
   if (isLost && wanted.change - played.change > 0) {
     const victimSquare = moveTo(r);
     const threat = afterMove(() => {
@@ -601,10 +615,13 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
       return captured && exchangeAfter(pos, r) > 0 ? { captured, taker: nameAt(pos, moveFrom(r)), takerType: typeAt(pos, moveFrom(r)), guarded: withMoves(pos, [r], () => capturesOn(pos, victimSquare).length > 0), held: noTakingBack(pos, r, false)?.text,
         back: withMoves(pos, [r], () => whyNotTakeBack(pos, victimSquare, NAMES[captured])), next: withMoves(pos, [r], () => alsoAttacks(pos, victimSquare)) } : null;
     });
-    if (threat) {
+    // A piece that gets its own worth back is traded, not lost. What the line costs is something else then.
+    const isTraded = threat?.guarded && !threat.back && POINTS[threat.captured] <= POINTS[threat.takerType];
+    if (threat && !isTraded) {
       const { captured, taker, takerType, guarded, held, back, next } = threat, victim = NAMES[captured], where = squareName(victimSquare);
       const together = (...parts) => parts.filter(Boolean).join(' '), noBack = together(held ?? 'Nothing of yours can take back.', next);
       const price = back ? together(next, back.text) : `You would give ${aPiece(captured)} for ${aPiece(takerType)}${worth(captured, takerType)}.`;
+      const swap = guarded && !back && POINTS[takerType] * 2 >= POINTS[captured] ? `${aPiece(captured)} for ${aPiece(takerType)}` : null; // both sides lose a lot
       const lost = (tag, title, text, square) => ({ ...out(tag, title, text, mark(square)), ...(back && { takeBack: [m, r, ...back.line] }) });
       if (victimSquare === to) {
         const got = capturedType(pos, m);
@@ -614,21 +631,21 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
         const text = guarded
           ? `Your ${victim} on ${where} is protected, but their ${taker} can take it. ${price}`
           : `You moved your ${piece} to ${where}, where your opponent's ${taker} can simply take it. ${noBack}`;
-        return lost('hanging', `This gives away your ${victim} on ${where}`, text, to);
+        return lost('hanging', swap ? `This gives ${swap}` : `This gives away your ${victim} on ${where}`, text, to);
       }
       const wasAttacked = threatenedSquares(pos).some(({ square }) => square === victimSquare);
       const wasGuarded = pos.board[victimSquare] && pos.attackersOf(victimSquare, us).includes(moveFrom(m));
       const stillGuarded = afterMove(() => pos.attackersOf(victimSquare, us).includes(to));
       const cost = guarded ? `It is protected, but that doesn't save it. ${price}` : noBack;
       if (wasAttacked) {
-        return lost('ignored', `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${cost}`, victimSquare);
+        return lost('ignored', swap ? `They can win ${swap}` : `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${cost}`, victimSquare);
       }
       if (wasGuarded && !stillGuarded) {
-        return lost('hanging', `Your ${victim} was left unprotected`, `Your ${piece} was protecting the ${victim} on ${where}. Once it moved away, your opponent's ${taker} can take that ${victim}. ${cost}`, victimSquare);
+        return lost('hanging', swap ? `They can win ${swap}` : `Your ${victim} was left unprotected`, `Your ${piece} was protecting the ${victim} on ${where}. Once it moved away, your opponent's ${taker} can take that ${victim}. ${cost}`, victimSquare);
       }
-      return lost('hanging', `Your ${victim} can now be taken`, `After your move, your opponent's ${taker} can take your ${victim} on ${where}. ${cost}`, victimSquare);
+      return lost('hanging', swap ? `They can win ${swap}` : `Your ${victim} can now be taken`, `After your move, your opponent's ${taker} can take your ${victim} on ${where}. ${cost}`, victimSquare);
     }
-    const idea = afterMove(() => findIdea(pos, reply, 'your'));
+    const idea = isTraded ? null : afterMove(() => findIdea(pos, reply, 'your'));
     if (idea) {
       const title = { fork: 'Now one piece attacks two of yours', pin: 'Your pieces are lined up', discovered: 'Now a hidden piece attacks you', opencheck: 'Now they have a hidden check', promotion: 'A pawn gets through', attack: `Your ${idea.prey} can't be saved` }[idea.tag] ?? `This ends up costing ${afterMove(() => lineWinnings(pos, reply, us ^ 1)) ?? 'something'}`;
       const tag = idea.tag === 'fork' || idea.tag === 'pin' ? idea.tag : 'line';
@@ -720,7 +737,7 @@ function explainGood(pos, m, line, before) {
 }
 
 export const VERDICTS = {
-  brilliant: 'Brilliant', great: 'Great move', best: 'Best move', hard: 'Hard to see', good: 'Good move', okay: 'Okay move', slip: 'Small slip', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
+  brilliant: 'Brilliant', great: 'Great move', best: 'Best move', hard: 'Hard to see', good: 'Good move', okay: 'Okay move', slip: 'Small slip', missed: 'Missed chance', mistake: 'Mistake', blunder: 'Blunder', book: 'Known opening move',
 };
 
 // Losing a whole piece is worth a lesson even when the game is already decided.

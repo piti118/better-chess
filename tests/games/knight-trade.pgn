@@ -1,0 +1,7 @@
+[Event "Reported by a player: the knight was traded, not given away"]
+[Result "*"]
+[PlayerSide "Black"]
+[FEN "2kr1bnr/1p1q2pp/5pb1/4p3/1n2P3/NQ1p2PP/5PBR/R1B2K2 b - - 0 19"]
+[Wrong "19b gives away | 19b costing a knight | 19b hard to see"]
+
+19... Nc2 *

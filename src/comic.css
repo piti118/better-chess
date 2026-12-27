@@ -33,7 +33,7 @@
   .labels span{color:var(--pen);opacity:1;font-weight:800;background:var(--paper);padding:1px 2px;border-radius:2px}
   .arrow{opacity:1;stroke:#fff}.arrow .head{fill:#fff}.arrow .edge{display:inline;stroke:var(--pen);fill:var(--pen);stroke-linejoin:round}.arrow:is(.bad,.check){stroke:var(--blood);opacity:1}.arrow:is(.bad,.check) .head{fill:var(--blood)}
   .stamp{border-radius:0;box-shadow:none;background:#fff;color:#fff;width:52px;height:52px;font:400 17px "Dela Gothic One";clip-path:var(--star)}.stamp::before{content:"";position:absolute;inset:4px;z-index:-1;background:var(--pen);clip-path:var(--star)}
-  .stamp:is(.great,.brilliant)::before{background:var(--praise)}.stamp:is(.mistake,.blunder)::before{background:var(--blood)}.stamp:is(.good,.okay,.book,.best,.slip,.hard){width:34px;height:34px;clip-path:circle();font-size:14px}.stamp:is(.good,.okay,.book,.best,.slip,.hard)::before{inset:2px;clip-path:circle()}
+  .stamp:is(.great,.brilliant)::before{background:var(--praise)}.stamp:is(.mistake,.blunder)::before{background:var(--blood)}.stamp:is(.good,.okay,.book,.best,.slip,.missed,.hard){width:34px;height:34px;clip-path:circle();font-size:14px}.stamp:is(.good,.okay,.book,.best,.slip,.missed,.hard)::before{inset:2px;clip-path:circle()}
   .promo{border-radius:4px}.promo button{background:var(--blush);border-radius:4px}
 
   /* Words: balloons for the coach, boxes for lists, lettering for the big ones */
@@ -63,7 +63,7 @@
   .panel,.sheet,.today{border-radius:0}.panel{border:3px solid var(--pen)}.focus .panel{border:0}.sheet{border:3px solid var(--pen)}
   nav [aria-current]{border-radius:0;transform:skewX(-8deg)}
   .tally .set{background:none;padding-block:0}.tally-note{border-radius:0;border-width:2.5px}
-  .graph{--mine:var(--mine-bar);--theirs:var(--their-bar);--mine-half:var(--mine-light);--their-half:var(--their-light)}.marks{outline:2px solid var(--pen)}.marks::after{background:var(--pen)}.marks .at{background:#fff;box-shadow:0 0 0 2.5px var(--pen)}.sign{background:var(--blood);box-shadow:0 0 0 2px var(--pen)}.sign.great{background:var(--good)}.timeline:has(:focus-visible){outline-color:var(--ring)}
+  .graph{--mine:var(--mine-bar);--theirs:var(--their-bar);--mine-half:var(--mine-light);--their-half:var(--their-light)}.marks{outline:2px solid var(--pen)}.marks::after{background:var(--pen)}.marks .at{background:#fff;box-shadow:0 0 0 2.5px var(--pen)}.sign{background:var(--blood);box-shadow:0 0 0 2px var(--pen)}.sign.great{background:var(--good)}.sign.missed{background:#fff;color:var(--pen)}.timeline:has(:focus-visible){outline-color:var(--ring)}
   .chart svg{border-radius:0;background:var(--strip)}.chart polygon{fill:var(--pen)}
 
   /* The coach's face */

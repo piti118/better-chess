@@ -61,7 +61,7 @@ const EXTRA = {
   win: both(at('M22 96L4 90M28 64L12 52', 'thick')),
 };
 export const MOODS = Object.keys(FACES);
-export const moodOf = (verdict) => (['mistake', 'blunder'].includes(verdict) ? 'shock' : ['great', 'brilliant'].includes(verdict) ? 'spark' : 'calm');
+export const moodOf = (verdict) => (['mistake', 'blunder'].includes(verdict) ? 'shock' : ['great', 'brilliant'].includes(verdict) ? 'spark' : verdict === 'missed' ? 'think' : 'calm');
 
 export const drawFace = (mood) => {
   const arms = HAS_ARMS_UP.includes(mood) ? ARMS_UP : mood === 'shock' ? '' : ARMS; // in shock the hands are on the cheeks
