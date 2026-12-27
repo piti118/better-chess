@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-27
 
+- En passant, the odd pawn capture, now shows why it is allowed.
 - Marks in the review show your mistakes, missed chances and best moves.
 - The review timeline stays still while you slide along it.
 - Copy a whole game to ask someone about it.

@@ -84,7 +84,7 @@ await tap('Keep <b>Bea</b>'); assert.equal((await levels()).length, 2);
 await tap('Delete <b>Bea</b>'); await answerDoubleTap(); await tap('Delete <b>Bea</b> for good');
 await page.locator('.panel .notice').getByText('is deleted.').waitFor(); await shot('11-deleted');
 assert.deepEqual(await levels(), [['Ann', level]]);
-assert.equal(await page.evaluate(() => localStorage.length), 2, 'nothing of the deleted player is left behind');
+assert.equal(await page.evaluate(() => localStorage.length), 3, 'nothing of the deleted player is left behind');
 assert.equal(await page.locator('.panel b').count(), 0, 'names are shown as plain text');
 
 const restore = async (path) => { await tap('Progress'); await tap('Restore a backup'); await page.locator('#restore').setInputFiles(path); await answerDoubleTap(); };

@@ -36,7 +36,7 @@ async function visit(agent, { isInstalled = false, saved = null, width = 390, he
   await page.goto(URL_); await page.locator('.panel h2').first().waitFor();
   return page;
 }
-const tap = (page, name) => page.locator('nav, .panel, dialog[open]').getByRole('button', { name, exact: true }).first().click();
+const tap = (page, name) => page.locator('nav, .panel, dialog[open]').getByRole('button', { name: name === 'Progress' ? /^Progress/ : name, exact: true }).first().click(); // the tab can have a dot
 const title = (page, name) => page.getByRole('heading', { name, exact: true }).first().waitFor();
 const steps = (page) => page.locator('.guide > li > p:first-child').allInnerTexts();
 const count = (page, name) => page.getByRole('button', { name, exact: true }).count();
