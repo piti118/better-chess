@@ -79,6 +79,6 @@ test('a queen is only lost when it was not a trade', () => {
 
 test('castling pleases whoever did it', () => {
   const fen = 'r3k2r/pppqbppp/2n2n2/3pp3/3PP3/2N2N2/PPPQBPPP/R3K2R w KQkq - 0 1';
-  assert.equal(feelings(after('e1g1', fen)).coach.mood, 'cool');
+  assert.equal(feelings(after('e1g1', fen)).coach.mood, 'grin');
   assert.equal(feelings(after('a2a3 e8c8', fen)).rival.mood, 'gloat');
 });

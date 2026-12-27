@@ -30,6 +30,7 @@ const helloWords = (type, isMine) => (isMine ? ['HELLO,', `${PROMOTED[type]}!!`]
 
 // The page covers all but the row the king and the rook are on, so both moves stay easy to follow.
 // The rival is a castle himself, so when he castles he does the rook's jump in person.
+// It starts with the grin of someone who knows what is coming, and the sunglasses are the payoff.
 export class ComicCastle extends CastleScene {
   get isLow() { return this.inward < 0; }
   face(mood) { return this.isMine ? drawFace(mood) : drawRival(this.form, mood); }
@@ -39,7 +40,7 @@ export class ComicCastle extends CastleScene {
     el.classList.add(this.isLow ? 'above' : 'below');
     this.layer.append(el);
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'steps(2)' });
-    this.hero = hero(this.layer, this.face(this.isMine ? 'think' : 'smug'), x < 400 ? 'right' : 'left', 50, this.isLow ? RANK / 8 : 0);
+    this.hero = hero(this.layer, this.face('grin'), x < 400 ? 'right' : 'left', 50, this.isLow ? RANK / 8 : 0);
   }
 
   takeOff(rookActor) {

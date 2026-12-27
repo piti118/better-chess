@@ -15,6 +15,7 @@ const wide = (r, inner) => `${eyes((x) => `${circle(x, 122, r, 'paper')}${pupil(
 const EYES = {
   calm: `${halfShut()}${LIDS}`,
   think: `${eyes((x) => dot(x - 4, 120))}${at('M68 104l28 4M138 98q16-9 30 3', 'thick')}`,
+  grin: `${halfShut()}${at('M60 104l34 6M144 98q18-16 36 2', 'brow')}`,
   smug: `${halfShut()}${both(at('M62 100l36 14', 'brow'))}`,
   sweat: `${wide(20, 5)}${LIDS}${both(at('M60 104q18-4 30-14', 'thick'))}`,
   side: halfShut(-9),
@@ -31,6 +32,7 @@ const SHUT = `${at(GATE, 'mouth')}${at('M108 164v48M120 160v52M132 164v48M98 182
 const OPEN = `${at(GATE, 'mouth')}${SPIKES}`;
 const CARPET = `${at('M104 200h32l14 38q-30 6-60 0z', 'carpet')}${at('M111 204l-9 32M129 204l9 32', 'trim')}`;
 const MOUTHS = {
+  grin: `${at('M80 172q40 14 80 0-2 38-40 38t-40-38z', 'teeth')}${at('M84 188q36 12 72 0M102 178v28M120 180v30M138 178v28', 'line')}`,
   sweat: `${at(GATE, 'mouth')}${at('M97 180l8 8 8-8 7 8 7-8 8 8 8-8v18l-8-8-8 8-7-8-7 8-8-8-8 8z', 'teeth')}`,
   greedy: `${OPEN}${CARPET}`, gloat: `${OPEN}${CARPET}`, meltdown: OPEN,
   stunned: `${at('M88 216v-34q0-26 32-26t32 26v34z', 'mouth')}${SPIKES}`,
@@ -40,7 +42,7 @@ const MUSTACHES = {
   proud: both(at('M120 145q-14-11-29 1-19 12-27-17-13 38 21 42 23 1 35-14z', 'fill')),
   sad: both(at('M120 144q-16-8-29 4-9 13-29 27 28 10 42-5 9-9 16-12z', 'fill')),
 };
-const MUSTACHE_OF = { smug: 'proud', gloat: 'proud', greedy: 'proud', sweat: 'sad', teary: 'sad', meltdown: 'sad', wince: 'sad' };
+const MUSTACHE_OF = { grin: 'proud', smug: 'proud', gloat: 'proud', greedy: 'proud', sweat: 'sad', teary: 'sad', meltdown: 'sad', wince: 'sad' };
 const WALLS = 'M54 84h132q18 46 16 96 0 34-34 37-48 6-96 0-34-3-34-37-2-50 16-96z';
 const BODY = `${both(at('M66 206h38q12 22-6 29H70q-18-6-4-29z', 'top'))}${at(WALLS, 'stone')}${at('M170 86h15q18 46 16 94 0 34-34 37l-20 2q40-36 23-133z', 'stone-shade')}${at(WALLS, 'line')}${at('M52 190h18M62 190v11M184 186h-16M176 186v-11', 'brick')}${both('<ellipse class="cheek" cx="58" cy="150" rx="11" ry="7"/>')}`;
 const ARMS = both(at('M46 152q-32 4-34 24 2 20 30 16 12-4 8-14-10-2-14-6 4-6 14-8z', 'stone')), ARMS_UP = both(at('M44 168Q8 154 4 118q8-14 20-2 6 20 26 26z', 'stone'));

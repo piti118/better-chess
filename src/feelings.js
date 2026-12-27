@@ -33,7 +33,7 @@ export function isQueenLost(pos) {
 function afterMine(pos, verdict) {
   const taken = POINTS[pos.undoCaptured[pos.ply - 1] & 7], isPromotion = movePromo(pos.undoMove[pos.ply - 1]) > 0;
   const seen = taken ? feel('greedy', taken >= 9 ? 'stunned' : taken >= 3 ? 'teary' : 'wince', powerOf(taken))
-    : isPromotion ? feel('greedy', 'stunned', 3) : isCastle(pos.undoMove[pos.ply - 1]) ? feel('cool', 'side', 2) : pos.inCheck() ? feel('proud', 'sweat', 2) : feel('calm', 'think');
+    : isPromotion ? feel('greedy', 'stunned', 3) : isCastle(pos.undoMove[pos.ply - 1]) ? feel('grin', 'side', 2) : pos.inCheck() ? feel('proud', 'sweat', 2) : feel('calm', 'think');
   if (['brilliant', 'great'].includes(verdict)) return feel('spark', 'stunned', 3);
   if (['mistake', 'blunder'].includes(verdict)) return feel('shock', verdict === 'blunder' ? 'gloat' : 'smug', 3);
   if (verdict === 'slip') return feel('side', 'smug');

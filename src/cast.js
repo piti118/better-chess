@@ -18,6 +18,7 @@ const FACES = {
   think: `${cheeks()}${eyes((x) => dot(x + 3, 122))}${at('M78 106l22-3M138 100q12-8 23 1', 'thick')}${at('M111 154q8-7 18-2', 'thick')}`,
   hum: `${cheeks()}${DOTS}${circle(116, 153, 5, 'mouth')}`,
   proud: `${cheeks()}${HAPPY}${at('M104 148q16 14 32 0', 'thick')}`,
+  grin: `${cheeks()}${eyes((x) => `${circle(x, 128, 18, 'paper')}${pupil(`${circle(x + 1, 131, 9, 'fill')}${circle(x - 2, 128, 3, 'shine')}`)}${at(`M${x - 22} 106h44v16h-44z`, 'cover')}${at(`M${x - 19} 122h38`, 'thick')}`)}${at('M74 106q12-7 24-1M136 101q14-12 28 0', 'thick')}${at('M99 149q23 10 46-7 1 28-21 28t-25-21z', 'teeth')}${at('M103 160q20 6 39-5', 'line')}`,
   wink: `${cheeks()}${pupil(dot(LEFT))}${at('M162 116l-24 12 24 10', 'thick')}${at('M104 149q16 8 32-2', 'thick')}${at('M116 154q-2 18 9 18 10-2 7-19z', 'red')}`,
   greedy: `${eyes((x) => `${circle(x, 126, 21, 'paper')}${at(`M${x} 111l5 9 10 2-7 8 1 10-9-4-9 4 1-10-7-8 10-2z`, 'gold')}`)}${OPEN}${TONGUE}${drop(140, 158)}`,
   feast: `${both('<ellipse class="cheek full" cx="78" cy="152" rx="18" ry="15"/>')}${eyes((x) => at(`M${x - 12} 124q12-16 24 0`, 'thick'))}${at('M106 150q7 8 14 0 7 8 14 0', 'thick')}${circle(110, 170, 4, 'crumb')}${circle(124, 167, 3, 'crumb')}${circle(135, 172, 4, 'crumb')}`,
@@ -37,7 +38,7 @@ const FACES = {
 const UP = at('M76 62Q44 26 60 4q30 8 44 42z', 'suit') + at('M74 46Q60 28 65 16q14 6 22 22z', 'cheek');
 const FLOPPY = at('M144 42q16-30 42-20 23 10 25 42-19 4-29-10-9 4-18 12z', 'suit') + at('M190 32q12 10 13 25-9 0-14-8-2-10 1-17z', 'cheek');
 const EARS = { usual: UP + FLOPPY, up: both(UP), down: both(at('M90 46Q64 22 40 38 18 56 22 88q18 0 30-20 14 0 24-10z', 'suit') + at('M42 50Q31 60 31 76q10-3 14-14z', 'cheek')) };
-const EARS_OF = { greedy: 'up', shock: 'up', spark: 'up', win: 'up', wince: 'down', teary: 'down', dizzy: 'down', lose: 'down', nervous: 'down' };
+const EARS_OF = { grin: 'up', greedy: 'up', shock: 'up', spark: 'up', win: 'up', wince: 'down', teary: 'down', dizzy: 'down', lose: 'down', nervous: 'down' };
 const ARMS = both(at('M84 194q-22-2-28 14 7 11 19 4 8-5 13-9z', 'skin')), ARMS_UP = both(at('M80 200Q32 196 14 160q4-14 19-9 14 22 46 26z', 'skin'));
 const HAS_ARMS_UP = ['greedy', 'spark', 'win'];
 const BODY = `${at('M160 184q28-7 40 6-10 5-11 11 10 2 14 11-27 4-46-10z', 'scarf')}${at('M86 184q34-14 68 0 5 22 25 34-59 16-118 0 20-12 25-34z', 'skin')}${at('M58 212q62 18 124 0 11 3 11 13 0 11-12 12-61 9-122 0-12-1-12-12 0-10 11-13z', 'base')}`;
