@@ -322,6 +322,9 @@ const journeys = [
     await practice.getByRole('button', { name: 'Leave' }).click(); await tap(practice, 'Practice'); await tap(practice, 'Play an ending'); await look(practice, 'practice ending');
     const tip = await playing('r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
     await tip.locator('.tip').waitFor(); await look(tip, 'castling tip');
+    // The rival has one legal move: to take the pawn in passing.
+    const passed = await playing('7k/5K1p/7P/8/3p4/3N4/4P3/8 w - - 0 1');
+    await square(passed, 'e2'); await square(passed, 'e4'); await passed.getByRole('button', { name: 'Show again' }).waitFor({ timeout: 60000 }); await passed.locator('.scene').waitFor({ state: 'detached' }); await look(passed, 'en passant');
   },
   async () => {
     const page = await playing('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1');
