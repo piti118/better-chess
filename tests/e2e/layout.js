@@ -339,6 +339,8 @@ const journeys = [
     for (let i = 1; i <= 5; i++) { await tap(page, 'Show me'); await page.getByRole('heading', { name: 'Here it is' }).waitFor(); if (i === 1) await look(page, 'puzzle answer'); await tap(page, i < 5 ? 'Next' : 'Finish'); }
     await look(page, 'puzzles done');
     await tap(page, 'Progress'); await look(page, 'progress empty');
+    await page.evaluate(() => localStorage.setItem('better-chess/news', '[]')); await page.reload(); await tap(page, 'Progress'); await look(page, 'progress with news');
+    await tap(page, /^What's new/); await look(page, 'what is new'); await tap(page, 'Back to progress');
     await tap(page, 'Bring in a game'); await look(page, 'bring in a game');
     await page.locator('#pgn').fill(PGN); await tap(page, 'Black'); await tap(page, 'Review this game');
     await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 90000 }); await look(page, 'summary');

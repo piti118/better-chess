@@ -23,6 +23,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/install.js   # every phone gets the install steps that fit it, and games move into the installed app
     node tests/e2e/gamelog.js   # a game can be copied with what the coach said, and reads back the same
     node tools/check-game.js tests/games/some-game.pgn  # what the coach says about a copied game, and which claims don't hold
+    node tests/e2e/news.js      # the list of what is new, and the dot that goes away once it was seen
+    node tools/check-news.js    # before a release: does CHANGELOG.md say what is new?
     node tests/e2e/taken.js     # taken pieces fly to the pile, and the last one can be seen again
 
 ## How it fits together
@@ -43,6 +45,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/store.js` | Saved progress of each player, backup and restore. The first player's progress stays under the key from before there were players |
 | `src/players.js`, `src/player-faces.js`, `src/player-screens.js` | The people who share a device: the list, their faces, and the screens to switch, add, change and delete |
 | `src/install.js`, `src/install-pictures.js`, `src/install-screens.js` | Which browser this is, the steps to install there with their pictures, and carrying games into the installed app |
+| `CHANGELOG.md`, `tools/news.js`, `src/news-screen.js` | What is new, for players: the list, how the build reads it, and its screen. Each release adds a line, see [DESIGN.md](DESIGN.md#whats-new) |
 | `src/app.js`, `src/board.js`, `src/line.js` | Screens |
 | `src/graph.js` | The graph of who was ahead, and the way through the game |
 | `src/mate.js` | Exact answers from the legal moves: is it stalemate, is there a checkmate in one or two |

@@ -28,6 +28,7 @@ import { Placement, PLACEMENT_LENGTH } from './placement.js';
 import { Store, readBackup, freshGame } from './store.js';
 import { playerScreens, facePicture } from './player-screens.js';
 import { installScreens } from './install-screens.js';
+import { newsScreens } from './news-screen.js';
 import { GENTLE } from './opponent.js';
 import { lessonScreens } from './lesson-screen.js';
 import { firstTip } from './first-tips.js';
@@ -44,7 +45,7 @@ const JUST_ARRIVED_MS = 500; // a tap this soon after the moves stopped was stil
 const ALONE_EVERY = 3; // after this many games with the coach holding their hand, suggest one that counts
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
-export function startApp({ root, workerSource, offline, installer }) {
+export function startApp({ root, workerSource, news, offline, installer }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, removeItem: () => {}, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
@@ -198,7 +199,7 @@ export function startApp({ root, workerSource, offline, installer }) {
   function draw(from = screen) {
     if (from !== screen) return;
     const due = store.dueCards().length;
-    nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null)));
+    nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null, id === 'progress' ? whatsNew.sign() : null)));
     root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave)); root.classList.toggle('asking', Boolean(screen.isAsking));
     showPlayer();
     showLeave(screen); where.replaceChildren(...[screen.where?.() ?? ''].flat());
@@ -443,6 +444,7 @@ export function startApp({ root, workerSource, offline, installer }) {
     return '';
   }
   const install = installScreens({ store, installer, open, draw, restoreText, isOpen: (x) => isOpen(x), say: (x) => say(x) });
+  const whatsNew = newsScreens({ store, news, open: (x) => open(x), actions });
   // Puts on what the current player picked, and finishes what they left.
   function welcome() { wearLook(store.data.look); showSound(); countLeftovers(); }
   function playAs(id) {
@@ -1387,7 +1389,7 @@ export function startApp({ root, workerSource, offline, installer }) {
         player?.history.length > 1 ? levelChart(player.history) : h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
         // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
         h('p', { class: 'quiet' }, 'Only games without help count.'),
-        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen()))),
+        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen())), whatsNew.openButton(() => open(progressScreen()))),
         games.length ? h('ul', { class: 'games' }, games.map((g) => h('li', {}, h('button', { type: 'button', onclick: () => openSummary(g, 'progress') },
           h('strong', {}, g.kind === 'import' ? g.title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[g.result] ?? 'Game'),
           h('span', {}, `${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${Math.ceil(g.moves.length / 2)} moves${g.feel ? `, ${FEELS[g.feel].name.toLowerCase()}` : ''}${g.isGuided ? ', helped' : ''}`))))) : null,

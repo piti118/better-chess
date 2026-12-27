@@ -1,0 +1,57 @@
+# What's new
+
+The app shows this list under Progress, so it is written for players. How to add a line is in [DESIGN.md](DESIGN.md#whats-new).
+
+## 2026-12-27
+
+- Shorter, clearer texts on every page.
+- En passant, the odd pawn capture, now shows why it is allowed.
+- Marks in the review show your mistakes, missed chances and best moves.
+- The review timeline stays still while you slide along it.
+- Copy a whole game to ask someone about it.
+- A sunnier app icon.
+
+## 2026-12-26
+
+- The coach can hold your hand and warn you about danger.
+- The coach tells you when checkmate is near.
+- The coach uses everyday words.
+- Up to six players can share one phone.
+- Pictures show how to put the app on your Home Screen.
+- The computer finishes the game when only your king is left.
+
+## 2026-12-25
+
+- Meet Pon, your coach, and Baron Brick, your rival.
+- A comic look and comic sounds, with more looks to pick from.
+- A first lesson for people who have never played.
+- A warning before you turn a win into a draw.
+- Practice finishing games you are winning.
+- A graph shows who was ahead at every move.
+- Taken pieces fly to a pile, so you see what was taken.
+- Castling, a lost queen and a promoted pawn get their own scenes.
+- Back to review is always in the same place.
+- What the coach says stays until your next move.
+- Resign and start a new game right away.
+- The computer plays better near the end of a game.
+
+## 2026-12-24
+
+- See the better move on the board.
+- The coach explains why they can't just take your piece.
+- The app tells you why a move is not allowed.
+- The coach only criticizes what the board can prove.
+- A dramatic checkmate.
+- A bigger board on computers.
+
+## 2026-12-23
+
+- The first version: play and learn without internet.
+- Walk through your game with the coach.
+- The coach speaks up at big moments while you play.
+- Five puzzles a day.
+- Check which pieces are in danger.
+- Calmer screens while you play.
+- The last move stays on the board when the game ends.
+- Sounds, with a button to turn them off.
+- Refresh to get the newest version.

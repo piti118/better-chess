@@ -56,7 +56,7 @@ async function readMore(page) {
   await tap(page, 'Close');
   return text;
 }
-const HELPED = /You used help/, HAND_HELD = /The coach holds your hand in this one, so it will not change your level/;
+const HELPED = /You used help/, HAND_HELD = /This game won't change your level/;
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
 
