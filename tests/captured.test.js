@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Position, squareName } from '../src/chess.js';
-import { lastCapture } from '../src/taken.js';
+import { lastCapture } from '../src/chess.js';
 import { lossWords } from '../src/coach.js';
 import { capturedSoFar, capturedWords } from '../src/captured.js';
 

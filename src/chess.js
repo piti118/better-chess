@@ -456,3 +456,9 @@ export function parsePgn(text) {
   if (!moves.length) throw new Error("I couldn't find any chess moves in that text.");
   return { startFen, moves, tags };
 }
+
+// The last capture in `pos`: which piece it was, where it stood and what took it. Null if the last move took nothing.
+export function lastCapture(pos) {
+  const m = pos.ply ? pos.undoMove[pos.ply - 1] : 0, piece = pos.ply ? pos.undoCaptured[pos.ply - 1] : 0, to = moveTo(m);
+  return piece ? { m, piece, square: isEnPassant(m) ? to + (pos.turn ? -16 : 16) : to } : null;
+}

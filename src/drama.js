@@ -1,7 +1,7 @@
 // Big moments on the board. The board below already shows the true position, so a scene is only a layer on top:
 // stopping it at any time leaves everything right.
 import { h, s } from './dom.js';
-import { moveFrom, moveTo, castledRook, pieceColor, movePromo, PAWN, QUEEN } from './chess.js';
+import { moveFrom, moveTo, castledRook, pieceColor, movePromo, lastCapture, PAWN, QUEEN } from './chess.js';
 import { pieceSvg } from './pieces.js';
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -273,3 +273,35 @@ export class PromotionScene extends Scene {
   crown() { ring(this.board, this.layer, this.square, 'brilliant', 3); if (this.isMine) sparks(this.board, this.layer, this.square); }
 }
 PromotionScene.prototype.easing = 'linear';
+
+// En passant looks like a mistake in the app, so the scene plays the reason too: the pawn runs two squares, past the
+// other one, and that one takes it on the square it skipped. `onCaught` sends the pawn to the pile.
+const LOOK_MS = 240, RUN_MS = 460, HEY_MS = 620, CATCH_MS = 340, CAUGHT_MS = 1150;
+export class PassingScene extends Scene {
+  constructor({ board, sound, m, isMine, form, onCaught, onEnd }) {
+    super({ board, sound, onEnd }, isMine ? 'mine' : 'theirs');
+    const to = moveTo(m), { square, piece } = lastCapture(board.view.pos), start = 2 * to - square;
+    Object.assign(this, { isMine, form, taker: moveFrom(m), skipped: to, start, runaway: square });
+    this.open();
+    const runner = this.actor(square, pieceSvg(piece)), taker = this.actor(to, pieceSvg(board.view.pos.board[to]));
+    this.go(runner, start, square, { delay: LOOK_MS, duration: RUN_MS, size: 1.15 });
+    const ran = LOOK_MS + RUN_MS, caught = ran + HEY_MS + CATCH_MS;
+    this.go(taker, this.taker, to, { delay: ran + HEY_MS, duration: CATCH_MS, size: 1.6 });
+    this.at(LOOK_MS, () => sound.play('dash'));
+    this.at(ran, () => { sound.play('stomp'); this.stopIt(); });
+    this.at(ran + HEY_MS, () => { sound.play('leap'); this.layer.append(taker); });
+    this.at(caught, () => { sound.play('capture'); runner.remove(); onCaught(); this.word(); });
+    this.endAt(caught + CAUGHT_MS);
+  }
+
+  // Across the board in a straight line; `size` is how far the piece comes up halfway.
+  go(el, from, to, { delay, duration, size }) {
+    const [x1, y1] = this.board.center(from), [x2, y2] = this.board.center(to), at = (part, scale) => `translate(-50%,-50%) translate(${(x1 - x2) * part}%, ${(y1 - y2) * part}%) scale(${scale})`;
+    this.keep(el.animate([{ transform: at(1, 1) }, { transform: at(0.5, size), offset: 0.5 }, { transform: at(0, 1) }], { delay, duration, easing: this.easing, fill: 'both' }));
+  }
+
+  open() {}
+  stopIt() { ring(this.board, this.layer, this.skipped, 'promotion', 2); }
+  word() { this.keep(shake(this.board, 7)); ring(this.board, this.layer, this.skipped, 'promotion', 2.6); }
+}
+PassingScene.prototype.easing = 'linear';

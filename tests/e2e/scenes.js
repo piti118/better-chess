@@ -1,4 +1,4 @@
-// Castling and a lost queen have a scene. It must wait its turn, leave the words beside the board alone, go away with
+// Castling, a lost queen, a promotion and en passant have a scene. It must wait its turn, leave the words beside the board alone, go away with
 // a tap, and leave nothing behind. Needs Playwright with Chromium. Usage: node tests/e2e/scenes.js
 import assert from 'node:assert/strict';
 import { browser, game, replyTo } from './game.js';
@@ -18,6 +18,7 @@ const timeScenes = () => {
   }).observe(document.body, { childList: true, subtree: true });
 };
 const PAWNS = '8/1P1P2pp/6k1/8/8/8/p5PP/6K1 w - - 0 1';
+const PASS = 'rnbqkbnr/ppp2ppp/4p3/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3', PASSED = 'rnbqkbnr/ppp1pppp/8/8/3p4/7P/PPPPPPP1/RNBQKBNR w KQkq - 0 3';
 const SACRIFICE = '5r1k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1'; // smothered mate
 const LEFTOVERS = '.scene, .staged, .offstage, .lit, .flying, .actor';
 const isOver = async (page) => { await page.locator('.scene').waitFor({ state: 'detached', timeout: 5000 }); assert.equal(await page.locator(LEFTOVERS).count(), 0, 'the scene leaves nothing behind'); };
@@ -86,6 +87,19 @@ await Promise.all([
     await play('h2', 'h3'); await page.locator('.scene .word').getByText('ROOK…').waitFor(); await isOver(page);
     assert.equal(await pieceOn(page, 'a1'), 'a1, black rook');
   },
+  // En passant, by either side: the pawn that jumped is gone, it is in the pile, and the words say the rule.
+  ...['sky', 'classic'].flatMap((look) => [[PASS, 'e5', 'd6', 'a7a6', 'd5', 'd6, white pawn', 'You took en passant'], [PASSED, 'e2', 'e4', 'd4e3', 'e4', 'e3, black pawn', 'They took en passant']].map(([fen, from, to, theirs, gone, taker, title]) => async () => {
+    const { page, play } = await game({ fen, coach: 'marks', look, delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
+    await page.evaluate(timeScenes); await play(from, to);
+    await page.locator('.scene').waitFor(); await page.locator('.panel').getByText(title).waitFor(); await isOver(page);
+    assert.ok(await page.evaluate(() => window.sceneTime) < 3600, 'the scene is short');
+    if (look === 'sky') assert.match(await page.evaluate(() => window.sceneWords), /PASSANT!/);
+    assert.deepEqual([await page.locator(`.sq[aria-label="${gone}"]`).count(), await pieceOn(page, taker.slice(0, 2))], [1, taker]);
+    await page.locator('.taken').waitFor({ state: 'detached' }); assert.deepEqual([await page.locator('.tally .new').count(), await page.locator('.tally.waiting').count()], [1, 0]);
+    if (theirs !== 'd4e3') return;
+    await page.getByRole('button', { name: 'Show again' }).click(); await page.locator('.scene').waitFor();
+    await page.locator('.sq[aria-label^="b2,"]').click(); await isOver(page); assert.equal(await page.locator('.tally.waiting').count(), 0);
+  })),
   // A button beside the board works right away. A line that the coach plays out has no scene, and a queen given up for a win is no disaster.
   async () => {
     const { page, play } = await game({ fen: LOOSE_QUEEN, coach: 'full', reply: replyTo(LOOSE_QUEEN, 'a2a3', 'f6g4') });
@@ -106,4 +120,4 @@ await Promise.all([
   async () => { const { page, play } = await game({ fen: CASTLES, coach: 'marks' }); await play('e1', 'c1'); await page.locator('.scene').waitFor(); await page.getByRole('button', { name: 'Leave' }).click(); await isOver(page); },
 ].map((run) => run()));
 await browser.close();
-console.log('Castling, a promotion and a lost queen: the scene is short, a tap ends it, the words stay, and nothing is left behind');
+console.log('Castling, a promotion, en passant and a lost queen: the scene is short, a tap ends it, the words stay, and nothing is left behind');

@@ -1,18 +1,11 @@
 // A taken piece never just disappears: it is knocked up, shows itself for a moment, and flies to the pile at the top.
 // The board already shows the true position, so this is only a picture on top of it.
 import { h } from './dom.js';
-import { moveTo, isEnPassant } from './chess.js';
 import { pieceSvg } from './pieces.js';
 import { reducedMotion } from './drama.js';
 
 const HIT_MS = 230; // the taking piece is on its way for about this long
 const YOURS_MS = 1000, THEIRS_MS = 650; // the player's own losses are slower, because those are the ones to notice
-
-// The last capture in `pos`: which piece it was, where it stood and what took it. Null if the last move took nothing.
-export function lastCapture(pos) {
-  const m = pos.ply ? pos.undoMove[pos.ply - 1] : 0, piece = pos.ply ? pos.undoCaptured[pos.ply - 1] : 0, to = moveTo(m);
-  return piece ? { m, piece, square: isEnPassant(m) ? to + (pos.turn ? -16 : 16) : to } : null;
-}
 
 export class Taken {
   // `pile` has slot(), where the newest piece goes, and wait(isWaiting), which leaves that place empty until it lands.

@@ -1,6 +1,6 @@
-// Castling and the loss of a queen in the comic look: a splash page, a word, and the character who enjoys it or suffers.
+// Castling, the loss of a queen, a promotion and en passant in the comic look: a splash page, a word, and the character who enjoys it or suffers.
 import { h, s } from './dom.js';
-import { CastleScene, QueenScene, PromotionScene, shake } from './drama.js';
+import { CastleScene, QueenScene, PromotionScene, PassingScene, shake } from './drama.js';
 import { OPENING, page, focusLines, popBurst, splashPage } from './comic-scene.js';
 import { moveFrom, moveTo, KNIGHT, BISHOP, ROOK, QUEEN } from './chess.js';
 import { drawFace } from './cast.js';
@@ -114,3 +114,40 @@ export class ComicPromotion extends PromotionScene {
   }
 }
 ComicPromotion.prototype.easing = FRAMES;
+
+// The page leaves the two files open where it happens, with every square the runaway and its catcher touch.
+export class ComicPassing extends PassingScene {
+  face(mood) { return this.isMine ? drawFace(mood) : drawRival(this.form, mood); }
+
+  open() {
+    const { board, layer } = this, [x, y] = board.center(this.skipped), [besideX] = board.center(this.taker), left = Math.min(x, besideX) - 50, top = y - 150, right = left + 200, bottom = top + 300;
+    const el = page(s('path', { class: 'ground', d: 'M-10 -10H810V810H-10Z' }), s('path', { class: 'focus-lines', d: focusLines(x, y, 1) }), s('path', { class: 'focus-lines', d: focusLines(x, y, 5) }), s('path', { class: 'edge', d: `M${left} ${top}H${right}V${bottom}H${left}Z`, fill: 'none' }));
+    const [l, t, r, b] = [left, top, right, bottom].map((v) => `${v / 8}%`);
+    el.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l} ${t}, ${l} ${b}, ${r} ${b}, ${r} ${t}, ${l} ${t})`;
+    layer.append(el);
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'steps(2)' });
+    this.isHigh = y < 400;
+    this.hero = hero(layer, this.face('side'), x < 400 ? 'right' : 'left', this.isHigh ? 35 : 36, this.isHigh ? 18 : 0);
+  }
+
+  // The dashed arrow over two squares stays, because it is the reason for what comes next.
+  stopIt() {
+    const { board, layer } = this, [x, y1] = board.center(this.start), [, y2] = board.center(this.runaway), way = Math.sign(y2 - y1), end = y2 - way * 62, line = `M${x} ${y1}V${end}`;
+    this.keep(shake(board, 5));
+    layer.append(page(s('path', { class: 'trail back', d: line }), s('path', { class: 'trail', d: line }), s('path', { class: 'tip', d: 'M20 0L-20-20V20Z', transform: `translate(${x} ${end}) rotate(${way * 90})` })));
+    this.say('grin', ['NOT SO', 'FAST!']);
+  }
+
+  word() {
+    const { board, layer } = this;
+    this.keep(shake(board, 11)); popBurst(layer, board.center(this.skipped), 62, 140, 420);
+    layer.querySelector('.word')?.remove();
+    this.say(this.isMine ? 'win' : 'gloat', ['EN', 'PASSANT!']);
+  }
+
+  say(mood, lines) {
+    this.hero.innerHTML = this.face(mood); pop(this.hero);
+    shout(this.layer, lines, this.isHigh ? 79 : 13);
+  }
+}
+ComicPassing.prototype.easing = FRAMES;

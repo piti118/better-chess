@@ -3,6 +3,7 @@
 import {
   ALL_SQUARES, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
   moveFrom, moveTo, movePromo, isCastle, isEnPassant, squareName,
+  lastCapture,
 } from './chess.js';
 import { Engine, MATE, mateIn } from './engine.js';
 import { isStalemating, shortMate } from './mate.js';
@@ -29,7 +30,7 @@ export function lossWords(pos) {
   const m = pos.ply ? pos.undoMove[pos.ply - 1] : 0, taken = pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0;
   if (!taken) return null;
   const by = movePromo(m) ? PAWN : pos.board[moveTo(m)] & 7;
-  return isEnPassant(m) ? `Their pawn took your pawn in passing, on its way to ${squareName(moveTo(m))}.` : `Their ${NAMES[by]} took your ${NAMES[taken]} on ${squareName(moveTo(m))}.`;
+  return isEnPassant(m) ? `Your pawn jumped to ${squareName(lastCapture(pos).square)}, past theirs, so they could take it in passing.` : `Their ${NAMES[by]} took your ${NAMES[taken]} on ${squareName(moveTo(m))}.`;
 }
 
 export function describeMove(pos, m) {

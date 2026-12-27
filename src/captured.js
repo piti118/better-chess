@@ -1,8 +1,7 @@
 // The pieces each side has taken, and who is ahead by how much. It follows whatever position is on the board.
 import { h } from './dom.js';
-import { PAWN, QUEEN } from './chess.js';
+import { PAWN, QUEEN, lastCapture } from './chess.js';
 import { pieceSvg } from './pieces.js';
-import { lastCapture } from './taken.js';
 import { reducedMotion } from './drama.js';
 import { countMaterial, materialText, listPieces } from './coach.js';
 
