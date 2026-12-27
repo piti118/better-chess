@@ -26,6 +26,7 @@ export class Board {
 
   // view: { pos, flip, canMove, last, marks, arrows: [{ from, to, kind }], onMove, danger, free, picks, covered, stars, onPick }.
   // isLive: a game that is being played, where big moves get a scene. isSacrifice: the queen was given up on purpose.
+  // isPassing: the board only passes by here, on the way to another move, so nothing slides, flies or sounds.
   // mate: { won, checkers, king, covered } once the game has ended in checkmate; the king lies down.
   // danger, free, picks, covered and stars are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
@@ -66,7 +67,7 @@ export class Board {
     this.showTargets();
     const isNew = last && last !== this.slid && pos.ply !== this.slidPly;
     if (mate && !this.isMate) { this.onMate?.(last, mate, this.dropped); this.dropped = false; }
-    else if (isNew && !mate) {
+    else if (isNew && !mate && !view.isPassing) {
       if (this.onScene?.(pos, last, this.dropped)) this.dropped = false;
       else { this.onTaken?.(pos, this.dropped); this.slide(last); this.onShown?.(pos, last); }
     }

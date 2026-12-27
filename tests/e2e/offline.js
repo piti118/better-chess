@@ -592,17 +592,17 @@ async function oneFile() {
   await tap(page, 'Walk through the game');
   // It opens on the first highlight, and "Next highlight" visits every marked move.
   await page.getByText('Highlight 1 of').waitFor();
-  const marked = await page.locator('.signs .sign').count();
+  const marked = Number((await page.locator('.where').textContent()).match(/of (\d+)/)[1]), said = () => page.locator('#ply').getAttribute('aria-valuetext');
   assert.ok(marked >= 3);
   await shot(page, 'desktop-7-highlight');
   // The graph: a bar for every move, words over it for every move, and the turning points behind More.
   assert.equal(await page.locator('.marks rect').count(), 27);
   const words = new Set();
-  for (let ply = 0; ply < 27; ply++) { await page.locator('#ply').fill(String(ply)); words.add(await page.locator('.swing').textContent()); }
+  for (let ply = 0; ply < 27; ply++) { await page.locator('#ply').fill(String(ply)); words.add((await said()).replace(/^Move \d+\. /, '')); }
   console.log(`Graph said: ${[...words].join(' | ')}`);
   assert.ok([...words].some((text) => /here|This/.test(text)), 'no swing was named');
   await openMore(page); const swing = page.locator('dialog .games.highlights button').first(), label = await swing.locator('strong').innerText();
-  await swing.click(); assert.equal(await page.locator('.swing').textContent(), label);
+  await swing.click(); assert.ok((await said()).endsWith(label));
   await page.locator('#ply').fill('0'); await tap(page, 'Next highlight'); await tap(page, 'Skip ahead');
   await page.getByText('Highlight 1 of').waitFor();
   // The moves in between play one by one, each named; a tap on the board skips to the stop.
@@ -611,8 +611,7 @@ async function oneFile() {
   await page.locator('.panel').getByText(/^(You|They) played .+\.$/).waitFor();
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 20000 });
   await tap(page, 'Previous');
-  const dot = await page.locator('.signs .sign').first().boundingBox();
-  await page.mouse.click(dot.x + 9, dot.y + 9); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
+  await openMore(page); await page.locator('.moves button:has(.sign)').first().click(); await page.getByText(`Highlight 1 of ${marked}`).waitFor();
   await tap(page, 'Next highlight');
   await page.getByText(/On the way to move/).waitFor();
   await square(page, 'e4').click();

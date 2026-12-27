@@ -131,7 +131,7 @@ export function startApp({ root, workerSource, offline, installer }) {
   const readMore = h('button', { type: 'button', class: 'read-more', 'aria-label': 'Read the rest', onclick: () => panel.scrollBy({ top: panel.clientHeight * 0.6, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, icon('down'));
   // Text that runs on behind the buttons fades out, with an arrow to get to the rest.
   const showReadMore = () => panel.classList.toggle('has-more', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 6);
-  // Beside a board, words should fit without scrolling. Each step gives something up until they do: a lower graph, a line
+  // Beside a board, words should fit without scrolling. Each step gives something up until they do: narrower buttons, a line
   // that shows one step at a time, the long reason behind "Why?", no graph, no name of the move. style.css has the details.
   function fitWords() {
     const isFitting = () => panel.scrollHeight - panel.clientHeight <= 2 && [...panel.querySelectorAll('.looks')].every((el) => el.scrollWidth <= el.clientWidth + 1);
@@ -1082,13 +1082,20 @@ export function startApp({ root, workerSource, offline, installer }) {
   // Without `startPly` it plays from the first move to the first highlight. `withLead` plays the moves just before.
   function reviewScreen(game, startPly, { withLead = false } = {}) {
     const highlights = highlightsOf(game), firstStop = startPly ?? highlights[0]?.ply ?? 0;
-    let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null, arrivedAt = 0;
+    let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null, arrivedAt = 0, isHeld = false;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
     const goTo = (p) => { forward?.stop(); forward = null; arrivedAt = 0; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
-    const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo,
+    const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo, onHold: (is) => { isHeld = is; goTo(ply); },
       faces: hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(game.feel) ? game.feel : 'challenging', 'calm') } : {} });
     // These stay the same elements while the moves play, so a tap on them is never lost.
     const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {});
+    // One short line for the move on the board, while the moves play and while a finger is on the timeline.
+    function passing(title) {
+      const pos = replay(game.startFen, game.moves.slice(0, ply));
+      forwardTitle.textContent = title;
+      forwardText.textContent = `${pos.turn === game.side ? 'You' : 'They'} played ${describeMove(pos, pos.findUci(game.moves[ply]))}.`;
+      return [track.show(ply), forwardTitle, forwardText, showBar()];
+    }
     // The bottom row is one row from start to finish. Only two things ever change in it: while a line plays, the way back
     // stands in for Previous and Next, and while the moves play the big button skips ahead.
     const steps = [tool('back', 'Previous', () => goTo(ply - 1)), tool('next', 'Next', () => goTo(ply + 1))], back = backToReview(closeLine);
@@ -1121,22 +1128,19 @@ export function startApp({ root, workerSource, offline, installer }) {
     const me = {
       tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => (line ? closeLine() : open(summaryScreen(game))),
       get leaveTo() { return line ? 'Review' : 'Summary'; },
-      mood: () => { const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
-      where: () => { const at = highlights.findIndex((x) => x.ply === ply); const number = moveNumber(game, ply); return at >= 0 && !forward ? [`Highlight ${at + 1} of ${highlights.length}`, h('span', {}, `, move ${number}`)] : `Move ${number}`; },
+      mood: () => { if (isHeld) return 'think'; const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
+      where: () => { const at = highlights.findIndex((x) => x.ply === ply); const number = moveNumber(game, ply); return at >= 0 && !forward && !isHeld ? [`Highlight ${at + 1} of ${highlights.length}`, h('span', {}, `, move ${number}`)] : `Move ${number}`; },
       view: () => {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
+        if (isHeld) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, isPassing: true };
         if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
         if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: skipAhead };
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, ...pictureOf(review, pos) };
       },
       panel: () => {
-        if (forward) {
-          forwardTitle.textContent = `On the way to move ${moveNumber(game, forward.to)}`;
-          const pos = replay(game.startFen, game.moves.slice(0, ply));
-          forwardText.textContent = `${pos.turn === game.side ? 'You' : 'They'} played ${describeMove(pos, pos.findUci(game.moves[ply]))}.`;
-          return [track.show(ply), forwardTitle, forwardText, showBar()];
-        }
+        if (isHeld) return passing(track.leader(ply));
+        if (forward) return passing(`On the way to move ${moveNumber(game, forward.to)}`);
         const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
         const after = base.clone(); after.make(m);
         return [
