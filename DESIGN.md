@@ -140,6 +140,16 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - On an iPhone, an iPad and in Safari on a Mac the installed app can't see what was saved in the browser. The guide says so by starting with "Copy my games". Copying takes nothing away, and pasting asks before it replaces anything.
 - Safari moves its buttons between versions. The steps for each are in `src/install.js`; check them after every new iOS.
 
+## What's new
+
+- `CHANGELOG.md` is the only list. The build puts it into the app, and players read it with **What's new** under Progress.
+- Every release that a player would notice adds a line in the same push, under the day it goes live (UTC, `date -u +%F`), newest day first: `- One short sentence.`
+- Say what the player gets, in everyday words and up to 75 letters, without explaining it. Nothing about the code, and nothing about who asked for it or who plays.
+- One line for each thing, as it is now. When a later release finishes or fixes something from the same day, change its line instead of adding one.
+- `node tools/check-news.js` compares with `origin/main`, and the same check runs before publishing. If nobody would notice a change, a commit message says so: `No news: <why>`.
+- Two people adding a line at once don't conflict: git keeps both (`.gitattributes`).
+- A small dot on Progress and on the button is the only sign. It is gone once the list was opened, it never shows on a screen with a live board, and someone who opens the app for the first time doesn't get one.
+
 ## Adding a look
 
 `src/looks.js` lists the looks, and a player picks one under Progress. For new colors, add a set to `src/comic-colors.css`, an entry with `colors` in `LOOKS`, and its name in `LOOK_NAMES` in `src/store.js`. A look with other shapes needs:

@@ -19,6 +19,7 @@ await tap('I know the rules');
 
 await tap('Progress'); await tap('Take the placement test'); await leaveTo('Progress'); await title('Your progress');
 await tap('Bring in a game'); assert.equal(await tab(), 'Progress'); await tap('Cancel'); await title('Your progress');
+await tap("What's new"); assert.equal(await tab(), 'Progress'); await tap('Back to progress'); await title('Your progress');
 await tap('Practice'); await tap('Bring in a game'); assert.equal(await tab(), 'Practice'); await tap('Cancel'); await title('Daily 5');
 
 await tap('Open the lesson'); await tap('Start from the beginning'); await leaveTo('Lessons');

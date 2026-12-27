@@ -14,6 +14,7 @@ nav{display:flex;gap:4px}
 nav button{border:0;background:none;min-height:44px;padding:0 14px;border-radius:22px;font-weight:700;white-space:nowrap}
 nav [aria-current]{background:var(--key);color:var(--on-key)}
 .sound{border:0;background:none;width:44px;height:44px;padding:10px;border-radius:22px;flex:none}.sound svg{display:block;width:24px;height:24px;fill:currentColor}.sound .waves,.sound .slash{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.sound[aria-pressed=true] .slash,.sound[aria-pressed=false] .waves{display:none}
+.dot{display:inline-block;width:9px;height:9px;margin-left:7px;border-radius:50%;background:currentColor;flex:none}
 header h1{margin-right:auto}
 .count{margin-left:6px;background:var(--red);color:light-dark(#fff,#14293b);border-radius:10px;padding:1px 7px;font-size:13px}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28px;align-items:start;padding-bottom:24px}
@@ -200,6 +201,9 @@ label[for=player-name]{font-weight:700;margin-bottom:-8px}
 .step-picture{--pic-ink:var(--pen,#14293b);display:block;width:100%;max-width:340px;border:2.5px solid var(--pic-ink);background:#dfe6ea;font:500 15px system-ui,sans-serif}
 .step-picture{.bar{fill:#fff;stroke:#9aa7af;stroke-width:1.5}.frame{fill:none;stroke:var(--pic-ink);stroke-width:2}.sign{fill:none;stroke:#26343d;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.dot,text{fill:#26343d}.faint{stroke:#c3ccd2;stroke-width:8;stroke-linecap:round}.mid{text-anchor:middle}.small{font-size:13px}.strong{font-weight:700}.on{fill:#34a853}.knob{fill:#fff}.look-here{fill:none;stroke:var(--blood,#c93a1b);stroke-width:4.5}}
 .today.install{display:grid;justify-content:stretch}
+
+/* What's new */
+.day,.news{display:grid;gap:8px}.news{padding-left:20px}
 
 /* Parts that only some looks use. */
 .cast,.rival,.form,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}
