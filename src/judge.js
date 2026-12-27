@@ -1,11 +1,11 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { capital, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { NAMES, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
 import { isStalemating } from './mate.js';
 
-export const isBad = (judgement) => ['slip', 'mistake', 'blunder'].includes(judgement?.verdict);
+export const isBad = (judgement) => ['slip', 'missed', 'mistake', 'blunder'].includes(judgement?.verdict);
 // Anything that lost ground, also when the coach can't show why.
 export const isDrop = (judgement) => isBad(judgement) || judgement?.verdict === 'hard';
 export const isSpecial = (judgement) => ['brilliant', 'great'].includes(judgement?.verdict);
@@ -41,6 +41,7 @@ function isFullStory(pos, m, { best, reply, ...scores }) {
   return good.outcome === 'checkmate' || bad.outcome === 'checkmate' || good.change - bad.change >= costOf(scores) * EXPLAINS;
 }
 
+const STILL_AHEAD = 150;
 const unclear = (pos, best) => ({ tag: 'unclear', title: 'Nothing clear to learn here', squares: [], side: 'best',
   text: `${capital(describeMove(pos, best[0]))} is a little better, but there is no simple reason I can show you. Don't worry about this move.` });
 
@@ -66,13 +67,20 @@ export function judgeMove(pos, m, before, after, options) {
     else Object.assign(review, { verdict: 'okay', why: better.length ? unclear(pos, best) : { ...why, tag: 'unclear' } });
   }
   // True, but too small to be the whole story: say that too.
-  if (isBad(review) && isCostly(review) && why.tag !== 'stalemate' && !isFullStory(pos, m, review)) why.text = `${why.text} It hurts more than the pieces alone show.`;
+  if (isBad(review) && isCostly(review) && why.tag !== 'stalemate' && !isFullStory(pos, m, review)) why.text = `${why.text} ${why.side === 'best' ? 'It was worth more' : 'It hurts more'} than the pieces alone show.`;
   // General advice is for small things. explainLoss never gives it for a big drop.
   if (isBad(review) && why.tag === 'quiet') review.verdict = 'slip';
+  // Nothing was thrown away, there was just more to get. That is a missed chance, and not a mistake.
+  if (['mistake', 'blunder'].includes(review.verdict) && why.side === 'best' && review.scoreAfter >= 0) {
+    review.verdict = 'missed';
+    if (review.scoreAfter >= STILL_AHEAD && isGoodTrade(pos, m, reply)) {
+      Object.assign(why, { title: 'A fair trade, but you could win more', text: `Trading pieces while you are ahead is a good idea, but there was something even better. ${why.text}` });
+    } else if (review.scoreAfter >= STILL_AHEAD) why.text = `${why.text} You are still ahead, but there was more to win.`;
+  }
   // A better move that is a check or a threat is introduced as one, unless the reason says so already.
   if (isBad(review) && why.side === 'best' && better.length) {
     const forcing = forcingNote(pos, best[0]);
-    if (forcing && !(/ is check/.test(forcing) ? /\bcheck/i : /\battack|chase|threat/i).test(why.text)) why.text = `${why.text} ${forcing}`;
+    if (forcing && (/ is check/.test(forcing) || !why.text.includes('In all,')) && !(/ is check/.test(forcing) ? /\bcheck/i : /\battack|chase|threat/i).test(why.text)) why.text = `${why.text} ${forcing}`;
   }
   if (isBad(review)) review.proofs = why.side === 'reply' ? [played('What goes wrong', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
   else if (review.verdict === 'hard') review.proofs = [...(reply.length > 1 ? [played('What happens next', 'What happens next', 'bad')] : []), ...better];
@@ -106,7 +114,8 @@ export function judgeChance(pos, { pv }) {
   if (!moves.length || !end.isLegal || !(end.won || end.wins)) return null;
   // They can sidestep it, so it is not a chance to point at.
   if (!end.wins && isAvoidable(pos, moves, side)) return null;
-  const idea = findIdea(pos, moves, "your opponent's"), taking = idea?.isCovered ? null : whyNotTake(pos, moves[0]);
+  // The words about the first piece only fit when that piece is what the line wins.
+  const first = findIdea(pos, moves, "your opponent's"), idea = first?.tag === 'free' && !end.wins && !end.won.startsWith(`a ${NAMES[capturedType(pos, moves[0])]}`) ? null : first, taking = idea?.isCovered ? null : whyNotTake(pos, moves[0]);
   if (taking?.kind === 'unclear') return null;
   return {
     why: { title: end.wins ? 'You can checkmate them from here' : `You can win ${end.won} here`, text: `${idea ? `You can answer with ${describeMove(pos, moves[0])}. ${idea.text}` : tellLine(pos, moves, side)}${taking ? ` ${taking.text}` : ''}`, line: idea?.line },

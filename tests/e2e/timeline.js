@@ -3,6 +3,7 @@
 // Chromium. Usage: node tests/e2e/timeline.js [folder for screenshots]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { KINDS } from '../../src/graph.js';
 import { APP, browser } from './game.js';
 
 const [,, shots] = process.argv;
@@ -31,7 +32,7 @@ const last = Number(await page.locator('#ply').getAttribute('max'));
 const total = Number((await page.locator('.where').textContent()).match(/of (\d+)/)[1]);
 const pins = () => page.evaluate(() => {
   const strip = document.querySelector('.marks').getBoundingClientRect(), n = document.querySelectorAll('.marks rect').length;
-  return [...document.querySelectorAll('.marks .pin')].map((el) => { const { left, right, top, bottom, width } = el.getBoundingClientRect(); return { left, right, isInside: top >= strip.top - 1 && bottom <= strip.bottom + 1, ply: Math.floor((((left + right) / 2 - strip.left) / strip.width) * n), isBad: el.classList.contains('bad'), width }; });
+  return [...document.querySelectorAll('.marks .pin')].map((el) => { const { left, right, top, bottom, width } = el.getBoundingClientRect(); return { left, right, isInside: top >= strip.top - 1 && bottom <= strip.bottom + 1, ply: Math.floor((((left + right) / 2 - strip.left) / strip.width) * n), kind: ['bad', 'missed', 'great'].find((kind) => el.classList.contains(kind)), isLow: bottom > (strip.top + strip.bottom) / 2 + 4, width }; });
 });
 let slowest = 0;
 for (const [width, height] of SIZES) {
@@ -46,8 +47,8 @@ for (const [width, height] of SIZES) {
   await touch('touchStart', spot(0), middle); await page.waitForTimeout(300);
   const held = await look(); assert.equal(held.ply, 0);
   await touch('touchMove', spot(5), middle); await touch('touchMove', spot(6), middle); // the browser ignores the first few pixels
-  const marks = await pins(); assert.equal(marks.length, total); assert.ok(marks.some((x) => x.isBad) && marks.some((x) => !x.isBad));
-  marks.forEach((mark, i) => assert.ok(mark.isInside && (!i || mark.left >= marks[i - 1].right), `mark ${i + 1} ${at}`));
+  const marks = await pins(); assert.equal(marks.length, total); assert.ok(marks.some((x) => x.isLow) && marks.some((x) => !x.isLow));
+  marks.forEach((mark, i) => assert.ok(mark.isInside && mark.isLow === (mark.kind !== 'great') && (!i || mark.left >= marks[i - 1].right), `mark ${i + 1} ${at}`));
   const plies = [...Array(last).keys(), ...[...Array(last).keys()].reverse()];
   for (const ply of plies) {
     await touch('touchMove', spot(ply), middle + (ply % 5 - 2) * 60);
@@ -55,7 +56,7 @@ for (const [width, height] of SIZES) {
     assert.equal(now.ply, ply, what); assert.deepEqual(now.still, still, what); assert.deepEqual([now.balloon, now.face], [held.balloon, held.face], what);
     assert.ok(now.hidden <= 2, `${what}: ${now.hidden} pixels don't fit`); assert.equal(now.extras, 0, what); assert.deepEqual([now.scroll, now.selected], [[0, 0], ''], what);
     const mark = marks.find((x) => x.ply === ply), title = await page.locator('.panel h2').textContent();
-    assert.equal(title, mark ? mark.isBad ? 'Your mistake' : 'Well played' : title.match(/^(You are ahead|They are ahead|About even)$/)?.[0], what);
+    assert.equal(title, mark ? KINDS[mark.kind] : title.match(/^(You are ahead|They are ahead|About even)$/)?.[0], what);
     if (shots && ply === 13) await page.screenshot({ path: `${shots}/${width}x${height}-held.png` });
   }
   await touch('touchMove', spot(13), middle); await touch('touchEnd');

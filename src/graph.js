@@ -6,8 +6,8 @@ import { winChance } from './player.js';
 const AHEAD = 65, BEHIND = 35, LEAST = 3; // the smallest bar in percent
 const ROOM_FOR_LETTERS = 60; // in a longer game a mark is too small for its ? or !
 const LEADERS = ['They are ahead', 'About even', 'You are ahead'];
-const SIGNS = { bad: '?', great: '!' }; // the same marks as on the board
-export const KINDS = { bad: 'Your mistake', great: 'Well played' };
+const SIGNS = { bad: '?', missed: '?!', great: '!' }; // the same marks as on the board
+export const KINDS = { bad: 'Your mistake', missed: 'Missed chance', great: 'Well played' };
 export const sign = (kind) => h('b', { class: `sign ${kind}`, 'aria-hidden': 'true' }, SIGNS[kind]);
 
 // The player's winning chances after each move.
@@ -19,7 +19,7 @@ const leaderOf = (chance) => (chance >= AHEAD ? 1 : chance <= BEHIND ? -1 : 0);
 // Small leads are drawn a little larger than they are, or most of a close game would look flat.
 const heightOf = (chance) => Math.max(LEAST, 50 * (Math.abs(chance - 50) / 50) ** 0.75);
 
-// `highlights` are [{ply, kind}]: a mistake sits on the lower edge of the strip, a move played well on the upper one.
+// `highlights` are [{ply, kind}]: a mistake or missed chance sits on the lower edge of the strip, a move played well on the upper one.
 // `labels` maps a ply to the words for a big swing, `faces` are pictures of both players. goTo(ply) runs while a finger is
 // on the strip as well, between onHold(true) and onHold(false). The strip has one size, so a spot on it is always the same move.
 export function gameGraph({ chances, highlights, labels, moveNumber, goTo, onHold, faces = {} }) {

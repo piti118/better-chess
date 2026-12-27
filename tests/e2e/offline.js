@@ -638,7 +638,7 @@ async function oneFile() {
   let shown = 0;
   for (let ply = 0; ply < 27; ply++) {
     await page.locator('#ply').fill(String(ply));
-    if (!await page.locator('.panel').locator('.badge.slip, .badge.mistake, .badge.blunder').count()) continue;
+    if (!await page.locator('.panel').locator('.badge.slip, .badge.missed, .badge.mistake, .badge.blunder').count()) continue;
     await page.locator('.looks').getByRole('button', { name: /What goes wrong|Better move/ }).first().click();
     await page.locator('.panel .line li').first().waitFor(); shown++;
   }
