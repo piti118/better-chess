@@ -1085,7 +1085,7 @@ export function startApp({ root, workerSource, offline, installer }) {
     let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null, arrivedAt = 0, isHeld = false;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
     const goTo = (p) => { forward?.stop(); forward = null; arrivedAt = 0; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
-    const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo, onHold: (is) => { isHeld = is; goTo(ply); },
+    const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo, onHold: (is) => { isHeld = is; goTo(ply); },
       faces: hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(game.feel) ? game.feel : 'challenging', 'calm') } : {} });
     // These stay the same elements while the moves play, so a tap on them is never lost.
     const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {});
@@ -1139,7 +1139,7 @@ export function startApp({ root, workerSource, offline, installer }) {
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, ...pictureOf(review, pos) };
       },
       panel: () => {
-        if (isHeld) return passing(track.leader(ply));
+        if (isHeld) return passing(track.brief(ply));
         if (forward) return passing(`On the way to move ${moveNumber(game, forward.to)}`);
         const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
         const after = base.clone(); after.make(m);
