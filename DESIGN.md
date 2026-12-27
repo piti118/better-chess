@@ -102,7 +102,7 @@ Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` ha
 
 ## App icon
 
-Pon in front of a yellow sun, in a blue sky. An iPhone set to dark icons makes the main background color of an icon black, and a page can't switch that off. So the sky is a shade without one flat color, and the icon has to look right on black too. `node tools/make-icons.js` draws it from `src/cast.js`, so run that when Pon changes.
+Pon on yellow sun rays that fill the icon to its edges. It is always bright: there is no dark version. An iPhone set to dark icons makes a flat background color black, and a page can't switch that off, so the rays are shaded and no flat color lies behind Pon. `node tools/make-icons.js` draws it from `src/cast.js`, so run that when Pon changes.
 
 ## Calm comes first
 
