@@ -9,11 +9,11 @@ import { DEFAULT_LOOK } from './store.js';
 
 const COMIC = { style: 'comic', sounds: COMIC_SOUNDS, scenes: { mate: ComicScene, castle: ComicCastle, queen: ComicQueen, promotion: ComicPromotion }, slide: comicSlide, accent: comicAccent, cutIn: comicCutIn, hasCharacters: true };
 export const LOOKS = {
-  sky: { name: 'Clear sky', note: 'Blue, with a yellow sun', page: ['#d3eeff', '#0f1b3d'], colors: 'sky', ...COMIC },
-  festival: { name: 'Festival', note: 'Violet, pink and gold', page: ['#ffe0f0', '#1c0d36'], colors: 'festival', ...COMIC },
-  forest: { name: 'Forest', note: 'Green, orange and wood', page: ['#e6f3c6', '#10261c'], colors: 'forest', ...COMIC },
-  ink: { name: 'Ink', note: 'Black, white and red', page: ['#fcfcfa', '#121212'], ...COMIC },
-  classic: { name: 'Classic', note: 'Soft, blue and quiet', style: 'classic', sounds: CLASSIC_SOUNDS, page: ['#cfe8f7', '#0f2434'], scenes: { mate: MateScene, castle: CastleScene, queen: QueenScene, promotion: PromotionScene }, slide },
+  sky: { name: 'Clear sky', page: ['#d3eeff', '#0f1b3d'], colors: 'sky', ...COMIC },
+  festival: { name: 'Festival', page: ['#ffe0f0', '#1c0d36'], colors: 'festival', ...COMIC },
+  forest: { name: 'Forest', page: ['#e6f3c6', '#10261c'], colors: 'forest', ...COMIC },
+  ink: { name: 'Ink', page: ['#fcfcfa', '#121212'], ...COMIC },
+  classic: { name: 'Classic', style: 'classic', sounds: CLASSIC_SOUNDS, page: ['#cfe8f7', '#0f2434'], scenes: { mate: MateScene, castle: CastleScene, queen: QueenScene, promotion: PromotionScene }, slide },
 };
 let worn = LOOKS[DEFAULT_LOOK];
 const current = () => worn;

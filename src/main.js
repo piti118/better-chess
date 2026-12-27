@@ -8,11 +8,11 @@ const offline = {
   version: myVersion, state: 'checking', update: null, isIdle: null, listeners: [],
   text() {
     return {
-      file: 'Works without internet. This whole app is one file on your device.',
-      ready: 'Ready for offline. You can turn off the internet now.',
-      saving: 'Saving the app for offline use. Keep the internet on for a moment.',
-      failed: 'Not saved for offline yet. Reload this page once while you are online.',
-      checking: 'Checking whether the app is saved for offline use.',
+      file: 'Works without internet.',
+      ready: 'Ready for offline.',
+      saving: 'Saving for offline. Stay online for a moment.',
+      failed: 'Not saved for offline yet. Reload while you are online.',
+      checking: 'Checking offline use.',
     }[this.state];
   },
   onChange(f) { this.listeners.push(f); },

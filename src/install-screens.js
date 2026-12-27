@@ -24,7 +24,7 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
     };
     const step = ({ text, note, picture: name }, extra) => h('li', {}, h('p', {}, text), extra, name ? picture(name) : null, note ? h('p', { class: 'quiet' }, note) : null);
     // The installed app can't see what is saved here, so it is carried over by copy and paste. Nothing is taken away here.
-    const takeAlong = () => step({ text: 'Copy your games, so you can take them with you. They also stay here.' }, [button('Copy my games', copyGames, 'wide'), copied ? h('p', { class: 'notice', role: 'status' }, copied) : null]);
+    const takeAlong = () => step({ text: 'Copy your games. They also stay here.' }, [button('Copy my games', copyGames, 'wide'), copied ? h('p', { class: 'notice', role: 'status' }, copied) : null]);
     const bringIn = () => step({ text: `In the app ${place.system === 'computer' ? 'in your Dock' : 'on your Home Screen'}, tap Bring my games, then Paste my games.` });
     const steps = () => {
       const isCarrying = place.isApart && !store.isEmpty;
@@ -46,16 +46,15 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
     };
     const byButton = () => [
       h('h2', {}, `Put it on your ${where}`),
-      h('p', {}, 'Then it opens like any other app, also without internet. Your games come along.'),
+      h('p', {}, 'Your games come along.'),
       button('Install Better Chess', () => installer.ask(), 'main wide'),
     ];
     const byHand = () => [
       h('h2', {}, place.kind === 'mac' ? 'Put it in your Dock' : 'Put it on your Home Screen'),
-      h('p', {}, 'Then it opens like any other app, also without internet.'),
-      navigator.language.startsWith('en') ? null : h('p', { class: 'quiet' }, 'Your device shows these words in its own language. Go by the pictures.'),
+      navigator.language.startsWith('en') ? null : h('p', { class: 'quiet' }, 'Other language? Go by the pictures.'),
       h('ol', { class: 'guide' }, steps()),
     ];
-    const done = () => [h('h2', {}, 'Installed!'), h('p', {}, `Open Better Chess from your ${where} from now on. Your games are there too.`)];
+    const done = () => [h('h2', {}, 'Installed!'), h('p', {}, `Open it from your ${where} from now on. Your games are there too.`)];
     const me = { tab, plain: true, view: board, panel: () => [
       installer.isDone ? done() : installer.offer ? byButton() : place.kind === 'other-app' ? inOtherApp() : byHand(),
       button(backLabel, back, 'wide')] };
@@ -74,12 +73,11 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
     };
     const me = { tab, plain: true, view: board, panel: () => [
       h('h2', {}, 'Bring your games here'),
-      h('p', {}, "This app can't see what you did in the browser. Copy it there and paste it here."),
       h('ol', { class: 'guide' },
         h('li', {}, h('p', {}, 'Open Better Chess in the browser, where your games are.')),
         h('li', {}, h('p', {}, 'Tap Progress, then Show me how, then Copy my games.')),
         h('li', {}, h('p', {}, 'Come back here and paste.'), button('Paste my games', paste, 'main wide'), message ? h('p', { class: 'notice', role: 'alert' }, message) : null)),
-      h('p', { class: 'quiet' }, 'Do you have a backup file? Restore it under Progress.'),
+      h('p', { class: 'quiet' }, 'Have a backup file? Restore it under Progress.'),
       button(backLabel, back, 'wide')] };
     return me;
   }
@@ -91,7 +89,7 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
     const way = { back, backLabel: 'Back to the start', tab: 'play' };
     if (installer.isInstalled) return store.isEmpty ? row('Played in the browser before?', 'Bring my games', () => open(bringScreen(way))) : null;
     if (!installer.canInstall || !installer.isPhone || isLater()) return null;
-    return row('Put Better Chess on your Home Screen first. Then it works without internet.', 'Show me how', () => open(guideScreen(way)));
+    return row('Put it on your Home Screen first, to play without internet.', 'Show me how', () => open(guideScreen(way)));
   }
   // After the first game, until someone says not now. It stays under Progress.
   function playRow(back) {
@@ -100,11 +98,11 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
   }
   function progressPart(back) {
     const way = { back, backLabel: 'Back to progress', tab: 'progress' };
-    if (installer.isInstalled) return !place.isApart ? null : h('section', { class: 'habit' }, h('h3', {}, 'Games in your browser?'), h('p', {}, 'The browser and this app each keep their own games. You can bring them here.'), button('Bring my games', () => open(bringScreen(way))));
+    if (installer.isInstalled) return !place.isApart ? null : h('section', { class: 'habit' }, h('h3', {}, 'Games in your browser?'), button('Bring my games', () => open(bringScreen(way))));
     if (!installer.canInstall) return null;
     const isAtRisk = ['safari', 'ipad'].includes(place.kind);
     return h('section', { class: 'habit' }, h('h3', {}, place.system === 'computer' ? 'Install it as an app' : 'On your Home Screen'),
-      h('p', {}, `Better Chess can open like any other app.${isAtRisk ? " Safari may erase your games if you don't open them for a week. The app on your Home Screen keeps them." : ''}`),
+      isAtRisk ? h('p', {}, 'Safari may erase your games after a week away. The installed app keeps them.') : null,
       button('Show me how', () => open(guideScreen(way))));
   }
   return { welcomeRow, playRow, progressPart };

@@ -122,7 +122,7 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - Each danger is said once, with one red arrow. If it is still there on the next move, only the red square stays.
 - The level means "what I can do alone", so these games never change it, also when the setting is turned off halfway. A game counts if the coach was switched off before he helped with anything.
 - A second estimate, never shown, finds a fair opponent for these games (`updateHelped` in `src/player.js`). It moves along when the level changes, and starts over after a new placement test.
-- Say so where people wonder: at the setup, at the end of the game and under Progress. Every third such game suggests one that counts, without pushing.
+- Say so in one short line where people wonder: at the setup, at the end of the game and under Progress. Every third such game suggests one that counts, without pushing.
 
 ## Finding your way
 
@@ -132,6 +132,13 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. A line that plays has arrows without words, and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
 - A screen goes back to where it was opened from, and its tab stays lit: a game from the list under Progress is still Progress after its review.
 - A side step from the review doesn't repeat what the review explains already.
+
+## Words on menus and settings
+
+- A clear label comes first. Add a description only if someone needs it to decide or act, and keep it to one short line.
+- Never explain why the app works the way it does. A reason that a developer needs goes in a code comment.
+- Always say what can be lost: before something is deleted or replaced, and where the games are kept.
+- This is about menus, settings and lists. The coach still gives the reason for every move he judges.
 
 ## Installing
 

@@ -25,11 +25,11 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
       panel: () => [
         h('h2', {}, isEditing ? 'Change a player' : store.isShared ? 'Who is playing?' : 'Players'),
         note ? h('p', { class: 'notice', role: 'status' }, note) : null,
-        h('p', {}, isEditing ? 'Tap the player you want to change.' : store.isShared ? 'Everyone has their own level, games and lessons.' : 'Does someone else play here too? Give everyone their own level, games and lessons.'),
+        isEditing || store.isShared ? null : h('p', {}, 'Everyone gets their own level and games.'),
         h('div', { class: 'people' }, store.players.map((player) => h('button', { type: 'button', 'aria-current': !isAsking && !isEditing && player.id === store.id ? 'true' : null,
           onclick: () => (isEditing ? open(editScreen(player)) : playAs(player.id)) }, facePicture(player.face), h('strong', {}, nameOf(player))))),
         isEditing ? button('Done', () => again(), 'main wide') : [
-          store.isFull ? h('p', { class: 'quiet' }, `There is room for ${MAX_PLAYERS} players on this device.`) : button('Add a player', addPlayer, store.isShared ? 'wide' : 'main wide'),
+          store.isFull ? h('p', { class: 'quiet' }, `${MAX_PLAYERS} players at most.`) : button('Add a player', addPlayer, store.isShared ? 'wide' : 'main wide'),
           button('Change a player', () => again({ isEditing: true }), 'wide')],
       ],
     };
@@ -38,10 +38,10 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
   // Whoever was here first has to be told apart from the new one, so they pick a face and a name before anyone is added.
   function addPlayer() {
     if (store.me.name) return open(formScreen(newcomer()));
-    open(formScreen({ title: 'First, who are you?', text: 'All the games so far stay with you. The next player starts fresh.', player: store.me, label: 'Next', back: () => open(whoScreen()),
+    open(formScreen({ title: 'First, who are you?', text: 'The games so far stay with you.', player: store.me, label: 'Next', back: () => open(whoScreen()),
       onDone: (who) => { if (!store.editPlayer(store.id, who)) return false; open(formScreen(newcomer())); return true; } }));
   }
-  const newcomer = () => ({ title: 'Who else plays?', text: 'Pick a face. They start fresh, with their own level.', player: { id: '', name: '', face: nextFace(store.players) }, label: 'Add player', back: () => open(whoScreen()),
+  const newcomer = () => ({ title: 'Who else plays?', player: { id: '', name: '', face: nextFace(store.players) }, label: 'Add player', back: () => open(whoScreen()),
     onDone: (who) => { const added = store.addPlayer(who); if (added) playAs(added.id); return Boolean(added); } });
   const editScreen = (player) => formScreen({ title: 'Change a player', player, label: 'Save', back: () => open(whoScreen({ isEditing: true })), canDelete: store.isShared,
     onDone: (who) => { if (!store.editPlayer(player.id, who)) return false; open(whoScreen({ isEditing: true })); return true; } });
@@ -72,7 +72,7 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
     const { player, games } = store.dataOf(id), count = games.length;
     const has = [player ? `a level of ${player.rating}` : '', count ? `${count} ${count === 1 ? 'game' : 'games'}` : ''].filter(Boolean).join(' and ');
     ask(`Delete ${name}?`, [
-      h('p', {}, `${has ? `${name} has ${has}. ` : ''}Everything ${name} did here will be gone, and it can't be brought back without a backup. The other players keep theirs.`),
+      h('p', {}, `${has ? `${name} has ${has}. ` : ''}Only a backup can bring this back.`),
       button(`Keep ${name}`, closeSheet, 'main wide'),
       button(`Delete ${name} for good`, () => remove(id, name), 'wide'),
     ]);
@@ -103,7 +103,7 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
       finish(Boolean(added));
     };
     return ask('Whose backup is this?', [
-      h('p', {}, `It holds one player${first.name ? `, ${first.name}` : ''}, with ${first.data.games.length} ${first.data.games.length === 1 ? 'game' : 'games'}. The other players stay as they are.`),
+      h('p', {}, `It holds one player${first.name ? `, ${first.name}` : ''}, with ${first.data.games.length} ${first.data.games.length === 1 ? 'game' : 'games'}.`),
       store.isFull ? null : button('Add as a new player', add, 'main wide'),
       button(`Replace what ${me} has here`, () => finish(store.replaceMine(first.data)), 'wide'), cancel]);
   }
