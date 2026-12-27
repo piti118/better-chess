@@ -56,7 +56,7 @@ async function readMore(page) {
   await tap(page, 'Close');
   return text;
 }
-const HELPED = /You used help/, HAND_HELD = /This game won't change your level/;
+const NOT_COUNTED = /This game won't change your level/; // help was used, or the coach holds the hand
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
 
@@ -223,7 +223,7 @@ async function checkShowMe(page, checkFit) {
   await shot(page, 'phone-better');
   await tap(page, 'Back to the game');
   assert.equal(await pieces(), before, 'the game itself has not changed');
-  assert.doesNotMatch(await readMore(page), HELPED);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')).current.takebacks), 0, 'looking at the better move is not help');
   await openMore(page); await page.locator('dialog').getByRole('button', { name: 'Better move' }).click(); // the same from the More sheet
   await page.locator('.line h3').waitFor(); await tap(page, 'Back to the game');
   await move(page, 'a7', 'a6');
@@ -317,7 +317,7 @@ async function checkDanger(page, checkFit) {
   assert.equal(await page.locator('.sq.danger').count(), 1);
   assert.equal(await page.locator('.sq.free').count(), 1);
   await checkFit(page, 'danger check', '.checklist');
-  assert.match(await readMore(page), HELPED);
+  assert.match(await readMore(page), NOT_COUNTED);
   // Once they know the button, players look first. Finding everything is not help.
   await setChecks(5); await open();
   await tap(page, 'Danger check');
@@ -327,10 +327,10 @@ async function checkDanger(page, checkFit) {
   assert.equal(await page.locator('.sq.pick').count(), 2);
   await tap(page, 'Check my 2');
   await page.getByText('Exactly right.').waitFor();
-  assert.doesNotMatch(await readMore(page), HELPED);
+  assert.doesNotMatch(await readMore(page), NOT_COUNTED);
   await open(); await tap(page, 'Danger check'); await tap(page, 'Nothing is free');
   await page.getByText('You found 0 of 2.').waitFor();
-  assert.match(await readMore(page), HELPED);
+  assert.match(await readMore(page), NOT_COUNTED);
 }
 
 // Reported by a player: finishing with a checkmate the engine had not picked was called a slip.
@@ -455,7 +455,7 @@ async function checkCoach(page) {
   assert.ok(await theyHaveNot(), 'the computer waits for the answer');
   await tap(page, "I'll find it");
   await theyPlayed(page);
-  assert.match(await readMore(page), HAND_HELD);
+  assert.match(await readMore(page), NOT_COUNTED);
   await move(page, 'h6', 'f7');
   // The final board stays up, with the reason, until the player moves on.
   await page.getByRole('heading', { name: 'Checkmate, you won!' }).waitFor();
@@ -472,7 +472,7 @@ async function checkCoach(page) {
   await shot(page, 'coach-2-why');
   await tap(page, 'Play on');
   await theyPlayed(page);
-  assert.match(await readMore(page), HAND_HELD);
+  assert.match(await readMore(page), NOT_COUNTED);
 
   // See what is wrong with a blunder, then take it back.
   await coachMoment(page, 'full', opening, 'd1', 'g4');
