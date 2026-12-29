@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Engine, replay } from '../src/engine.js';
+import { REVIEW_NODES } from '../src/brain.js';
 import { parsePgn } from '../src/chess.js';
 import { VERDICTS, describeMove, lineResult } from '../src/coach.js';
 import { moveLoss } from '../src/player.js';
@@ -14,8 +15,9 @@ const POINTS = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9 }, LOOK_ON = 8
 const LOSES = /(?:gives away your|^Your) (pawn|knight|bishop|rook|queen) (?:on|was|can)/;
 
 // `nodes`: the coach's normal look. Its second look and the check are longer, like in the app.
-export async function checkGame(text, { nodes = 40000 } = {}) {
-  const { startFen, moves, tags } = parsePgn(text), side = tags.PlayerSide === 'Black' ? 1 : 0, engine = new Engine(), judgeEngine = new Engine();
+// A few reported moves get the looks they had in the app. A whole game gets shorter ones, to stay quick.
+export async function checkGame(text, options = {}) {
+  const { startFen, moves, tags } = parsePgn(text), { nodes = moves.length < 10 ? REVIEW_NODES : 40000 } = options, side = tags.PlayerSide === 'Black' ? 1 : 0, engine = new Engine(), judgeEngine = new Engine();
   const look = (ply, n) => {
     const pos = replay(startFen, moves.slice(0, ply)), end = pos.outcome();
     if (end?.winner === null) return { score: 0, pv: [] };

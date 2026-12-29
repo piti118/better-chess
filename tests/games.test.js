@@ -21,6 +21,11 @@ test('trading while ahead is called a sound idea, and what was better is shown',
   assert.match(remarks[0], /\[Missed chance\] A fair trade, but you could win more\. Trading pieces while you are ahead is a good idea.*pawn to d2.*win a bishop for a pawn/);
 });
 
+test('a pawn that was just taken is not called missed, and what the move costs is told', async () => {
+  const { remarks } = await checkGame(readFileSync(new URL('pawn-already-won.pgn', folder), 'utf8'));
+  assert.match(remarks[0], /This ends up costing a bishop for a pawn\. You won the pawn on h2, but it costs more than it gives\. They can start with bishop to g5/);
+});
+
 test('a copied game reads back as the same game, without a name', () => {
   const moves = ['f2f3', 'e7e5', 'g2g4', 'd8h4'], mate = { score: -30000, pv: [] }, pos = new Position();
   const scores = [{ score: 20, pv: [] }, { score: 60, pv: [] }, { score: -50, pv: [] }, { score: 29999, pv: [] }, mate];

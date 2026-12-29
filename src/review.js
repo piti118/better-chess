@@ -3,7 +3,7 @@
 import { Position, START_FEN } from './chess.js';
 import { findOpening } from './openings.js';
 import { moveLoss } from './player.js';
-import { judgeMove, judgeChance, isBad, isDrop, isSpecial } from './judge.js';
+import { judgeMove, judgeChance, isBad, isSpecial, needsCare } from './judge.js';
 
 const BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 
@@ -24,11 +24,11 @@ export function judgeGame(game) {
   return { reviews, opening: opening.name };
 }
 
-// A second, longer look around every move that seems to lose something. A new score can change how the move next to it
+// A second, longer look around every move that seems to cost something. A new score can change how the move next to it
 // looks, so it goes on until every one of those has had it too. `look(ply)` returns the engine's longer view.
 export async function lookAgain(game, look) {
   for (const looked = new Set(); ;) {
-    const plies = [...new Set(judgeGame(game).reviews.flatMap((review, ply) => (isDrop(review) ? [ply, ply + 1] : [])))].filter((i) => !looked.has(i));
+    const plies = [...new Set(judgeGame(game).reviews.flatMap((review, ply) => (needsCare(review) ? [ply, ply + 1] : [])))].filter((i) => !looked.has(i));
     if (!plies.length) return;
     await Promise.all(plies.map(async (i) => { looked.add(i); game.scores[i] = await look(i); }));
   }

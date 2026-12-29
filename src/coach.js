@@ -604,7 +604,9 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
 
   // A loss or a win is only named when nobody can sidestep it, and for a small slip only when it comes soon.
   const isReal = (line) => (isBig || lineResult(pos, line.slice(0, SOON), us).change * lineResult(pos, line, us).change > 0) && !isAvoidable(pos, line, us);
-  const loss = -played.change, isWon = b !== undefined && wanted.change > 0 && wanted.change > played.change && isReal(best);
+  // Nobody missed a pawn who just took one: what the move won itself is not something it gave up.
+  const taken = capturedType(pos, m) ? exchangeAfter(pos, m) : 0;
+  const loss = -played.change, isWon = b !== undefined && wanted.change > Math.max(0, played.change, taken) && isReal(best);
   // Still ahead, and the missed gain is bigger than the little that goes: then the story is the chance, not the loss.
   const soon = -lineResult(pos, [m, ...reply].slice(0, SHORT_LINE), us).change;
   const isChance = isWon && after >= AHEAD && soon < POINTS[KNIGHT] && wanted.change > soon;
@@ -665,8 +667,8 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     }
   }
   if (isLost && wanted.change > played.change) {
-    const cost = afterMove(() => lineWinnings(pos, reply, us ^ 1));
-    return { ...out('line', `This ends up costing ${cost ?? 'something'}`, afterMove(() => tellLine(pos, reply, us)), [], false), isCovered: takesBack(reply) };
+    const cost = afterMove(() => lineWinnings(pos, reply, us ^ 1)), prize = taken > 0 ? `You won the ${NAMES[capturedType(pos, m)]} on ${squareName(to)}, but it costs more than it gives. ` : '';
+    return { ...out('line', `This ends up costing ${cost ?? 'something'}`, prize + afterMove(() => tellLine(pos, reply, us)), [], false), isCovered: takesBack(reply) };
   }
   if (isWon) {
     return { ...out('line', `There was a way to win ${lineWinnings(pos, best, us) ?? 'something'}`, tellLine(pos, best, us), [], false), side: 'best', isCovered: takesBack(best) };

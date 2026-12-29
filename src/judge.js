@@ -8,6 +8,8 @@ import { isStalemating } from './mate.js';
 export const isBad = (judgement) => ['slip', 'missed', 'mistake', 'blunder'].includes(judgement?.verdict);
 // Anything that lost ground, also when the coach can't show why.
 export const isDrop = (judgement) => isBad(judgement) || judgement?.verdict === 'hard';
+// A quick look is not enough to criticise a move, nor to wave away one that seems to cost a lot.
+export const needsCare = (judgement) => isDrop(judgement) || judgement.loss >= 10;
 export const isSpecial = (judgement) => ['brilliant', 'great'].includes(judgement?.verdict);
 
 // What someone sees at the end of a line on the board: who is checkmated, or what `side` has won or lost by then.
@@ -105,7 +107,7 @@ export function judgeMove(pos, m, before, after, options) {
 export async function judgeWithCare(pos, moves, look, options) {
   const m = pos.findUci(moves.at(-1)), views = (isLong) => Promise.all([look(moves.slice(0, -1), isLong), look(moves, isLong)]);
   const first = judgeMove(pos, m, ...await views(false), options);
-  return isDrop(first) || first.why.tag === 'lostmate' ? judgeMove(pos, m, ...await views(true), options) : first;
+  return needsCare(first) || first.why.tag === 'lostmate' ? judgeMove(pos, m, ...await views(true), options) : first;
 }
 
 // The opponent gave something away: what could be done about it? null if there is no gain to show.
