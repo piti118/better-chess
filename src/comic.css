@@ -59,7 +59,7 @@
   .people button{background:var(--paper);border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.people :is([aria-current],[aria-pressed=true]){background:var(--tag);color:var(--on-tag);box-shadow:none}#player-name{border:2.5px solid var(--pen);border-radius:0;background:#fff}
   .games button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}
   .icon{stroke-width:2.4;stroke-linecap:square;stroke-linejoin:miter}.i-more{stroke-width:4.5;stroke-linecap:round}.tool{color:var(--ink);font-weight:700}
-  .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.has-more .actions::before{background:linear-gradient(#0000,var(--field))}
+  .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.foot .looks{background:var(--field)}.has-more :is(.foot,.actions)::before{background:linear-gradient(#0000,var(--field))}
   textarea{border:2.5px solid var(--pen);border-radius:0;background:#fff}
   progress{appearance:none;height:18px;border:2.5px solid var(--pen);background:#fff}progress::-webkit-progress-bar{background:#fff}progress::-webkit-progress-value{background:var(--tag)}progress::-moz-progress-bar{background:var(--tag)}
   /* The same frame around the board and the words beside it, on the outside, so their edges line up. */

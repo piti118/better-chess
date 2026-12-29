@@ -222,7 +222,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     const elements = screen.panel();
     // The reason stands in for the text; the buttons stay.
     fill(panel, arrange([screen.leave ? [] : notices, rule ? [h('p', { class: 'refused' }, rule.text), elements.flat(3).filter((el) => el?.classList?.contains('actions'))] : elements], rule)); // a notice never interrupts a game
-    if (screen.leave) panel.querySelector('.actions')?.append(readMore);
+    if (screen.leave) panel.querySelector('.foot, .actions')?.append(readMore);
     fitWords(); showDuet();
   }
   // A screen with an opponent has feelings(): how the coach and the rival look. Other screens only have a mood().
@@ -256,7 +256,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       else if (result.at(-1)?.className === 'says') result.at(-1).append(el);
       else result.push(h('div', { class: 'says' }, el));
     }
-    const end = result.findIndex((el) => el.matches('.actions'));
+    const end = result.findIndex((el) => el.matches('.actions, .foot'));
     return result.toSpliced(end < 0 ? result.length : end, 0, face);
   }
   const endMood = (pos, side) => (!pos.inCheck() ? 'think' : pos.turn === side ? 'lose' : 'win');
@@ -715,7 +715,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       const clue = review.why.mate && !thinking && pos.turn === game.side ? [button('Give me a clue', showHint)] : [];
       return coachLine(review, { ...told(), extra: clue, title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
     }
-    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: look, shown: line?.label });
+    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: look, shown: line?.label, isLive: true });
     // The computer has answered, and not with the move that the reason is about.
     function wentAnotherWay() {
       const { review: { why, reply }, ply } = note, answered = game.moves[ply + 1];
@@ -1106,7 +1106,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     // The bottom row is one row from start to finish. Only two things ever change in it: while a line plays, the way back
     // stands in for Previous and Next, and while the moves play the big button skips ahead.
     const steps = [tool('back', 'Previous', () => goTo(ply - 1)), tool('next', 'Next', () => goTo(ply + 1))], back = backToReview(closeLine);
-    const onward = button('', goOn, 'main'), bar = h('div', { class: 'row actions walk' }), others = tool('more', 'More', () => { if (forward) goTo(ply); openSheet('More', me.more()); });
+    const onward = button('', goOn, 'main'), bar = h('div', { class: 'row actions walk' }), foot = h('div', { class: 'foot' }), others = tool('more', 'More', () => { if (forward) goTo(ply); openSheet('More', me.more()); });
     const nextStop = () => highlights.find((x) => x.ply > ply);
     function skipAhead() { forward?.finish(); arrivedAt = 0; }
     function goOn() {
@@ -1116,11 +1116,13 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       if (ply === last) return closeLine();
       runTo(nextStop()?.ply ?? last);
     }
-    function showBar() {
+    // The coach's buttons stand right above that row, apart from his words: opening the reason or playing a line never moves them.
+    function showBar(looks = null) {
       steps.forEach((step, i) => { step.disabled = ply === (i ? last : 0); step.classList.toggle('off', step.disabled); });
       onward.textContent = forward ? 'Skip ahead' : nextStop() ? 'Next highlight' : ply < last ? 'Play to the end' : 'Done';
       replaceChanged(bar, [...(line ? [back] : steps), onward, others]);
-      return bar;
+      replaceChanged(foot, [looks, bar].filter(Boolean));
+      return foot;
     }
     function closeLine() { line?.stop(); line = null; draw(me); }
     function runTo(target) {
@@ -1131,7 +1133,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         onDone: () => { forward = null; arrivedAt = Date.now(); draw(me); } });
       draw(me);
     }
-    const showFrom = (start) => (proof) => { const isShown = line?.label === proof.title; sheet.close(); line?.stop(); line = isShown ? null : playProof(proof, { start, side: game.side, onChange: () => draw(me) }); draw(me); };
+    const showFrom = (start) => (proof) => { sheet.close(); if (line?.label === proof.title) return line.play(); line?.stop(); line = playProof(proof, { start, side: game.side, onChange: () => draw(me) }); draw(me); };
     const me = {
       tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => (line ? closeLine() : open(summaryScreen(game))),
       get leaveTo() { return line ? 'Review' : 'Summary'; },
@@ -1150,11 +1152,12 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         if (forward) return passing(`On the way to move ${moveNumber(game, forward.to)}`);
         const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
         const after = base.clone(); after.make(m);
+        const words = review ? yourMove(base, m, review) : theirMove(base, m, after);
         return [
           track.show(ply),
-          review ? yourMove(base, m, review) : theirMove(base, m, after),
+          words,
           line?.render(),
-          showBar(),
+          showBar(words.querySelector('.looks')),
         ];
       },
       more: () => {

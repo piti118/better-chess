@@ -1,5 +1,5 @@
 // Going over a game on a phone: at every highlight the claim and its buttons fit beside the board without scrolling, the
-// reason is one tap away, and so is the way back from a line that plays. The way back from anything that opens on top of
+// reason is one tap away, and so is the way back from a line that plays. "Play it out" is always there, in one place. The way back from anything that opens on top of
 // the review is one button in one place, and the bottom row keeps its buttons where they are. Needs Playwright with Chromium.
 // Usage: node tests/e2e/walk.js
 import assert from 'node:assert/strict';
@@ -33,6 +33,15 @@ async function places() {
 const home = await places(), tryIt = page.getByRole('button', { name: 'Try it yourself' });
 assert.deepEqual(Object.keys(home), ['Previous', 'Next', 'Next highlight', 'More']);
 let wayBack = null, tried = 0;
+// "Play it out" and the buttons beside it, at every size. They may never move, whatever is open or playing.
+async function coachRow() {
+  const seen = [];
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(60);
+    seen.push(await page.locator('.foot .looks').evaluate((row) => [...row.children].map((el) => { const { left, top, width: wide, height: tall } = el.getBoundingClientRect(); return [el.textContent, ...[left, top, wide, tall].map(Math.round), document.elementFromPoint(left + wide / 2, top + tall / 2)?.closest('button') === el]; })));
+  }
+  return seen;
+}
 async function checkWayBack(label) {
   const now = await places();
   assert.equal(Object.keys(now)[0], 'Back to review', label); wayBack ??= now['Back to review'];
@@ -56,13 +65,16 @@ for (let i = 1; i <= total; i++) {
   await checkFits(`highlight ${i}`);
   // One idea at a time: what the title is about. The better move waits for its button.
   assert.ok(await page.locator('.arrows .arrow').count() <= 1); assert.equal(await page.locator('.arrow.best').count(), 0);
+  const row = await coachRow();
+  for (const [first, ...rest] of row) { assert.equal(first[0], 'Play it out'); assert.ok([first, ...rest].every((el) => el.at(-1)), `highlight ${i}: a button is covered`); }
   const why = page.locator('.why'), reason = why.locator('.reason');
   if (!await reason.isVisible()) {
-    await tap('Why?'); assert.ok(await reason.isVisible(), 'the reason is one tap away');
+    await tap('Why?'); assert.ok(await reason.isVisible(), 'the reason is one tap away'); assert.deepEqual(await coachRow(), row, 'the buttons stay put when the reason opens');
     await tap('Hide'); assert.ok(await reason.isHidden());
   }
-  const proof = page.locator('.why .looks button').first();
-  await proof.click(); await page.locator('section.line .result.shown').waitFor(); await checkFits(`line of highlight ${i}`);
+  await tap('Play it out'); await page.locator('section.line .result.shown').waitFor(); assert.deepEqual(await coachRow(), row, 'the buttons stay put while a line plays');
+  await tap('Play it out'); await page.getByRole('button', { name: 'Pause' }).waitFor(); await page.locator('section.line .result.shown').waitFor(); // a second tap plays it again
+  await checkFits(`line of highlight ${i}`);
   const during = await checkWayBack('a line');
   if (i < total) assert.deepEqual([during['Next highlight'], during.More], [home['Next highlight'], home.More], 'the rest of the row stays put');
   await tap('Back to review'); await page.locator('section.line').waitFor({ state: 'detached' }); assert.ok(await why.locator('h2').isVisible(), 'back to the words');

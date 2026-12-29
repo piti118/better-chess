@@ -1,6 +1,6 @@
 // The only place that puts the coach's reasons on the screen, so that every reason comes with the buttons that
 // play it out on the board. It refuses to draw a criticism that has nothing to show.
-import { h, button } from './dom.js';
+import { h, button, icon } from './dom.js';
 import { LinePlayer } from './line.js';
 import { VERDICTS } from './coach.js';
 import { isBad } from './judge.js';
@@ -12,12 +12,14 @@ export function lettered(text) {
   const [before, word, ...after] = text.split(KEYWORDS);
   return word ? [before, h('em', {}, word), after.join('')] : [text];
 }
-const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
 // The buttons for `proofs`. `onShow(proof)` must play that proof out. `shown` is the title of the one on the board.
-function proofButtons({ verdict, proofs }, { onShow, shown, extra = [] }) {
+// The first proof is the one the words are about. Its button comes first and has the same name on every card.
+// Two keep their own name: a small better move beside words about nothing much, and a checkmate in a game that is still on (`isLive`).
+function proofButtons({ verdict, proofs, why }, { onShow, shown, isLive, extra = [] }) {
   if (isBad({ verdict }) && !proofs.length || proofs.length && !onShow) throw new Error('The coach has to be able to show this');
-  const all = [...proofs.map((proof) => button(proofs.length === 1 && !extra.length ? `Show ${lower(proof.title)}` : proof.label, () => onShow(proof), shown === proof.title ? 'on' : '')), ...extra.map((el) => { el.classList.add('extra'); return el; })];
+  const isMain = (i) => i === 0 && verdict !== 'okay' && !(isLive && why.mate);
+  const all = [...proofs.map((proof, i) => button(isMain(i) ? [icon('play'), 'Play it out'] : proof.label, () => onShow(proof), `${isMain(i) ? 'play' : ''} ${shown === proof.title ? 'on' : ''}`)), ...extra.map((el) => { el.classList.add('extra'); return el; })];
   return all.length ? h('div', { class: 'row looks' }, all) : null;
 }
 

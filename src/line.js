@@ -74,7 +74,7 @@ export class LinePlayer {
       h('p', { class: `result ${done ? 'shown' : ''}` }, done ? this.result() : !this.index ? 'It starts here.' : `Step ${this.index} of ${this.moves.length}`),
       h('div', { class: 'row' },
         step('back', 'One step back', () => this.go(this.index - 1)),
-        this.timer ? button('Pause', () => { this.stop(); this.onChange(); }, 'small') : button(done ? 'Watch again' : 'Play it out', () => this.play(), 'small'),
+        this.timer ? button('Pause', () => { this.stop(); this.onChange(); }, 'small') : button(done ? 'Watch again' : 'Continue', () => this.play(), 'small'),
         step('next', 'One step on', () => this.go(this.index + 1))));
   }
 }

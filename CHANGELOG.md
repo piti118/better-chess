@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-29
 
+- "Play it out" always shows the coach's idea on the board, in one tap.
 - Menus fill the whole phone screen, with buttons that match.
 - Your list of games shows every result in full.
 - The board and the buttons below it stay in place.
