@@ -71,7 +71,7 @@ export class LinePlayer {
     return h('section', { class: `line ${this.kind}` },
       h('h3', {}, this.label), this.note ? h('p', {}, this.note) : null,
       h('ol', {}, this.words.map((text, i) => h('li', {}, h('button', { type: 'button', class: i < this.index ? 'done' : '', 'aria-current': i === this.index - 1 ? 'step' : null, onclick: () => this.go(i + 1) }, text)))),
-      h('p', { class: `result ${done ? 'shown' : ''}` }, done ? this.result() : `Step ${this.index} of ${this.moves.length}`),
+      h('p', { class: `result ${done ? 'shown' : ''}` }, done ? this.result() : !this.index ? 'It starts here.' : `Step ${this.index} of ${this.moves.length}`),
       h('div', { class: 'row' },
         step('back', 'One step back', () => this.go(this.index - 1)),
         this.timer ? button('Pause', () => { this.stop(); this.onChange(); }, 'small') : button(done ? 'Watch again' : 'Play it out', () => this.play(), 'small'),

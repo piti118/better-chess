@@ -94,7 +94,7 @@ export function lessonScreens({ store, board, sound, open, draw, isOpen, say, ac
       h('h2', {}, 'How the pieces move'),
       button(isStarted() ? 'Carry on' : 'Start from the beginning', () => start(() => open(listScreen(back)), 'Lessons'), 'main wide'),
       h('ul', { class: 'games parts' }, PARTS.map((part) => h('li', {}, h('button', { type: 'button', onclick: from(part) }, h('strong', {}, part))))),
-      button('Back to practice', back)] };
+      button('Back to practice', back, 'wide')] };
   }
   return { start, isStarted, openList: (back) => open(listScreen(back)) };
 }

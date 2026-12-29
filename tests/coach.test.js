@@ -22,7 +22,7 @@ function review(fen, san) {
 const MISTAKES = [
   ['moving a queen onto a guarded square', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'Qg4', null, null],
   ['knight to a square a pawn covers', 'rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3', 'Nxe5', 'badtrade', /took a pawn.*lose a knight for a pawn, and a knight is worth about 3 pawns/],
-  ['queen moved where it is taken for free', 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3', 'Qg4', 'hanging', /queen to g4.*knight can simply take it/],
+  ['queen moved where it is taken for free', 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3', 'Qg4', 'hanging', /There your opponent's knight can simply take your queen/],
   ['leaving an attacked bishop', 'rnbqkbnr/2pp1ppp/p7/1p2p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4', 'a3', 'ignored', /pawn was already attacking your bishop on c4/],
   ['removing the only defender', '4r1k1/5ppp/8/8/4N3/3K4/8/7R w - - 0 1', 'Kd4', null, null],
   ['removing a rook that guards a knight', '4r1k1/5pp1/7p/8/4N3/7P/5PP1/4R1K1 w - - 0 1', 'Rd1', 'hanging', /rook was protecting the knight on e4/],

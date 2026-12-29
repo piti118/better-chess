@@ -572,7 +572,7 @@ async function oneFile() {
   await page.locator('.games button').first().click();
   await tap(page, 'Finish it');
   await page.getByText('You have the better position').waitFor();
-  await page.locator('.panel .standing').waitFor();
+  await page.locator('.panel .says').waitFor();
   await shot(page, 'desktop-6-finish');
 
   // Back up, wipe, restore.

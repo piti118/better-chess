@@ -631,7 +631,7 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
         }
         const text = guarded
           ? `Your ${victim} on ${where} is protected, but their ${taker} can take it. ${price}`
-          : `You moved your ${piece} to ${where}, where your opponent's ${taker} can simply take it. ${noBack}`;
+          : `There your opponent's ${taker} can simply take your ${piece}. ${noBack}`;
         return lost('hanging', swap ? `This gives ${swap}` : `This gives away your ${victim} on ${where}`, text, to);
       }
       const wasAttacked = threatenedSquares(pos).some(({ square }) => square === victimSquare);

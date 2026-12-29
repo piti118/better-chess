@@ -2,6 +2,14 @@
 
 The app shows this list under Progress, so it is written for players. How to add a line is in [DESIGN.md](DESIGN.md#whats-new).
 
+## 2026-12-29
+
+- Menus fill the whole phone screen, with buttons that match.
+- Your list of games shows every result in full.
+- The board and the buttons below it stay in place.
+- Pon joins you in practice endings.
+- Taken pieces are easy to see, even late in a game.
+
 ## 2026-12-27
 
 - Shorter, clearer texts on every page.

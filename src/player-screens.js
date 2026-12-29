@@ -61,7 +61,7 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
           h('div', { class: 'people faces', role: 'group', 'aria-label': 'Face' }, freeFaces(others).map((key) => h('button', { type: 'button', 'aria-pressed': String(key === face), 'aria-label': faceName(key), onclick: () => { face = key; draw(); } }, facePicture(key)))),
           h('p', { class: 'story', 'aria-live': 'polite' }, faceStory(face)),
           h('label', { for: 'player-name' }, 'Name'), input,
-          h('div', { class: 'row' }, button(label, save, 'main'), button('Cancel', back)),
+          h('div', { class: 'row pair' }, button(label, save, 'main'), button('Cancel', back)),
           canDelete ? button(`Delete ${player.name}`, () => askDelete(player), 'wide') : null,
         ];
       },

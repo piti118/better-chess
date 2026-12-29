@@ -43,6 +43,7 @@ const GENTLE_QUIET = 8; // half-moves between two stops by the coach in a gentle
 const UPSET_PAUSE_MS = 1300, FACE_HEIGHT = 58; // time to read what an upset rival says; less room than this and the faces stay away, like in comic.css
 const JUST_ARRIVED_MS = 500; // a tap this soon after the moves stopped was still aimed at "Skip ahead"
 const ALONE_EVERY = 3; // after this many games with the coach holding their hand, suggest one that counts
+const FIRST_GAMES = 5; // how many games Progress lists before "Show all"
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
 export function startApp({ root, workerSource, news, offline, installer }) {
@@ -278,9 +279,9 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     openSheet('Resign?', [
       h('h2', {}, 'Resign?'),
       h('p', {}, hasReview ? 'This counts as a loss.' : 'This game just started, so it will not be kept.'),
+      button('Keep playing', () => sheet.close(), 'main wide'),
       button('Resign and play again', playAgain, 'wide'),
       hasReview ? button('Resign and go over it', resign, 'wide') : button('Resign', resign, 'wide'),
-      button('Keep playing', () => sheet.close(), 'main wide'),
     ]);
     ignoreDoubleTap();
   }
@@ -397,11 +398,16 @@ export function startApp({ root, workerSource, news, offline, installer }) {
   }
   const sideName = (side) => (side ? 'Black' : 'White');
 
+  const standingTitle = ({ state, fragile }) => ({ winning: "You're winning", ahead: "You're ahead", even: 'About even', behind: "You're behind", losing: "You're losing" }[fragile ? 'even' : state]);
+  const goalLine = ({ goal }) => h('p', { class: 'goal' }, h('strong', {}, 'Next goal: '), goal);
+  function standingWords(pos, side, view) {
+    const standing = judgeStanding(pos, side, view);
+    return [h('h2', { class: 'turn' }, standingTitle(standing)), h('p', {}, standing.text), goalLine(standing)];
+  }
   function standingBox(pos, side, view, onShow = null) {
     const standing = judgeStanding(pos, side, view);
-    const title = { winning: "You're winning", ahead: "You're ahead", even: 'About even', behind: "You're behind", losing: "You're losing" }[standing.fragile ? 'even' : standing.state];
     return { standing, el: h('section', { class: 'standing' },
-      h('h3', {}, title), h('p', {}, standing.text), onShow ? standing.proofs.map((proof) => button('Show the way to checkmate', () => onShow(proof), 'small')) : null, h('p', { class: 'goal' }, h('strong', {}, 'Next goal: '), standing.goal)) };
+      h('h3', {}, standingTitle(standing)), h('p', {}, standing.text), onShow ? standing.proofs.map((proof) => button('Show the way to checkmate', () => onShow(proof), 'small')) : null, goalLine(standing)) };
   }
 
   // ---------- set up a game ----------
@@ -528,7 +534,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         h('h2', {}, `You solved ${solved} of ${test.answered.length}`),
         h('p', {}, `Your ${isAgain ? 'level is now' : 'starting level is'} ${store.data.player.rating}. It is not a chess.com rating.`),
         button('Set up a game', () => open(setupScreen()), 'main wide'),
-        items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game', leaveTo: 'Play' }))) : null] };
+        items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game', leaveTo: 'Play' })), 'wide') : null] };
     }
     const me = {
       tab: 'play', leave: () => open(leaveTo ? progressScreen() : setupScreen()), leaveTo, where: () => `${test.answered.length + 1} of ${PLACEMENT_LENGTH}`, mood: () => 'think',
@@ -901,16 +907,16 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         const head = [h('h2', {}, title), game.reason ? h('p', { class: 'quiet' }, `By ${game.reason}.`.replace('By you resigned', 'You resigned').replace('By the same', 'It was the same').replace('By not enough', 'There were not enough')) : null];
         if (!moments) return [...head, h('p', {}, 'The coach is going through your game.'), h('progress', { max: total, value: done, 'aria-label': 'Review progress' })];
         const main = commonTag(moments), finishFrom = lostLead(game);
+        const practice = moments.length ? button(`Practice just the ${moments.length === 1 ? 'mistake' : `${moments.length} mistakes`}`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the summary', leaveTo: 'Summary' }))) : null;
         return [...head,
           note ? h('p', {}, note) : null,
           moments.length ? h('p', {}, `You had ${countBad(game)} to learn from.`)
             : h('p', {}, reviewsOf(game).reviews.filter(Boolean).length < 8 ? 'Too short to learn from.' : 'No clear mistakes. Well played.'),
           button('Walk through the game', () => open(reviewScreen(game)), 'main wide'),
           summaryTab === 'progress' ? button('Back to your games', () => open(progressScreen()), 'wide') : button('New game', () => open(setupScreen()), 'wide'),
-          highlightList(game),
+          highlightList(game, practice),
           main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
           finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `Play on from move ${Math.floor(finishFrom.length / 2) + 1}.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)), leaveTo: 'Summary' })))) : null,
-          moments.length ? button(`Practice just the ${moments.length === 1 ? 'mistake' : `${moments.length} mistakes`}`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the summary', leaveTo: 'Summary' }))) : null,
           h('section', { class: 'habit' }, h('h3', {}, 'Does something look wrong?'), h('p', {}, 'The log holds the game and what the coach said, not your name.'), copyLogButton(() => finishedLog(game))),
         ];
       },
@@ -923,10 +929,10 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     return me;
   }
 
-  function highlightList(game) {
+  function highlightList(game, practice) {
     const items = highlightsOf(game);
     return items.length ? h('section', { class: 'habit' }, h('h3', {}, 'Highlights'), h('ul', { class: 'games highlights' }, items.map(({ ply, kind, review }) =>
-      h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply, { withLead: true })) }, sign(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`)))))) : null;
+      h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply, { withLead: true })) }, sign(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`))))), practice) : practice;
   }
 
   function updateLevel(game) {
@@ -1202,8 +1208,9 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         if (stage === 'stale') return [endBox(pos, side), actions(wayBack(), button('Take it back', undo, 'main'), button('Start over', restart))];
         if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, explainEnd(pos, side).text), actions(wayBack() ?? button('Leave', back), button('Start over', restart, 'main'))];
         if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), coachBox(slip, { did: `You played ${describeMove(slip.base, slip.m)}.`, onShow: show, shown: line?.label }), line?.render(), actions(wayBack(), button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
-        return [hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : moves.length === from.length ? h('p', {}, ending ? `${ending.tip} Win it without a stalemate.` : 'You have the better position. Win it.') : null,
-          stage === 'thinking' ? h('h2', { class: 'turn' }, 'They are thinking') : me.seen === undefined ? null : standingBox(pos, side, me.seen).el,
+        // One thing at a time: what was asked for, else the way to start, else how it stands.
+        return [hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : stage === 'thinking' ? h('h2', { class: 'turn' }, 'They are thinking')
+          : moves.length === from.length ? h('p', {}, ending ? `${ending.tip} Win it without a stalemate.` : 'You have the better position. Win it.') : me.seen ? standingWords(pos, side, me.seen) : h('h2', { class: 'turn' }, 'Your move'),
           actions(wayBack(), tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2), tool('replay', 'Start over', restart, stage === 'thinking'))];
       },
     };
@@ -1236,7 +1243,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       apply(m); next();
     }
     function show(proof) { const isShown = line?.label === proof.title; line?.stop(); line = isShown ? null : playProof(proof, { start: slip.base, history: replay(startFen, moves.slice(0, -1)), side, onChange: () => draw(me) }); draw(me); }
-    function apply(m) { moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null; }
+    function apply(m) { me.seen = null; moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null; }
     function play(m) { apply(m); next(); }
     function undo() { line?.stop(); line = null; moves.pop(); pos = replay(startFen, moves); last = 0; stage = 'play'; next(); }
     function restart() { if (stage === 'thinking') return; line?.stop(); line = null; tries++; isClean = false; moves = [...from]; pos = replay(startFen, moves); last = 0; hint = -1; hints = null; stage = 'play'; next(); }
@@ -1285,7 +1292,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       panel: () => [
         h('h2', {}, `Daily ${DAILY_SIZE}`),
         isDailyDone(store) ? h('p', {}, 'Done for today.') : null,
-        button(isDailyDone(store) ? `Do ${DAILY_SIZE} more` : "Start today's puzzles", startDaily, isDailyDone(store) ? '' : 'main wide'),
+        button(isDailyDone(store) ? `Do ${DAILY_SIZE} more` : "Start today's puzzles", startDaily, isDailyDone(store) ? 'wide' : 'main wide'),
         days ? h('p', { class: 'quiet' }, `${days} ${days === 1 ? 'day' : 'days'} so far.`) : null,
         endingBox(),
         h('section', { class: 'habit' }, h('h3', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : cards.length ? 'No mistakes to fix today' : 'No mistakes yet'),
@@ -1310,7 +1317,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
   function dailyDoneScreen(solved) {
     return { tab: 'fix', plain: true, view: () => ({ pos: new Position() }), panel: () => [
       h('h2', {}, 'Done for today'), h('p', {}, `You solved ${solved} of ${DAILY_SIZE} on the first try.${solved < DAILY_SIZE ? ' The others come back later.' : ''}`),
-      h('div', { class: 'row' }, button('Play a game', () => TABS[0][2](), 'main'), button(`Do ${DAILY_SIZE} more`, startDaily))] };
+      h('div', { class: 'row pair' }, button('Play a game', () => TABS[0][2](), 'main'), button(`Do ${DAILY_SIZE} more`, startDaily))] };
   }
   function puzzleScreen(puzzles, { total, onDone, onGrade }) {
     let index = 0, pos, answer, stage, feedback, clean, last;
@@ -1348,7 +1355,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       panel: () => [h('h2', {}, 'Bring in a game'), h('label', { for: 'pgn' }, 'Paste the moves (PGN) from chess.com or Lichess.'), text,
         choice('Which side were you?', [[0, 'White'], [1, 'Black']], side, (v) => { side = v; draw(); }),
         error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
-        h('div', { class: 'row' }, button('Review this game', () => {
+        h('div', { class: 'row pair' }, button('Review this game', () => {
           try {
             const { startFen, moves, tags } = parsePgn(text.value);
             const mine = tags.PlayerSide === 'Black' ? 1 : tags.PlayerSide === 'White' ? 0 : side; // a copied game log says so itself
@@ -1363,8 +1370,16 @@ export function startApp({ root, workerSource, news, offline, installer }) {
   }
 
   // ---------- progress ----------
+  function gameRow(game) {
+    const { kind, title, result, date, moves, feel, isGuided } = game, count = Math.ceil(moves.length / 2);
+    const details = [feel ? FEELS[feel].name : '', `${count} ${count === 1 ? 'move' : 'moves'}`, isGuided ? 'helped' : ''].filter(Boolean).join(', ');
+    return h('li', {}, h('button', { type: 'button', onclick: () => openSummary(game, 'progress') },
+      h('strong', {}, kind === 'import' ? title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[result] ?? 'Game'),
+      h('span', { class: 'date' }, new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })),
+      h('span', { class: 'details' }, details)));
+  }
   function progressScreen() {
-    let message = '';
+    let message = '', isShowingAll = false;
     const { player, games } = store.data;
     const file = h('input', { type: 'file', id: 'restore', accept: '.json,application/json', class: 'sr', onchange: async () => {
       try {
@@ -1390,12 +1405,11 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
         h('p', { class: 'quiet' }, 'Only games without help count.'),
         h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen())), whatsNew.openButton(() => open(progressScreen()))),
-        games.length ? h('ul', { class: 'games' }, games.map((g) => h('li', {}, h('button', { type: 'button', onclick: () => openSummary(g, 'progress') },
-          h('strong', {}, g.kind === 'import' ? g.title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[g.result] ?? 'Game'),
-          h('span', {}, `${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${Math.ceil(g.moves.length / 2)} moves${g.feel ? `, ${FEELS[g.feel].name.toLowerCase()}` : ''}${g.isGuided ? ', helped' : ''}`))))) : null,
+        games.length ? h('ul', { class: 'games played' }, (isShowingAll ? games : games.slice(0, FIRST_GAMES)).map(gameRow)) : null,
+        games.length > FIRST_GAMES && !isShowingAll ? button(`Show all ${games.length} games`, () => { isShowingAll = true; draw(); }, 'wide') : null,
         h('section', { class: 'habit' }, h('h3', {}, 'Is your level off?'),
           button('Take the placement test', () => open(placementScreen('Progress')))),
-        choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
+        h('section', { class: 'habit' }, choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); })),
         install.progressPart(() => open(progressScreen())),
         h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, 'Your games are only on this device. Clearing browser data erases them.'),
           h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = store.isShared ? 'Nothing changes yet.' : 'This replaces what is on this device.', draw()))),

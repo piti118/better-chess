@@ -17,7 +17,7 @@ async function started(options = {}) {
 async function playAgain() {
   const { page, play, hasReplied } = await started(), before = await saved(page);
   await leave(page); await press(page, 'Resign');
-  assert.deepEqual(await page.locator('dialog[open]').getByRole('button').allTextContents(), ['Resign and play again', 'Resign and go over it', 'Keep playing']);
+  assert.deepEqual(await page.locator('dialog[open]').getByRole('button').allTextContents(), ['Keep playing', 'Resign and play again', 'Resign and go over it']);
   await press(page, 'Resign and play again');
   await page.locator('dialog[open]').waitFor({ state: 'detached' });
   const now = await saved(page);

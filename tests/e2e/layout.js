@@ -157,6 +157,8 @@ let screens = 0;
 const tap = (page, name) => page.locator('nav, .panel, dialog[open]').getByRole('button', { name }).first().click();
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`).click();
 
+// The bottom row of a screen with a board has one height, whatever is in it, or everything above it would jump.
+const rowHeights = new Map();
 async function look(page, screen) {
   screens++;
   await page.locator('.scene').waitFor({ state: 'detached' }); // a queen taken just now covers the board for a moment
@@ -165,6 +167,9 @@ async function look(page, screen) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => { scrollTo(0, 0); document.querySelectorAll('.panel, dialog').forEach((el) => { el.scrollTop = 0; }); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
     for (const problem of await page.evaluate(findClipped)) { const key = `${screen}: ${problem}`; problems.set(key, [...(problems.get(key) ?? []), size]); }
+    const row = await page.evaluate(() => document.querySelector('.focus .panel .actions')?.offsetHeight);
+    if (row && row !== (rowHeights.get(size) ?? row)) problems.set(`${screen}: the bottom row is ${row} px high, not ${rowHeights.get(size)}`, [size]);
+    if (row) rowHeights.set(size, rowHeights.get(size) ?? row);
     if (shots && SHOT_SIZES.includes(size)) await page.screenshot({ path: join(shots, `${screen.replace(/\W+/g, '-')}-${size}.png`) });
   }
   for (const [width, height] of READ_SIZES) {

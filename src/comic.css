@@ -60,9 +60,12 @@
   .games button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}
   .icon{stroke-width:2.4;stroke-linecap:square;stroke-linejoin:miter}.i-more{stroke-width:4.5;stroke-linecap:round}.tool{color:var(--ink);font-weight:700}
   .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.has-more .actions::before{background:linear-gradient(#0000,var(--field))}
-  .panel,.sheet,.today{border-radius:0}.panel{border:3px solid var(--pen)}.focus .panel{border:0}.sheet{border:3px solid var(--pen)}
+  textarea{border:2.5px solid var(--pen);border-radius:0;background:#fff}
+  progress{appearance:none;height:18px;border:2.5px solid var(--pen);background:#fff}progress::-webkit-progress-bar{background:#fff}progress::-webkit-progress-value{background:var(--tag)}progress::-moz-progress-bar{background:var(--tag)}
+  /* The same frame around the board and the words beside it, on the outside, so their edges line up. */
+  .panel,.sheet,.today{border-radius:0}.panel{outline:3px solid var(--pen)}.focus .panel{outline-color:var(--line)}.sheet{border:3px solid var(--pen)}
   nav [aria-current]{border-radius:0;transform:skewX(-8deg)}
-  .tally .set{background:none;padding-block:0}.tally-note{border-radius:0;border-width:2.5px}
+  .tally .set{background:var(--paper);color:var(--pen);border-radius:3px}.tally-note{border-radius:0;border-width:2.5px}
   .graph{--mine:var(--mine-bar);--theirs:var(--their-bar);--mine-half:var(--mine-light);--their-half:var(--their-light)}.marks{outline:2px solid var(--pen)}.marks::after{background:var(--pen)}.marks .at{background:#fff;box-shadow:0 0 0 2.5px var(--pen)}.sign{background:var(--blood);box-shadow:0 0 0 2px var(--pen)}.sign.great{background:var(--good)}.sign.missed{background:#fff;color:var(--pen)}.timeline:has(:focus-visible){outline-color:var(--ring)}
   .chart svg{border-radius:0;background:var(--strip)}.chart polygon{fill:var(--pen)}
 
@@ -109,7 +112,11 @@
 @keyframes pop{from{transform:scale(var(--from,.88))}60%{transform:scale(var(--over,1.04))}}
 @keyframes blink{0%,96%{opacity:0}97%{opacity:1}100%{opacity:0}}
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
-  :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{border-width:3px 0 0}nav{border-top-width:3px}}
+  :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{outline:0;border-top:3px solid var(--pen)}.focus .panel{border:0}nav{border-top-width:3px}}
+  @media(max-height:600px){:root[data-look=comic] .banner{margin-top:-10px}}
+  /* A menu is one sheet of paper from edge to edge, down to the tabs. */
+  :root[data-look=comic] .plain main{flex:1;align-items:stretch;margin-inline:calc(-1*max(16px,env(safe-area-inset-left)));padding-bottom:0}
+  :root[data-look=comic] #app.plain:not(.focus){padding-bottom:calc(58px + env(safe-area-inset-bottom))}
   /* The menu is a sheet of paper here. On wider screens it lies on the page, which is dark at night. */
   :root[data-look=comic] nav{--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen);color:var(--pen)}
 }

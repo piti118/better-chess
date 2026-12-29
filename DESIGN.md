@@ -37,6 +37,7 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 
 - What the coach says is in a balloon. What the app lists or plays out is in a box with square corners.
 - Outlines are 2.5 to 3 px, and corners are slightly uneven.
+- On a phone a menu is one sheet of paper from edge to edge, down to the tabs. On a wider screen the board and the words beside it have the same frame, and their edges line up.
 - No soft shadows, gradients or see-through panels. Depth is a flat shade, lines or a solid offset.
 
 ## The faces
@@ -129,12 +130,17 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - Whatever opens on top of the walk-through (a line that plays, trying a move, finishing a position) has **Back to review** at the left end of the bottom row, always in the same place and the same size.
 - The walk-through has one bottom row, and it stays: Previous, Next, the big button, More. While a line plays, only Previous and Next make room for the way back.
 - The top left corner is the way out. An arrow names the screen it goes back to. A cross leaves something that has no screen behind it, like a game.
+- The bottom row beside a board has one height, with tools or with buttons, and the board stays where it is when a game starts (`tests/e2e/layout.js`).
+- On a menu, the next step and the way back are as wide as the page. A button inside a section is as wide as its words. The two buttons that end a form share one row.
+- In a question the safe answer comes first and is the bright one.
+- A list never scrolls inside a page. A long one starts short, with "Show all".
 - One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. A line that plays has arrows without words, and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
 - A screen goes back to where it was opened from, and its tab stays lit: a game from the list under Progress is still Progress after its review.
 - A side step from the review doesn't repeat what the review explains already.
 
 ## Words on menus and settings
 
+- A `?` marks something that went wrong, a `?!` a missed chance. The board, the timeline and the lists use the same signs.
 - A clear label comes first. Add a description only if someone needs it to decide or act, and keep it to one short line.
 - Never explain why the app works the way it does. A reason that a developer needs goes in a code comment.
 - Always say what can be lost: before something is deleted or replaced, and where the games are kept.

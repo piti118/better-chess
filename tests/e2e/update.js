@@ -151,7 +151,7 @@ async function fromOlderRelease(folder) {
   assert.deepEqual((await saved(page)).current.moves, before.current.moves);
   // All of it belongs to the first player, without anyone doing anything. A second player leaves it alone.
   assert.deepEqual(await saved(page), progress);
-  assert.equal(await page.evaluate(() => localStorage.length), 1);
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('better-chess/player'))), []);
   const tap = (name) => page.locator('.panel, dialog[open]').getByRole('button', { name, exact: true }).first().click();
   await page.locator('.leave').click(); await tap('Save it for later');
   await page.locator('.player').click(); await tap('Add a player'); await tap('Next'); await tap('Add player');

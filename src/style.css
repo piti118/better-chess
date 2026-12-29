@@ -6,9 +6,13 @@ body{background:var(--sky);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rou
 h1,h2,h3,p,ol,ul{margin:0;padding:0}h1{font-size:20px;font-weight:800;letter-spacing:-.01em}h2{font-size:26px;line-height:1.12;font-weight:800;text-wrap:balance}h3{font-size:17px;line-height:1.25}
 button,textarea,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--blue);outline-offset:var(--ring-gap,2px)}
-.games,.moves{--ring-gap:-3px} /* these scroll, which would cut off a ring drawn outside */
+.games,.moves{--ring-gap:-3px} /* the moves scroll, which would cut off a ring drawn outside */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #app{min-height:100%;display:flex;flex-direction:column;max-width:max(1180px,calc(100vh + 360px));margin:auto;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+/* An installed app on iOS 26 and later blurs what is just below the status bar, unless something fixed, solid, full-width and
+   more than 10px high lies at the very top. This is that something. It has to be an element: a pseudo-element doesn't count. */
+.top-edge{display:none}
+@media(display-mode:standalone) and (pointer:coarse) and (orientation:portrait){.top-edge{display:block;position:fixed;inset:0 0 auto;height:max(env(safe-area-inset-top),11px);background:var(--sky);z-index:2147483647;pointer-events:none}}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}
 nav{display:flex;gap:4px}
 nav button{border:0;background:none;min-height:44px;padding:0 14px;border-radius:22px;font-weight:700;white-space:nowrap}
@@ -32,7 +36,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .sq.target{cursor:pointer}.sq.target::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#14293b66}
 .sq.target:has(svg)::after{inset:4%;background:none;border:5px solid #14293b66}
 .sq.star::before{content:"";position:absolute;inset:14%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 6l13 29 32 4-24 21 7 32-28-16-28 16 7-32L5 39l32-4z' fill='%23ffd02e' stroke='%2314293b' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
-.sq.star::after{display:none}.games.parts{max-height:none}
+.sq.star::after{display:none}
 .sq:focus-visible{outline-offset:-4px;outline-color:#0b62a8;z-index:1}
 .labels span{position:absolute;pointer-events:none;color:light-dark(#14293bbf,#050d13);font-size:clamp(10px,1.6vmin,13px);font-weight:700;line-height:1}.labels .rank{left:.6%;top:calc(var(--i)*12.5% + .7%)}.labels .file{right:calc((7 - var(--i))*12.5% + .6%);bottom:.7%}
 .pc{display:block;width:100%;height:100%;padding:4%;pointer-events:none;position:relative}.pc.dragging{z-index:5}
@@ -47,11 +51,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .btn{display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--line);background:none;border-radius:12px;min-height:44px;padding:8px 16px;font-weight:700;text-align:center;cursor:pointer}
 .btn:hover{border-color:var(--key)}.btn.main{background:var(--key);color:var(--on-key);border-color:var(--key)}.btn.wide{width:100%;min-height:52px}.btn.small{padding:6px 12px}
 .btn.off{opacity:.5;pointer-events:none}.btn.on{border-color:var(--key)}
+.pair{width:100%}.pair .btn{flex:1 1 auto;min-height:52px}
 .row,.tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stack{display:grid;gap:8px;justify-items:start}.stack .wide{justify-self:stretch}.choice strong{font-size:15px;overflow-wrap:normal}.steps{justify-content:space-between}
 .actions{position:sticky;bottom:0;z-index:2;background:var(--card);padding:8px 0;margin:-8px 0;flex-wrap:nowrap}.actions .btn{padding:8px 12px;line-height:1.2}
 .quiet,.offline{color:var(--soft);font-size:14px}.goal{font-size:15px}
 .notice{background:light-dark(#fff3cf,#4b3d12);border-radius:12px;padding:12px}
-.choice{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:8px}.choice legend{font-weight:700;margin-bottom:8px}
+.choice{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:8px}.choice legend{font-weight:700;margin-bottom:8px;padding:0}.habit>.choice{width:100%;grid-template-columns:repeat(3,1fr)}
 .choice button{border:2px solid var(--line);background:none;border-radius:12px;padding:10px 4px;min-height:44px;display:grid;gap:4px;align-content:center}.choice span{font-size:13px;line-height:1.3;color:var(--soft)}
 .choice [aria-pressed=true]{border-color:var(--key);box-shadow:inset 0 0 0 1px var(--key);background:light-dark(#e6f3fb,#21465f)}
 .badge{display:inline-block;border-radius:8px;padding:2px 9px;font-weight:700;font-size:14px;background:light-dark(#dcecf6,#2b4d64)}
@@ -64,7 +69,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .why{display:grid;gap:6px}.why h2{font-size:22px}.claim{display:flex;align-items:center;justify-content:space-between;gap:10px}.ask{display:none;flex:none}
 /* When the words don't fit beside the board, fitWords in app.js adds these steps one by one until they do. */
 [data-room~=snug]{
-  .looks{flex-wrap:nowrap;gap:5px}.looks .btn{padding-inline:4px!important}
+  .looks{flex-wrap:nowrap;gap:5px}.looks .btn{padding-inline:4px!important;min-width:max-content}
 }
 /* A line that plays shows one step at a time, and then how it ends. */
 [data-room~=steps]{
@@ -73,6 +78,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 }
 /* The reason waits behind "Why?". While a line plays, its lit button leads back to the words. */
 [data-room~=brief]{
+  .line~.says:has(.goal),.line~.cast .tail,.line~.cast::before{display:none}
   .looks{flex-wrap:wrap}.ask{display:inline-flex}
   .why:not(.open) :is(.reason,.extra),.why.open .looks .btn:not(.extra){display:none}
   .why.open .looks{order:1}.why.open .looks:not(:has(.extra)),.why.open>p:first-child{display:none}.why.open .reason{font-size:15px;line-height:1.35}
@@ -92,8 +98,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .standing{display:grid;gap:6px;border-top:2px solid var(--line);padding-top:14px}
 .habit{border-top:2px solid var(--line);padding-top:14px;display:grid;gap:8px;justify-items:start}
 .moves{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px;font-size:14px;max-height:190px;overflow:auto}
-.moves li{display:grid;grid-template-columns:32px 1fr 1fr;align-items:center}.moves li>b{color:var(--soft);font-weight:400}
-.moves button{border:0;background:none;text-align:left;padding:6px;border-radius:7px}.moves [aria-current]{background:var(--key);color:var(--on-key)}
+.moves li{display:grid;grid-template-columns:26px 1fr 1fr;align-items:center}.moves li>b{color:var(--soft);font-weight:400}
+.moves button{border:0;background:none;text-align:left;padding:6px 4px;border-radius:7px;white-space:nowrap}.moves [aria-current]{background:var(--key);color:var(--on-key)}
 /* The graph of a game: a strip whose halves belong to the two players. It has one size whatever is said below it, so a
    finger that slides along it finds every move where it was. */
 .graph{--mine:var(--blue);--theirs:var(--soft);--mine-half:color-mix(in srgb,var(--mine) 16%,var(--card));--their-half:color-mix(in srgb,var(--theirs) 16%,var(--card));display:flex;gap:8px;flex:none;height:36px;color:var(--ink)}
@@ -104,11 +110,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .focus .panel:has(.graph){padding-top:8px!important}.graph+.says:has(.turn){width:100%!important}.graph+.says .turn~p{min-height:3em}
 .sign{flex:none;width:17px;height:17px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:700;line-height:1;color:#fff;background:#c93a1b;box-shadow:0 0 0 1.5px var(--card)}.sign.great{background:#0a7a78}.sign.missed{background:#ffd666;color:#14293b;font-size:10px}
 .marks .pin{position:absolute;bottom:0;translate:-50%;width:max(5px,min(16px,var(--room)) - 3px);height:auto;aspect-ratio:1;font-size:10px;box-shadow:0 0 0 1.5px #fff}.marks .pin.missed{font-size:8px}.marks .pin.great{bottom:auto;top:0}
-.moves .sign{margin-left:5px}.games.highlights{width:100%;max-height:none}.games.highlights button{justify-content:start}.games.highlights strong{white-space:normal;flex:1}.games.highlights span{white-space:nowrap}
+.moves .sign{margin-left:2px;vertical-align:-2px}.games.highlights{width:100%}.games.highlights button{justify-content:start}.games.highlights strong{white-space:normal;flex:1}.games.highlights span{white-space:nowrap}
 .level svg{display:block;width:100%;height:80px;overflow:visible}.level polyline{fill:none;stroke:var(--blue);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.level span{font-size:17px;font-weight:700;color:var(--ink)}
-.games{list-style:none;display:grid;gap:4px;max-height:320px;overflow:auto}.games button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;background:light-dark(#e6f3fb,#21465f);border-radius:10px;min-height:44px;padding:8px 12px;text-align:left;align-items:center}.games span{color:var(--soft);font-size:14px;text-align:right}.games strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.games{list-style:none;display:grid;gap:8px}.games.played button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}.games.played .details{grid-column:1/-1;text-align:left}.games button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;background:light-dark(#e6f3fb,#21465f);border-radius:10px;min-height:44px;padding:8px 12px;text-align:left;align-items:center}.games span{color:var(--soft);font-size:14px;text-align:right}.games strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px;background:transparent;font:14px/1.5 ui-monospace,monospace}
 progress{width:100%;height:12px;accent-color:var(--blue)}
+/* On a menu, words that scroll away under a button that stays fade out. */
+.plain .actions::before{content:"";position:absolute;inset:auto 0 100%;height:14px;background:linear-gradient(#0000,var(--card));pointer-events:none}
 /* A finger that scrolls must not select the words. */
 @media(pointer:coarse){.focus .panel{user-select:none;-webkit-user-select:none}}
 /* While playing: a way out, the board, what matters now, and a row of tools. Nothing else, and the board never moves. */
@@ -117,11 +125,14 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 .tool{flex:1 1 auto;border:0;background:none;min-height:56px;padding:6px 2px;border-radius:12px;display:grid;gap:3px;justify-items:center;align-content:center;color:var(--soft);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}.tool.off{opacity:.5;cursor:default}
 /* The way back has one size, and the big button of the walk-through too, so nothing in the row moves when a label changes. */
 .actions .btn.back{flex:0 0 calc(38% + 8px)}.walk .btn.main{flex:1 1 34%!important}.walk .tool{flex:0 0 19%}.walk .btn{height:48px;padding-block:0!important;line-height:1.1!important}
+/* The bottom row is as tall with buttons as with tools, and "More help" takes no more room than "Hint", so nothing moves when they change. */
+.focus .actions{--tool:56px;box-sizing:content-box;min-height:var(--tool)}.focus .tool{min-height:var(--tool)}
+.actions:has(.i-more) .tool:has(.i-hint){flex:0 0 22%}.actions:not(:has(.btn,.i-more)) .tool{flex:1 1 0}
 .line .row{flex-wrap:nowrap}.line .step{flex:0 0 52px!important}.line .row .btn:not(.step){flex:1 1 auto}
 #app:not(.focus) :is(.leave,.where){display:none}
 .focus :is(h1,nav,.sound){display:none}
-#app.focus{height:100vh;height:100dvh;min-height:0}.focus header{padding:4px 0}/* As tall as the board, so the tools sit level with its lower edge however big the window is. */
-.focus main{flex:0 1 auto;min-height:min(600px,calc(100vh - 60px))}
+#app.focus{height:100vh;height:100dvh;min-height:0}/* The header is as high as on the other screens, so the board stays where it is when a game starts. As tall as the board, so the tools sit level with its lower edge however big the window is. */
+.focus main{flex:0 1 auto;min-height:min(600px,calc(100vh - 68px))}
 /* It scrolls, so whatever touches its edge is cut off: square corners, and room for the ring around a button. */
 .focus .panel{align-self:stretch;background:none;border-radius:0;padding:6px 8px 0;height:0;min-height:100%;overflow:auto;display:flex;flex-direction:column}
 .focus .actions{margin:auto 0 0;bottom:0;background:var(--sky);padding:8px 0}
@@ -131,7 +142,7 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 .arrow.check{stroke:#ff5a36;opacity:.75}.arrow.check .head{fill:#ff5a36}
 /* Pieces taken: theirs above, yours below. It squeezes together rather than push the header wider. */
 header{position:relative}.tally{border:0;background:none;min-height:44px;padding:2px 0 2px 8px;margin-left:auto;display:grid;align-content:center;justify-items:end;flex:0 1 auto;color:var(--soft)}.tally[hidden]{display:none}
-.tally{gap:2px;padding-block:0}.tally .row{flex-wrap:nowrap;justify-content:end;gap:0;height:20px;max-width:100%}.tally .set{display:flex;min-width:0;background:light-dark(#d5e4ee,#8299a9);border-radius:6px;padding:1px 9px 1px 5px}.tally i{flex:0 1 auto;width:13px;min-width:2px;height:18px}.tally .again{width:8px}.tally small{font-size:12px;font-weight:700;line-height:18px;margin:0 4px 0 1px}.tally i:has(+small){flex:none;width:17px}.tally .new{flex:none;width:20px;height:20px;border-radius:50%;background:var(--newest,#ffd666);display:grid;place-items:center}.tally .new svg{width:17px;height:17px;margin:0}.waiting .new{visibility:hidden}
+.tally{gap:2px;padding-block:0}.tally .row{flex-wrap:nowrap;justify-content:end;gap:0;height:18px;max-width:100%}.tally .set{display:flex;min-width:0;background:light-dark(#d5e4ee,#8299a9);border-radius:6px;padding:0 9px 0 5px}.tally i{flex:0 1 auto;width:13px;min-width:2px;height:18px}.tally .again{width:8px}.tally small{font-size:12px;font-weight:700;line-height:18px;margin:0 4px 0 1px}.tally i:has(+small){flex:none;width:17px}.tally .new{flex:none;width:18px;height:18px;border-radius:50%;background:var(--newest,#ffd666);display:grid;place-items:center}.tally .new svg{width:15px;height:15px;margin:0}.waiting .new{visibility:hidden}
 .taken{position:fixed;z-index:20;pointer-events:none}.taken svg{display:block;width:100%;height:100%;filter:drop-shadow(0 4px 5px #0007)}
 .loss .btn{min-height:34px;padding:2px 10px;margin-left:2px}
 .tally svg{width:18px;height:18px;padding:0;margin-left:-2px}.tally b{font-size:13px;margin-left:7px;flex:none}
@@ -160,21 +171,21 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
   .plain .stage{display:none}
   .actions{bottom:calc(58px + env(safe-area-inset-bottom))}.actions .btn{flex:1 1 auto;padding:8px 7px}
   .choice strong{font-size:14px}h2{font-size:23px}.panel{padding:14px 16px;gap:12px}
-  #app.focus{padding-left:0;padding-right:0}.focus header{padding:0 16px}
+  #app.focus{padding-left:0;padding-right:0}.focus header{padding:0 16px 3px}
   .focus main{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,calc(100vh - 230px));width:min(100%,calc(100dvh - 230px))}.grid{border-radius:0}
-  .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}.focus .tool{min-height:50px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}html .focus .actions{--tool:55px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
   .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}
 }
 @media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:600px){
   .board{width:min(100%,calc(100vh - 258px));width:min(100%,calc(100dvh - 258px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 272px));width:min(100%,calc(100dvh - 272px))}
-  h2,.why h2,.focus h2{font-size:18px}.panel{padding:10px 14px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.graph+.says .turn{display:none}
+  h2,.why h2,.focus h2{font-size:18px}.focus header{padding-bottom:0}.panel{padding:10px 16px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.graph+.says .turn{display:none}
 }
 @media(max-width:350px){.player>span:last-child{display:none}nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
 /* The words name the move too, so a narrow header can do without it. Two lines on a button are as tall as the tools beside it. */
 @media(max-width:400px){.where span{display:none}.actions .btn{padding-block:4px;font-size:15px;line-height:1.15}}
 /* A phone held sideways: board and text side by side, with as much board as fits. */
 @media(max-height:500px) and (min-aspect-ratio:1/1){
-  header,.focus header{padding:0}main{grid-template-columns:minmax(0,1fr) minmax(280px,1fr);gap:16px}.focus main{flex:1;min-height:0;padding-bottom:4px}
+  header{padding:0}main{grid-template-columns:minmax(0,1fr) minmax(280px,1fr);gap:16px}.focus main{flex:1;min-height:0;padding-bottom:4px}
   .board{width:min(100%,calc(100vh - 52px));width:min(100%,calc(100dvh - 52px))}
   h2,.focus h2{font-size:20px}.panel{padding:14px 16px;gap:12px}.focus .panel{gap:8px}
 }
