@@ -38,6 +38,15 @@ await Promise.all([
     await flights(page); await play('e4', 'd5'); await page.locator('.tally .new').waitFor();
     assert.deepEqual(await page.evaluate(() => window.flights), []);
   })(),
+  (async () => { // in an installed app a solid band lies over the top of the page, and the pile stays clear of it
+    const { page, play } = await game({ fen: LOSS, coach: 'off', reply: replyTo(LOSS, 'a3a4', 'd4c3') });
+    // Chromium can't pretend to be an installed app, so the rules for one are switched on by hand.
+    const rules = await page.evaluate(() => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.media?.mediaText.includes('standalone')).map((rule) => { rule.media.mediaText = 'all'; }).length);
+    assert.ok(rules > 0);
+    await play('a3', 'a4'); await page.locator('.tally .new').waitFor(); await settled(page);
+    const [band, ...tops] = await page.evaluate(() => [document.querySelector('.top-edge').getBoundingClientRect().bottom, ...[...document.querySelectorAll('header button, .tally .set')].filter((el) => el.offsetWidth).map((el) => el.getBoundingClientRect().top)]);
+    assert.ok(band > 10 && tops.length > 2 && tops.every((top) => top >= band), `the band ends at ${band}, the header has ${tops}`);
+  })(),
 ]);
 await browser.close();
 console.log('Taken pieces fly to the pile from where they stood, also in passing, and can be seen again');

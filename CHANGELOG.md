@@ -9,6 +9,7 @@ The app shows this list under Progress, so it is written for players. How to add
 - The board and the buttons below it stay in place.
 - Pon joins you in practice endings.
 - Taken pieces are easy to see, even late in a game.
+- Taken pieces are no longer cut off at the top of an iPhone.
 
 ## 2026-12-27
 

@@ -7,14 +7,19 @@ import { readFileSync } from 'node:fs';
 import { APP, browser } from './game.js';
 
 const PGN = readFileSync(new URL('./offline.js', import.meta.url), 'utf8').match(/^const PGN = '(.*)';$/m)[1].replaceAll('\\n', '\n');
-const SIZES = [[430, 780], [390, 664], [375, 553]]; // iPhones, with Safari's bars taken off
+const SIZES = [[430, 780], [390, 664], [375, 553], [430, 873, true], [375, 647, true]]; // iPhones, with Safari's bars taken off, and installed
 
 const page = await (await browser.newContext({ viewport: { width: 430, height: 780 }, hasTouch: true, isMobile: true })).newPage();
 page.setDefaultTimeout(60000); page.on('pageerror', (e) => { console.error(e.stack); process.exitCode = 1; });
 const tap = (name) => page.locator('nav, .panel, dialog[open]').getByRole('button', { name }).first().click();
+// In an installed app a band at the top takes some room. Chromium can't pretend to be one, so its rules are switched by hand.
+const install = (isInstalled) => page.evaluate((on) => {
+  window.standalone ??= [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.media?.mediaText.includes('standalone')).map((rule) => [rule, rule.media.mediaText]);
+  for (const [rule, media] of window.standalone) rule.media.mediaText = on ? 'all' : media;
+}, isInstalled);
 async function checkFits(label) {
-  for (const [width, height] of SIZES) {
-    await page.setViewportSize({ width, height }); await page.waitForTimeout(60);
+  for (const [width, height, isInstalled] of SIZES) {
+    await install(Boolean(isInstalled)); await page.setViewportSize({ width, height }); await page.waitForTimeout(60);
     const hidden = await page.locator('.panel').evaluate((el) => el.scrollHeight - el.clientHeight);
     assert.ok(hidden <= 2, `${label} at ${width}x${height}: ${hidden} pixels don't fit`);
   }
@@ -27,7 +32,7 @@ await page.getByText(/^Highlight 1 of/).waitFor();
 const total = Number((await where.textContent()).match(/of (\d+)/)[1]);
 // Where the buttons of the bottom row are, as { label: [left, right] }, at the first size.
 async function places() {
-  await page.setViewportSize({ width: 430, height: 780 }); await page.waitForTimeout(60);
+  await install(false); await page.setViewportSize({ width: 430, height: 780 }); await page.waitForTimeout(60);
   return page.locator('.actions').evaluate((row) => Object.fromEntries([...row.querySelectorAll('button:not(.read-more)')].map((el) => { const { left, right } = el.getBoundingClientRect(); return [el.textContent, [Math.round(left), Math.round(right)]]; })));
 }
 const home = await places(), tryIt = page.getByRole('button', { name: 'Try it yourself' });

@@ -12,7 +12,11 @@ button,textarea,input{font:inherit;color:inherit}button{cursor:pointer;touch-act
 /* An installed app on iOS 26 and later blurs what is just below the status bar, unless something fixed, solid, full-width and
    more than 10px high lies at the very top. This is that something. It has to be an element: a pseudo-element doesn't count. */
 .top-edge{display:none}
-@media(display-mode:standalone) and (pointer:coarse) and (orientation:portrait){.top-edge{display:block;position:fixed;inset:0 0 auto;height:max(env(safe-area-inset-top),11px);background:var(--sky);z-index:2147483647;pointer-events:none}}
+@media(display-mode:standalone) and (pointer:coarse) and (orientation:portrait){
+  :root{--edge:max(env(safe-area-inset-top),11px)}.top-edge{display:block;position:fixed;inset:0 0 auto;height:var(--edge);background:var(--sky);z-index:2147483647;pointer-events:none}
+  /* An iPhone can start the page below the status bar, with no inset at all. The page then has to make room for the band itself. */
+  #app{padding-top:var(--edge)}
+}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}
 nav{display:flex;gap:4px}
 nav button{border:0;background:none;min-height:44px;padding:0 14px;border-radius:22px;font-weight:700;white-space:nowrap}
@@ -176,8 +180,8 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
   .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}html .focus .actions{--tool:55px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
   .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}
 }
-@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:600px){
-  .board{width:min(100%,calc(100vh - 258px));width:min(100%,calc(100dvh - 258px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 272px));width:min(100%,calc(100dvh - 272px))}
+@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:650px){
+  .board{width:min(100%,calc(100vh - 258px));width:min(100%,calc(100dvh - 258px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 272px - var(--edge,0px)));width:min(100%,calc(100dvh - 272px - var(--edge,0px)))}
   h2,.why h2,.focus h2{font-size:18px}.focus header{padding-bottom:0}.panel{padding:10px 16px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.graph+.says .turn{display:none}
 }
 @media(max-width:350px){.player>span:last-child{display:none}nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
