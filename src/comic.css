@@ -113,7 +113,7 @@
 @keyframes blink{0%,96%{opacity:0}97%{opacity:1}100%{opacity:0}}
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
   :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{outline:0;border-top:3px solid var(--pen)}.focus .panel{border:0}nav{border-top-width:3px}}
-  @media(max-height:600px){:root[data-look=comic] .banner{margin-top:-10px}}
+  @media(max-height:650px){:root[data-look=comic] .banner{margin-top:-10px}}
   /* A menu is one sheet of paper from edge to edge, down to the tabs. */
   :root[data-look=comic] .plain main{flex:1;align-items:stretch;margin-inline:calc(-1*max(16px,env(safe-area-inset-left)));padding-bottom:0}
   :root[data-look=comic] #app.plain:not(.focus){padding-bottom:calc(58px + env(safe-area-inset-bottom))}
