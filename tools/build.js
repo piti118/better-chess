@@ -37,7 +37,7 @@ function bundle(entry) {
 const FONTS = { 'Shantell Sans': ['shantell-sans', '300 800'], 'Dela Gothic One': ['dela-gothic-one', '400'] };
 // Fonts travel inside the page, so they are there without internet too. The licenses are in static/font-licenses.txt.
 const fonts = () => Object.entries(FONTS).map(([name, [file, weight]]) => `@font-face{font-family:"${name}";font-weight:${weight};src:url(data:font/woff2;base64,${readFileSync(join(src, 'fonts', `${file}.woff2`)).toString('base64')}) format("woff2")}`).join('\n');
-const styles = () => [fonts(), read('style.css'), read('comic.css'), read('comic-colors.css')].join('\n');
+const styles = () => [fonts(), read('style.css'), read('comic.css'), read('comic-colors.css'), read('battle.css')].join('\n');
 
 const page = (head) => read('index.html').replace('<!--PWA-->', () => head).replace('/*STYLE*/', styles).replace('/*WORKER*/', () => bundle('worker.js')).replace('/*SOUNDS*/', () => readFileSync(join(src, 'sounds.mp3')).toString('base64')).replace('/*NEWS*/', () => JSON.stringify(loadNews()).replaceAll('<', '\\u003c')).replace('/*APP*/', () => bundle('main.js'));
 

@@ -10,7 +10,7 @@ import { shakeHead, twinkle, countUp, BACK_MS } from './touches.js';
 import { Taken } from './taken.js';
 import { reducedMotion } from './drama.js';
 import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
-import { feelingsOf, isQueenLost } from './feelings.js';
+import { feelingsOf, isQueenLost, isImportantCapture } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
@@ -94,20 +94,24 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   const hasPromoted = (pos) => { for (let i = pos.ply - 3; i >= 0; i -= 2) if (movePromo(pos.undoMove[i])) return true; return false; };
   board.onScene = (pos, m, wasDropped) => {
     const { isLive, isSacrifice } = board.view, isMine = pos.turn !== screen.side;
-    const kind = isCastle(m) ? 'castle' : isQueenLost(pos) && (isMine || !isSacrifice) ? 'queen' : movePromo(m) && !pos.outcome() ? 'promotion' : isEnPassant(m) && !pos.outcome() ? 'passing' : null;
+    const { battles } = store.data, isGift = !isMine && isSacrifice, capture = lastCapture(pos);
+    const hasBattleNow = () => capture && battles !== 'off' && !pos.outcome() && (battles === 'all' || !isGift && isImportantCapture(pos));
+    // One scene for one move. Whoever switched the battles off doesn't want the queen's either; the others are about a rule, not about taking.
+    const kind = isCastle(m) ? 'castle' : battles !== 'off' && isQueenLost(pos) && !isGift ? 'queen' : movePromo(m) && !pos.outcome() ? 'promotion' : isEnPassant(m) && !pos.outcome() ? 'passing' : hasBattleNow() ? 'battle' : null;
     if (!kind || !isLive || reducedMotion()) return false;
     startScene(kind, pos, m, wasDropped);
     return true;
   };
   function startScene(kind, pos, m, wasDropped) {
-    let isWaiting = kind === 'queen' || kind === 'passing'; // the scene brings the piece to the pile, or sends it there halfway
+    let isWaiting = ['queen', 'passing', 'battle'].includes(kind); // the scene brings the piece to the pile, or sends it there halfway or at its end
     scene?.stop();
     if (kind === 'promotion') board.onTaken(pos, wasDropped);
     if (isWaiting) { taken.stop(); captured.wait(true); }
     sceneOver = new Promise((resolve) => {
       scene = playScene(kind, { board, sound, m, wasDropped, isMine: pos.turn !== screen.side, onCaught: () => { isWaiting = false; board.onTaken(pos, true); }, isAgain: hasPromoted(pos), form: screen.form ?? 'challenging', onEnd: () => {
         scene = null; resolve();
-        if (isWaiting) { captured.wait(false); captured.land(); }
+        if (kind === 'battle') board.onTaken(pos, true); // back on the board, the piece leaves its square like any other
+        else if (isWaiting) { captured.wait(false); captured.land(); }
         if (pos.inCheck()) { sound.play('check'); playAccent(board, 'check', pos.kings[pos.turn]); }
       } });
     });
@@ -171,7 +175,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   // `isAsking` hides everything that leads past the question.
   // `plain` screens don't need the board, so phones leave it out.
   function open(next) {
-    screen?.close?.(); sheet.close(); scene?.stop();
+    screen?.close?.(); sheet.close(); scene?.stop(); taken.stop();
     screen = next;
     next.start?.();
     draw(next);
@@ -379,6 +383,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   const choice = (label, options, value, pick, picture) => h('fieldset', { class: 'choice' }, h('legend', {}, label), options.map(([key, name, note]) =>
     h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, picture?.(key), h('strong', {}, name), note ? h('span', {}, note) : null)));
   const coachChoice = (pick) => choice('Coach while you play', [['full', 'Holds your hand', 'Warns and explains'], ['marks', 'Marks only', 'Marks your moves'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick);
+  const battleChoice = () => choice('Battle scenes', [['all', 'Every capture'], ['important', 'Important only'], ['off', 'Off']], store.data.battles, (value) => { store.data.battles = value; store.save(); draw(); });
   // Shows a finished game on the board: what attacks the king, and the squares it could not go to.
   function endMarks(pos, side) {
     const { covered, checkers, king } = explainEnd(pos, side), won = pos.turn !== side;
@@ -605,6 +610,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${NOT_COUNTED}` : ''}`)),
         game.moves.length ? moveList(game) : null,
         coachChoice((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; dangers = []; draw(me); lookForDanger(); }),
+        battleChoice(),
         h('div', { class: 'row' }, soundChoice(), button('Resign', () => askResign(me)), game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null),
       ],
     };
@@ -1424,6 +1430,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         h('section', { class: 'habit' }, h('h3', {}, 'Is your level off?'),
           button('Take the placement test', () => open(placementScreen('Progress')))),
         h('section', { class: 'habit' }, choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); })),
+        h('section', { class: 'habit' }, battleChoice()),
         install.progressPart(() => open(progressScreen())),
         h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, 'Your games are only on this device. Clearing browser data erases them.'),
           h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = store.isShared ? 'Nothing changes yet.' : 'This replaces what is on this device.', draw()))),

@@ -24,11 +24,13 @@ const TUNES = {
   castled: [[0, 392, 0.14, 0.12, 'triangle'], [0.12, 587, 0.36, 0.13, 'triangle']],
   launch: [[0, 300, 0.7, 0.08, 'triangle', 1500]],
   twinkle: [[0, 1568, 0.1, 0.08, 'triangle'], [0.08, 2093, 0.36, 0.09, 'triangle']],
+  // A battle.
+  bonk: [[0, 560, 0.2, 0.28, 'triangle', 300], [0.16, 260, 0.12, 0.12, 'triangle', 400]],
   promotion: [[0, 523, 0.1, 0.13, 'triangle'], [0.07, 784, 0.1, 0.13, 'triangle'], [0.14, 1047, 0.3, 0.15, 'triangle']],
   draw: [[0, 440, 0.2, 0.14, 'triangle'], [0.16, 440, 0.34, 0.14, 'triangle']],
 };
 // Wooden knocks: [start, pitch of the body, loudness].
-const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]], slam: [[0, 110, 1], [0.03, 80, 0.9]], stomp: [[0, 130, 0.7]], castled: [[0, 110, 0.8]], fall: [[0, 150, 0.7], [0.12, 130, 0.35]] };
+const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]], slam: [[0, 110, 1], [0.03, 80, 0.9]], stomp: [[0, 130, 0.7]], bonk: [[0, 240, 0.8]], hop: [[0, 260, 0.25]], poke: [[0, 420, 0.7]], knock: [[0, 300, 0.8], [0.09, 380, 0.5]], crash: [[0, 160, 0.9], [0.05, 230, 0.7]], whirl: [[0, 340, 0.2], [0.1, 380, 0.2], [0.2, 420, 0.2]], slap: [[0, 520, 0.8]], boop: [[0, 330, 0.4]], castled: [[0, 110, 0.8]], fall: [[0, 150, 0.7], [0.12, 130, 0.35]] };
 export const CLASSIC_SOUNDS = Object.fromEntries(Object.keys({ ...TUNES, ...KNOCKS }).map((name) => [name, { notes: TUNES[name], knocks: KNOCKS[name] }]));
 
 const WAKE_MS = 500; // a context that hasn't started this long after a tap won't start any more

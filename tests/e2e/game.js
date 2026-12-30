@@ -10,7 +10,7 @@ export const browser = await chromium.launch();
 
 // `delays` holds back what the engine is asked, by kind of job. `reply` is the move the computer is made to play, every time
 // or with `repliesOnce` only the first time, for a move that isn't possible again.
-export async function game({ fen, coach, delays = {}, reply = null, repliesOnce = false, look = 'sky', reducedMotion = 'no-preference' }) {
+export async function game({ fen, coach, delays = {}, reply = null, repliesOnce = false, look = 'sky', battles = 'important', reducedMotion = 'no-preference' }) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion })).newPage();
   page.setDefaultTimeout(40000);
   page.on('pageerror', (e) => { console.error(e.stack); process.exitCode = 1; });
@@ -27,12 +27,12 @@ export async function game({ fen, coach, delays = {}, reply = null, repliesOnce 
   }, [delays, reply, repliesOnce]);
   await page.goto(APP);
   await page.getByRole('button', { name: 'I know the rules' }).click();
-  await page.evaluate(([startFen, setting, look]) => {
+  await page.evaluate(([startFen, setting, look, battles]) => {
     const d = JSON.parse(localStorage.getItem('better-chess'));
-    Object.assign(d, { coach: setting, checks: 0, hasCastled: true, look });
+    Object.assign(d, { coach: setting, checks: 0, hasCastled: true, look, battles });
     d.current = { id: 'c', date: 1, startFen, moves: [], side: 0, kind: 'play', feel: 'challenging', opponent: 300, title: '', result: null, reason: '', takebacks: 0, counted: false, scores: null };
     localStorage.setItem('better-chess', JSON.stringify(d));
-  }, [fen, coach, look]);
+  }, [fen, coach, look, battles]);
   await page.reload();
   await page.locator('.sq.mine').first().waitFor();
   return {

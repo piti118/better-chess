@@ -15,7 +15,7 @@ const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 
 await Promise.all([
   ...['sky', 'classic'].map((look) => async () => {
-    const { page, play } = await game({ fen: OPEN, coach: 'off', look, reply: replyTo(OPEN, 'e4d5', 'd8d5'), delays: { play: 1500 } });
+    const { page, play } = await game({ fen: OPEN, coach: 'off', look, reply: replyTo(OPEN, 'e4d5', 'd8d5'), repliesOnce: true, delays: { play: 1500 } });
     await watch(page); await play('e4', 'd5');
     // On its way it lies over the squares it passes.
     assert.equal(await page.locator('.sq.sliding').getAttribute('aria-label'), 'd5, white pawn');

@@ -1,0 +1,16 @@
+/* The fighters on the board (battle.js, fighters.js), in every look. */
+.scene.battle{--mine:var(--scarf,#1767d6);--theirs:var(--cape,#e0359a);--edge:var(--pen,#14213d);--rim:var(--paper,#fffdf4);overflow:visible;z-index:8;
+  .actor{transform-origin:50% 92%}.actor>div{position:absolute;inset:0}.turn{transform:scaleX(-1)}
+}
+.fighter{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:8;
+  path,circle,ellipse{stroke:var(--edge);stroke-width:9;stroke-linejoin:round;stroke-linecap:round}
+  .rim{fill:var(--rim);stroke:var(--rim);stroke-width:26}
+  .body{fill:var(--skin)}.shade{fill:none;stroke:var(--shade);stroke-width:7}.hair{fill:var(--hair)}.nose{fill:var(--mark);stroke:none}
+  .team{fill:var(--team)}.steel{fill:#c9d3e3}.steel-line{fill:none;stroke:#8492ad;stroke-width:4}.strap{fill:none;stroke:var(--team);stroke-width:8}
+  .white{fill:#fff;stroke-width:5}.black{fill:var(--edge);stroke:none}.glint{fill:#fff;stroke:none}
+  .ink{fill:none;stroke:var(--mark);stroke-width:5}.ink.bold{stroke-width:8}.mouth{fill:#8c1530;stroke:var(--mark);stroke-width:5}.teeth{fill:#fff;stroke-width:5}
+  .flag{fill:#fff}.spiral{fill:none;stroke-width:4}.drop{fill:#8fdcff;stroke-width:4}.puff{fill:none;stroke:#fff;stroke-width:7}
+}
+.fighter.light-one{--skin:#fff;--shade:#c3d3ea;--mark:var(--edge);--hair:#f4c98b}
+.fighter.dark-one{--skin:color-mix(in srgb,var(--edge) 80%,#8fa8e8);--shade:#7f93c9;--mark:#fff;--hair:#6b4fc4}
+.fighter.of-mine{--team:var(--mine)}.fighter.of-theirs{--team:var(--theirs)}

@@ -128,3 +128,8 @@ test('solved mistakes come back later, missed ones tomorrow', () => {
   store.gradeCard(card, false, 1000);
   assert.deepEqual([card.step, card.due], [0, 1000 + DAY]);
 });
+
+test('the battle setting is kept, and anything else becomes the usual one', () => {
+  const saved = (battles) => cleanData({ ...emptyData(), battles }).battles;
+  assert.deepEqual(['all', 'important', 'off', 'loud', undefined].map(saved), ['all', 'important', 'off', 'all', 'all']);
+});
