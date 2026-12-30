@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-30
 
+- Taking a piece is now a short fight on the board. Choose how often in More.
 - Sound comes back more reliably after a break from the app.
 - Pieces lift, land and glide, and you can see them all the way.
 - A few sparkles for great moves and right answers.

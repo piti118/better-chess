@@ -61,6 +61,16 @@ await Promise.all([
     await page.locator('.sq[aria-label^="c3,"]').dragTo(page.locator('.sq[aria-label^="d5,"]')); await page.locator('.battle').waitFor();
     await isOver(page); assert.equal(await page.locator('.sq[aria-label^="d5,"]').getAttribute('aria-label'), 'd5, white knight'); await landed(page);
   },
+  // Every piece can strike and every piece but the king can lose, over any distance and in every direction.
+  ...Object.entries({ e4d5: 'P/q', d4f5: 'N/r', g2c6: 'B/b', c1c6: 'R/p', c6c1: 'R/n', a6f1: 'Q/b', e3d3: 'K/n' }).map(([move, [mine, , theirs]]) => async () => {
+    const [from, to] = [move.slice(0, 2), move.slice(2)], rows = Array.from({ length: 8 }, () => Array(8).fill('')), put = (square, piece) => { rows[8 - square[1]][square.charCodeAt(0) - 97] = piece; };
+    put('h8', 'k'); put('h1', 'K'); put('h7', 'p'); put('h2', 'P'); if (mine === 'K') put('h1', ''); put(from, mine); put(to, theirs);
+    const fen = `${rows.map((row) => row.map((piece) => piece || '1').join('').replace(/1+/g, (gap) => gap.length)).join('/')} w - - 0 1`;
+    const { page, play } = await game({ fen, coach: 'off', battles: 'all', delays: { play: 9e5 } });
+    await watch(page); await play(from, to); await page.waitForFunction(() => window.scenes);
+    assert.equal(await page.evaluate(() => window.fighters?.length ?? 0), theirs === 'q' ? 0 : 2, 'a lost queen has her own scene');
+    await isOver(page); if (theirs !== 'q') assert.ok(await page.evaluate(() => window.sceneTime) < 1500);
+  }),
   // Leaving in the middle of it leaves nothing behind.
   async () => {
     const { page, play } = await iTake({ battles: 'all' });
