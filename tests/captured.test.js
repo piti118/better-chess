@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Position, squareName } from '../src/chess.js';
 import { lastCapture } from '../src/chess.js';
 import { lossWords } from '../src/coach.js';
-import { capturedSoFar, capturedWords } from '../src/captured.js';
+import { capturedSoFar, capturedWords, newestTaken } from '../src/captured.js';
 
 const play = (fen, ...moves) => { const pos = new Position(fen); for (const uci of moves) pos.make(pos.findUci(uci)); return pos; };
 
@@ -47,4 +47,12 @@ test('a pawn that takes on the last row is still called a pawn', () => {
   const pos = new Position('4k3/8/8/8/8/8/2p5/3Q3K b - - 0 1');
   pos.make(pos.findUci('c2d1q'));
   assert.equal(lossWords(pos), 'Their pawn took your queen on d1.');
+});
+
+test("the player's own capture stays marked through a quiet answer, but only in a live game", () => {
+  const quiet = play(undefined, 'e2e4', 'd7d5', 'e4d5', 'a7a6'), takenBack = play(undefined, 'e2e4', 'd7d5', 'e4d5', 'd8d5');
+  assert.equal(newestTaken(quiet, 0, true), 9); assert.equal(newestTaken(quiet, 0, false), 0);
+  assert.equal(newestTaken(takenBack, 0, true), 1, 'what was taken last comes first');
+  quiet.make(quiet.findUci('h2h3')); assert.equal(newestTaken(quiet, 0, true), 0);
+  assert.equal(newestTaken(play(undefined, 'e2e4', 'd7d5', 'a2a3', 'd5e4', 'h2h3'), 0, true), 0, 'a loss is marked until the player moves');
 });

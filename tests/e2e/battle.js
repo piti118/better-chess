@@ -7,15 +7,21 @@ const MINE = '4k3/ppp2ppp/8/3p4/8/2N5/PPP2PPP/4K3 w - - 0 1', THEIRS = '4k3/ppp2
 const FREE_QUEEN = '4k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/3RK3 w - - 0 1';
 const iTake = (options) => game({ fen: MINE, coach: 'off', reply: replyTo(MINE, 'c3d5', 'a7a6'), delays: { play: 2500 }, ...options });
 const isOver = async (page) => { await page.locator('.scene').waitFor({ state: 'detached' }); assert.equal(await page.locator('.staged, .offstage').count(), 0); };
-const landed = async (page) => { await page.locator('.taken').waitFor(); await page.locator('.taken').waitFor({ state: 'detached' }); assert.deepEqual([await page.locator('.tally .new').count(), await page.locator('.tally.waiting').count()], [1, 0]); };
-// Counts every scene from now on, and how long the last one stayed up.
+const landed = async (page) => { await page.waitForFunction(() => window.flights && !document.querySelector('.taken')); assert.deepEqual([await page.locator('.tally .new').count(), await page.locator('.tally.waiting').count()], [1, 0]); };
+// Counts every scene and every flight to the pile from now on, and how long the last scene stayed up. Both are over in about
+// a second, so it happens inside the page: a slow test machine that only looks now and then would miss them.
 const watch = (page) => page.evaluate(() => {
   window.scenes = 0; let began = 0;
   new MutationObserver((all) => { for (const { addedNodes, removedNodes } of all) {
     if ([...addedNodes].some((el) => el.classList?.contains('scene'))) { window.scenes++; began = performance.now(); window.fighters = [...document.querySelectorAll('.fighter')].map((el) => el.getAttribute('class')); }
     if ([...removedNodes].some((el) => el.classList?.contains('scene'))) window.sceneTime = performance.now() - began;
   } }).observe(document.querySelector('.board'), { childList: true });
+  window.flights = 0;
+  new MutationObserver((all) => { for (const { addedNodes } of all) if ([...addedNodes].some((el) => el.className === 'taken')) window.flights++; }).observe(document.body, { childList: true });
 });
+const fought = (page) => page.waitForFunction(() => window.scenes);
+// Taps something the moment the fight starts, from inside the page for the same reason. `isGone`: the tap ended the fight.
+const tapInFight = (page, selector) => page.evaluate((selector) => { new MutationObserver((_, me) => { if (!document.querySelector('.battle')) return; me.disconnect(); const el = document.querySelector(selector); for (const type of ['pointerdown', 'pointerup', 'click']) el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, detail: 1 })); window.isGone = !document.querySelector('.scene'); }).observe(document.querySelector('.board'), { childList: true }); }, selector);
 const scenes = (page) => page.evaluate(() => window.scenes);
 
 await Promise.all([
@@ -23,7 +29,7 @@ await Promise.all([
   ...['sky', 'classic'].flatMap((look) => [
     async () => {
       const { page, play, hasReplied } = await iTake({ battles: 'all', look });
-      await watch(page); await play('c3', 'd5'); await page.waitForFunction(() => window.scenes);
+      await watch(page); await play('c3', 'd5'); await fought(page);
       assert.deepEqual(await page.evaluate(() => window.fighters), ['fighter dark-one of-theirs', 'fighter light-one of-mine']);
       assert.equal(await page.locator('.sq[aria-label^="d5,"]').getAttribute('aria-label'), 'd5, white knight');
       await isOver(page); assert.ok(await page.evaluate(() => window.sceneTime) < 1500, 'the fight is short');
@@ -31,16 +37,24 @@ await Promise.all([
     },
     async () => {
       const { page, play } = await game({ fen: THEIRS, coach: 'off', look, battles: 'all', reply: replyTo(THEIRS, 'a2a3', 'f6e4') });
-      await play('a2', 'a3'); await page.locator('.battle .of-mine.light-one').waitFor(); await isOver(page); await landed(page);
+      await watch(page); await play('a2', 'a3'); await fought(page); assert.ok((await page.evaluate(() => window.fighters)).includes('fighter light-one of-mine')); await isOver(page); await landed(page);
     },
   ]),
   // A tap ends it at once and does nothing else, and the piece still flies.
   async () => {
     const { page, play } = await game({ fen: THEIRS, coach: 'off', battles: 'all', reply: replyTo(THEIRS, 'a2a3', 'f6e4') });
-    // The tap comes from inside the page, the moment the fight starts, so a slow test machine can't miss it.
-    await page.evaluate(() => { window.isGone = null; new MutationObserver((_, me) => { if (!document.querySelector('.battle')) return; me.disconnect(); const pawn = document.querySelector('.sq[aria-label^="b2,"]'); for (const type of ['pointerdown', 'pointerup', 'click']) pawn.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, detail: 1 })); window.isGone = !document.querySelector('.scene'); }).observe(document.querySelector('.board'), { childList: true }); });
-    await play('a2', 'a3'); await page.waitForFunction(() => window.isGone !== null); assert.equal(await page.evaluate(() => window.isGone), true); await isOver(page); assert.equal(await page.locator('.selected').count(), 0); await landed(page);
+    await watch(page); await tapInFight(page, '.sq[aria-label^="b2,"]');
+    await play('a2', 'a3'); await page.waitForFunction(() => window.isGone !== undefined); assert.equal(await page.evaluate(() => window.isGone), true); await isOver(page); assert.equal(await page.locator('.selected').count(), 0); await landed(page);
   },
+  // A computer that answers at once still lets the piece reach the pile, and it stands out there until the player's next move.
+  ...['all', 'off'].map((battles) => async () => {
+    const { page, play, hasReplied } = await iTake({ battles, delays: {}, repliesOnce: true });
+    await page.evaluate(() => { new MutationObserver((all) => { if (all.some(({ removedNodes }) => [...removedNodes].some((el) => el.className === 'taken'))) window.movesAtLanding = JSON.parse(localStorage.getItem('better-chess')).current.moves.length; }).observe(document.body, { childList: true }); });
+    await play('c3', 'd5'); await hasReplied();
+    assert.equal(await page.evaluate(() => window.movesAtLanding), 1, `the piece lands before the answer (battles: ${battles})`);
+    assert.equal(await page.locator('.tally .new').count(), 1, 'the answer took nothing, so the piece still stands out');
+    await play('h2', 'h3'); assert.equal(await page.locator('.tally .new').count(), 0);
+  }),
   // Only a pawn, battles switched off, and reduced motion: nothing plays.
   ...[{}, { battles: 'off' }, { battles: 'all', reducedMotion: 'reduce' }].map((options) => async () => {
     const { page, play, hasReplied } = await iTake(options);
@@ -59,7 +73,7 @@ await Promise.all([
   // Put down by hand, the piece doesn't travel twice: it jumps on the spot.
   async () => {
     const { page } = await iTake({ battles: 'all' });
-    await page.locator('.sq[aria-label^="c3,"]').dragTo(page.locator('.sq[aria-label^="d5,"]')); await page.locator('.battle').waitFor();
+    await watch(page); await page.locator('.sq[aria-label^="c3,"]').dragTo(page.locator('.sq[aria-label^="d5,"]')); await fought(page);
     await isOver(page); assert.equal(await page.locator('.sq[aria-label^="d5,"]').getAttribute('aria-label'), 'd5, white knight'); await landed(page);
   },
   // Every piece can strike and every piece but the king can lose, over any distance and in every direction.
@@ -68,14 +82,14 @@ await Promise.all([
     put('h8', 'k'); put('h1', 'K'); put('h7', 'p'); put('h2', 'P'); if (mine === 'K') put('h1', ''); put(from, mine); put(to, theirs);
     const fen = `${rows.map((row) => row.map((piece) => piece || '1').join('').replace(/1+/g, (gap) => gap.length)).join('/')} w - - 0 1`;
     const { page, play } = await game({ fen, coach: 'off', battles: 'all', delays: { play: 9e5 } });
-    await watch(page); await play(from, to); await page.waitForFunction(() => window.scenes);
+    await watch(page); await play(from, to); await fought(page);
     assert.equal(await page.evaluate(() => window.fighters?.length ?? 0), theirs === 'q' ? 0 : 2, 'a lost queen has her own scene');
     await isOver(page); if (theirs !== 'q') assert.ok(await page.evaluate(() => window.sceneTime) < 1500);
   }),
   // Leaving in the middle of it leaves nothing behind.
   async () => {
     const { page, play } = await iTake({ battles: 'all' });
-    await play('c3', 'd5'); await page.locator('.battle').waitFor(); await page.getByRole('button', { name: 'Leave' }).click();
+    await watch(page); await tapInFight(page, '.leave'); await play('c3', 'd5'); await fought(page);
     await isOver(page); await page.getByRole('button', { name: 'Save it for later' }).click(); assert.equal(await page.locator('.taken').count(), 0);
   },
 ].map((run) => run()));

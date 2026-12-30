@@ -9,8 +9,9 @@ const YOURS_MS = 1000, THEIRS_MS = 650; // the player's own losses are slower, b
 
 export class Taken {
   // `pile` has slot(), where the newest piece goes, and wait(isWaiting), which leaves that place empty until it lands.
-  constructor(board, pile) { Object.assign(this, { board, pile, flight: null }); }
+  constructor(board, pile) { Object.assign(this, { board, pile, flight: null, landed: Promise.resolve() }); }
 
+  // `landed` resolves once the piece is in the pile, or its flight was stopped.
   // `isLoss`: it was the player's own piece. `wasDropped`: the player put the taking piece there by hand.
   fly({ piece, square }, { isLoss, wasDropped }) {
     this.stop();
@@ -20,6 +21,7 @@ export class Taken {
     el.innerHTML = pieceSvg(piece);
     document.body.append(el);
     this.flight = el; this.pile.wait(true);
+    this.landed = new Promise((resolve) => { this.finish = resolve; });
     // The pile is drawn right after the board, so its place is known only once the piece takes off.
     this.timer = setTimeout(() => {
       const slot = this.pile.slot()?.getBoundingClientRect(), up = 'translate(0, -34%) scale(1.45)';
@@ -31,6 +33,6 @@ export class Taken {
 
   stop() {
     clearTimeout(this.timer); this.flight?.remove(); this.flight = null;
-    this.pile.wait(false);
+    this.pile.wait(false); this.finish?.();
   }
 }

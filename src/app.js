@@ -224,7 +224,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     if (rule) view = { ...view, marks: rule.squares.map(squareName), arrows: rule.arrows.map(attack) };
     else if (isChecked) view = { ...view, arrows: [...checkArrows(view.pos).map(attack), ...(view.arrows ?? [])] };
     board.set(view);
-    captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, { sight: screen.sight, faces: smallFaces(screen.form) });
+    captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, { sight: screen.sight, faces: smallFaces(screen.form), isLive: view.isLive });
     drawWords();
     if (sheet.open && isMoreOpen) fillSheet(screen.more());
   }
@@ -912,6 +912,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       const [m] = await Promise.all([
         brain.run({ kind: 'play', startFen: game.startFen, moves: [...game.moves], skill: isGentle ? GENTLE : skillForRating(game.opponent) }, true),
         new Promise((done) => setTimeout(done, me.rivalSays() && isUpset(me.feelings().rival.mood) ? UPSET_PAUSE_MS : BOT_PAUSE_MS)),
+        taken.landed, // or the answer would cut the way to the pile short
       ]);
       if (!isOpen(me) || id !== turnId) return;
       thinking = false;
@@ -1352,7 +1353,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         if (!isOpen(me)) return;
         if (isBad(judged) && judged.loss >= 10 && !(judged.verdict === 'missed' && judged.scoreAfter >= 300)) { isClean = false; slip = judged; stage = 'slip'; sound.play('wrong'); return show(judged.proofs[0]); }
       }
-      const [m] = await Promise.all([brain.run({ kind: 'play', startFen, moves: now, skill }, true), new Promise((done) => setTimeout(done, BOT_PAUSE_MS))]);
+      const [m] = await Promise.all([brain.run({ kind: 'play', startFen, moves: now, skill }, true), new Promise((done) => setTimeout(done, BOT_PAUSE_MS)), taken.landed]);
       if (!isOpen(me) || stage !== 'thinking') return;
       stage = 'play';
       apply(m); next();

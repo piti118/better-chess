@@ -15,6 +15,13 @@ export function capturedSoFar(positions, side) {
   return { yours: taken[side], theirs: taken[side ^ 1], lead: total[side] - total[side ^ 1] };
 }
 
+// The piece that stands out in the pile: what the last move took. In a game that is being played, the player's own capture
+// also stays marked while the other side answers with a quiet move, or it would be gone before anyone has seen it.
+export function newestTaken(pos, side, isLive) {
+  const piece = lastCapture(pos)?.piece ?? 0;
+  return piece || (isLive && pos.turn === side && pos.ply > 1 ? pos.undoCaptured[pos.ply - 2] : 0);
+}
+
 // The points are only for someone who asks. Beside the pieces there are words, because a number doesn't say whose lead it is.
 const leadWords = (lead) => (lead ? `A pawn counts 1, a knight or bishop 3, a rook 5, a queen 9. That puts ${lead > 0 ? 'you' : 'them'} ${Math.abs(lead)} ahead.` : '');
 const leadLabel = (lead) => (lead > 0 ? "You're ahead" : lead < 0 ? "You're behind" : 'Even');
@@ -39,7 +46,7 @@ export class CapturedRow {
     addEventListener('pointerdown', (e) => { if (!this.el.contains(e.target)) this.note.hidden = true; }, true);
   }
 
-  // The place of the piece that was taken by the last move. It stands out until the next one.
+  // The place of the piece that stands out.
   slot() { return this.el.querySelector('.new'); }
   wait(isWaiting) { this.el.classList.toggle('waiting', isWaiting); }
   land() {
@@ -72,11 +79,11 @@ export class CapturedRow {
 
   // `positions` is null where there is no game to follow. `sight` resolves to what the coach adds, or null.
   // `faces` ({ you, them }) are drawings of who took the pieces in each row, for looks that have characters.
-  show(positions, side, { sight = null, faces = {} } = {}) {
+  show(positions, side, { sight = null, faces = {}, isLive = false } = {}) {
     const sum = positions && capturedSoFar(positions, side), isEmpty = !sum || !sum.yours.length && !sum.theirs.length && !sum.lead;
     this.el.hidden = isEmpty;
     if (isEmpty) { this.note.hidden = true; this.fit(); return; }
-    const newest = lastCapture(positions.at(-1))?.piece ?? 0, pos = positions.at(-1), row = (list, color, face) => {
+    const pos = positions.at(-1), newest = newestTaken(pos, side, isLive), row = (list, color, face) => {
       const isMany = list.length >= MANY, shown = isMany ? [...new Set(list)] : list;
       const pieces = shown.flatMap((type, i) => {
         const isNew = (type | color << 3) === newest && type !== shown[i + 1], el = h('i', { class: `${type === PAWN && shown[i - 1] === PAWN ? 'again' : ''} ${isNew ? 'new' : ''}` }), count = list.filter((x) => x === type).length;
