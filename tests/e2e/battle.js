@@ -12,7 +12,7 @@ const landed = async (page) => { await page.locator('.taken').waitFor(); await p
 const watch = (page) => page.evaluate(() => {
   window.scenes = 0; let began = 0;
   new MutationObserver((all) => { for (const { addedNodes, removedNodes } of all) {
-    if ([...addedNodes].some((el) => el.classList?.contains('scene'))) { window.scenes++; began = performance.now(); }
+    if ([...addedNodes].some((el) => el.classList?.contains('scene'))) { window.scenes++; began = performance.now(); window.plates = [...document.querySelectorAll('.plate')].map((el) => el.textContent).sort(); }
     if ([...removedNodes].some((el) => el.classList?.contains('scene'))) window.sceneTime = performance.now() - began;
   } }).observe(document.querySelector('.board'), { childList: true });
 });
@@ -23,8 +23,8 @@ await Promise.all([
   ...['sky', 'classic'].flatMap((look) => [
     async () => {
       const { page, play, hasReplied } = await iTake({ battles: 'all', look, delays: { play: 2500 } });
-      await watch(page); await play('c3', 'd5'); await page.locator('.battle').waitFor();
-      assert.deepEqual(await page.locator('.plate').allInnerTexts().then((all) => all.map((x) => x.toUpperCase()).sort()), ['THEIR PAWN', 'YOUR KNIGHT']);
+      await watch(page); await play('c3', 'd5'); await page.waitForFunction(() => window.scenes);
+      assert.deepEqual(await page.evaluate(() => window.plates), ['Their pawn', 'Your knight']);
       assert.equal(await page.locator('.sq[aria-label^="d5,"]').getAttribute('aria-label'), 'd5, white knight');
       await isOver(page); assert.ok(await page.evaluate(() => window.sceneTime) < 2000, 'the quick one is short');
       await landed(page); await hasReplied(); assert.equal(await scenes(page), 1);
