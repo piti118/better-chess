@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-30
 
+- You are now the friend you picked, all through the game. Pon is the coach.
 - The top of the screen says in words if you are ahead or behind.
 - Tap those words to see why, and whether the game is a draw.
 - New sounds: real wood for the pieces, and a marimba for the big moments.
