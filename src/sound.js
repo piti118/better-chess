@@ -30,22 +30,54 @@ const TUNES = {
 const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.6]], check: [[0, 190, 0.45]], slam: [[0, 110, 1], [0.03, 80, 0.9]], stomp: [[0, 130, 0.7]], bonk: [[0, 240, 0.8]], hop: [[0, 260, 0.25]], poke: [[0, 420, 0.7]], knock: [[0, 300, 0.8], [0.09, 380, 0.5]], crash: [[0, 160, 0.9], [0.05, 230, 0.7]], whirl: [[0, 340, 0.2], [0.1, 380, 0.2], [0.2, 420, 0.2]], slap: [[0, 520, 0.8]], boop: [[0, 330, 0.4]], castled: [[0, 110, 0.8]], fall: [[0, 150, 0.7], [0.12, 130, 0.35]] };
 export const CLASSIC_SOUNDS = Object.fromEntries(Object.keys({ ...TUNES, ...KNOCKS }).map((name) => [name, { notes: TUNES[name], knocks: KNOCKS[name] }]));
 
+const WAKE_MS = 500; // a context that hasn't started this long after a tap won't start any more
+const LATE_MS = 400; // a sound that had to wait for the context is still welcome this much later
 export class Sound {
-  // `sounds` gives the set to play from, so it can change with the look.
-  constructor(isOn, sounds) { Object.assign(this, { isOn, sounds, context: null, last: -1 }); }
+  // `sounds` gives the set to play from, so it can change with the look. `clock` is in milliseconds.
+  constructor(isOn, sounds, clock = () => performance.now()) { Object.assign(this, { isOn, sounds, clock, context: null, last: -1, waiting: null, checked: null }); }
 
-  // Browsers allow sound only after a tap or key press, so call this from one.
+  // Browsers allow sound only after a tap or key press, so call this from every one.
   unlock() {
     if (!this.isOn()) return;
+    if (this.isStuck()) this.drop();
     try {
       this.context ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)();
-      if (this.context.state !== 'running') this.context.resume().catch(() => {});
+      const { context } = this;
+      this.checked ??= { at: this.clock(), time: context.currentTime };
+      if (context.state !== 'running') context.resume().then(() => this.catchUp(), () => {});
     } catch { this.context = null; } // no audio on this device: stay silent
+  }
+
+  // On an iPhone, audio can come back dead from the background or a phone call: it never starts again, or it says that
+  // it is running while its clock stands still (WebKit bugs 263627 and 291892). A new context is the way out.
+  isStuck() {
+    const { context, checked } = this;
+    if (!context || !checked || this.clock() - checked.at < WAKE_MS) return false;
+    const isStill = context.currentTime === checked.time;
+    this.checked = null;
+    return isStill;
+  }
+  drop() {
+    this.context.close?.().catch(() => {});
+    Object.assign(this, { context: null, last: -1, checked: null });
+  }
+
+  // Audio that sleeps while nobody is looking comes back more reliably than audio that is cut off (WebKit bug 276687).
+  sleep() { if (this.context?.state === 'running') this.context.suspend().catch(() => {}); }
+  wake() { this.checked = null; if (this.context) this.unlock(); }
+  get isRunning() { return this.context?.state === 'running'; }
+
+  // The very first tap starts the context and asks for a sound at once, so that sound waits a moment.
+  catchUp() {
+    const { waiting } = this;
+    this.waiting = null;
+    if (waiting && this.clock() - waiting.at < LATE_MS) this.play(waiting.name);
   }
 
   play(name) {
     const { context } = this;
-    if (!context || context.state !== 'running' || !this.isOn()) return;
+    if (!context || !this.isOn()) return;
+    if (context.state !== 'running') { this.waiting = { name, at: this.clock() }; return; }
     const now = context.currentTime, { notes = [], knocks = [], brushes = [] } = this.sounds()[name];
     if (knocks.length && now - this.last < MIN_GAP) return;
     this.last = now;

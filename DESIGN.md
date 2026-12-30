@@ -106,7 +106,7 @@ A capture can be a short fight on the board itself (`src/battle.js`, the fighter
 
 ## Sound
 
-Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` has the comic set, and Classic keeps its own in `src/sound.js`.
+Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` has the comic set, and Classic keeps its own in `src/sound.js`. Silent mode on an iPhone mutes it, and the app respects that.
 
 - An ordinary move is a pen tap: the shortest sound there is, under a tenth of a second.
 - A capture is a small punch. Check and promotion get a short brass call.
