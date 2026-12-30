@@ -37,8 +37,9 @@ await Promise.all([
   // A tap ends it at once and does nothing else, and the piece still flies.
   async () => {
     const { page, play } = await game({ fen: THEIRS, coach: 'off', battles: 'all', reply: replyTo(THEIRS, 'a2a3', 'f6e4') });
-    await play('a2', 'a3'); await page.locator('.battle').waitFor(); await page.locator('.board').click({ position: { x: 70, y: 320 } });
-    assert.equal(await page.locator('.scene').count(), 0); await isOver(page); assert.equal(await page.locator('.selected').count(), 0); await landed(page);
+    // The tap comes from inside the page, the moment the fight starts, so a slow test machine can't miss it.
+    await page.evaluate(() => { window.isGone = null; new MutationObserver((_, me) => { if (!document.querySelector('.battle')) return; me.disconnect(); const pawn = document.querySelector('.sq[aria-label^="b2,"]'); for (const type of ['pointerdown', 'pointerup', 'click']) pawn.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, detail: 1 })); window.isGone = !document.querySelector('.scene'); }).observe(document.querySelector('.board'), { childList: true }); });
+    await play('a2', 'a3'); await page.waitForFunction(() => window.isGone !== null); assert.equal(await page.evaluate(() => window.isGone), true); await isOver(page); assert.equal(await page.locator('.selected').count(), 0); await landed(page);
   },
   // Only a pawn, battles switched off, and reduced motion: nothing plays.
   ...[{}, { battles: 'off' }, { battles: 'all', reducedMotion: 'reduce' }].map((options) => async () => {
