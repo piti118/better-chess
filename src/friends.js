@@ -20,4 +20,5 @@ const PON = 'pon';
 let picked = PON;
 export const pickFriend = (face) => { picked = Object.hasOwn(COSTUMES, face ?? '') ? face : PON; };
 export const isPon = () => picked === PON;
-export const drawYou = (mood, options) => (isPon() ? drawFace(mood, options) : drawFriend(picked, mood));
+const PONS_WAY = { castled: 'cool' }; // where a friend has a moment of its own, Pon has sunglasses
+export const drawYou = (mood, options) => (isPon() ? drawFace(PONS_WAY[mood] ?? mood, options) : drawFriend(picked, mood));

@@ -35,6 +35,14 @@ test('every friend shows every feeling, and none of them looks like another', ()
   }
 });
 
+test('every friend castles in a way of its own, and Pon wears sunglasses', () => {
+  for (const face of FRIEND_NAMES) {
+    assert.doesNotMatch(drawFriend(face, 'castled'), /undefined|NaN|null/, face);
+    assert.ok(!MOODS.some((mood) => drawFriend(face, mood) === drawFriend(face, 'castled')), face);
+  }
+  pickFriend('pon'); assert.equal(drawYou('castled'), drawFace('cool'));
+});
+
 test('the player is the friend they picked, and Pon without a pick', () => {
   for (const face of FRIEND_NAMES) { pickFriend(face); assert.equal(drawYou('calm'), drawFriend(face, 'calm')); }
   for (const face of [undefined, null, 'pon', 'horse', 'constructor']) { pickFriend(face); assert.equal(drawYou('calm'), drawFace('calm')); }
