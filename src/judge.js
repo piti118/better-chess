@@ -146,10 +146,10 @@ export function judgeStanding(pos, side, { score, pv }) {
 const REAL_LEAD = 3;
 export function judgeCount(pos, side, { score }) {
   const mine = pos.turn === side ? score : -score, mate = mateIn(mine), chance = winChance(mine), total = countMaterial(pos), lead = total[side] - total[side ^ 1];
-  if (mate) return { title: 'A checkmate is close', text: mate > 0 ? "You can checkmate them from here, and they can't stop it." : 'They can checkmate you from here.' };
-  if (lead >= 0 && chance <= 35) return { text: "But pieces aren't everything: right now, they are better." };
-  if (lead <= 0 && chance >= 65) return { text: "But pieces aren't everything: right now, you are better." };
-  if (Math.abs(lead) >= REAL_LEAD && chance > 35 && chance < 65 && !standing(pos, side).isHard) return { text: 'But it is closer than the pieces show.' };
+  if (mate) return mate > 0 ? { title: 'You can checkmate them', text: "They can't stop it." } : { title: 'They can checkmate you' };
+  if (lead >= 0 && chance <= 35) return { text: "But right now, they are better." };
+  if (lead <= 0 && chance >= 65) return { text: "But right now, you are better." };
+  if (Math.abs(lead) >= REAL_LEAD && chance > 35 && chance < 65 && !standing(pos, side).isHard) return { text: "But it's closer than it looks." };
   return null;
 }
 

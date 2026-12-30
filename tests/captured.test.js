@@ -11,7 +11,7 @@ test('lists what each side took, the biggest first, and the lead', () => {
   const pos = play(undefined, 'e2e4', 'd7d5', 'e4d5', 'd8d5', 'b1c3', 'd5g2', 'f1g2');
   assert.deepEqual(capturedSoFar([pos], 0), { yours: [5, 1], theirs: [1, 1], lead: 8 });
   assert.deepEqual(capturedSoFar([pos], 1), { yours: [1, 1], theirs: [5, 1], lead: -8 });
-  assert.match(capturedWords([pos], 0), /You took a queen and a pawn\. They took two pawns\. A pawn counts 1, .* That puts you 8 ahead\./);
+  assert.match(capturedWords([pos], 0), /You took a queen and a pawn\. They took two pawns\.$/);
 });
 
 test('en passant counts, and a new queen counts as a queen', () => {

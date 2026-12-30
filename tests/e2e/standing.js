@@ -24,25 +24,27 @@ await Promise.all([
     assert.equal(await page.locator('.tally > b').innerText(), "You're ahead", 'whose lead it is shows without a tap');
     await shoot(page, `closed-${coach}`);
     await page.locator('.tally').click();
-    await note.getByText('Not a draw, but hard to win').waitFor(); await note.getByText('If the rooks are swapped').waitFor();
+    await note.getByText('Not a draw, but hard to win').waitFor(); await note.getByText('You have no pawn to make a queen.').waitFor();
     await shoot(page, `open-${coach}`);
     assert.deepEqual(await boxes(page), before, 'nothing moves');
     const box = await note.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height, 'it fits on the screen');
+    assert.ok(box.height <= 64, `it stays small: ${box.height}`);
     const { isGuided, takebacks } = await current(page);
     assert.deepEqual([Boolean(isGuided), takebacks], [false, 0], 'looking is not help');
     await page.locator('.panel').click({ position: { x: 5, y: 5 } });
     assert.equal(await note.isVisible(), false);
     await page.getByRole('button', { name: 'More', exact: true }).click();
-    await page.locator('dialog .stands').getByText('Not a draw, but hard to win.').waitFor();
+    await page.locator('dialog .stands').getByText('Not a draw, but hard to win').waitFor();
+    await page.waitForTimeout(300);
     await shoot(page, `more-${coach}`);
   }),
   // The pieces tell the wrong story: only the coach who holds the hand says so, and then the game doesn't count.
   ...['full', 'marks'].map(async (coach) => {
     const { page } = await game({ fen: UP_BUT_LOST, coach });
     await page.locator('.tally').click();
-    const added = page.locator('.tally-note').getByText(/pieces aren't everything|They can checkmate you|closer than/);
-    if (coach === 'full') { await added.waitFor(); await shoot(page, 'added'); assert.equal((await current(page)).isGuided, true); return; }
+    const added = page.locator('.tally-note').getByText(/right now, they are better|They can checkmate you|closer than/);
+    if (coach === 'full') { await added.waitFor(); assert.equal(await page.locator('.tally-note .has').count(), 2, 'the extra pieces of both sides are drawn'); await shoot(page, 'added'); assert.equal((await current(page)).isGuided, true); return; }
     await page.waitForTimeout(3000);
     assert.equal(await added.count(), 0); assert.equal(Boolean((await current(page)).isGuided), false);
   }),

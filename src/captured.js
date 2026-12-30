@@ -22,15 +22,28 @@ export function newestTaken(pos, side, isLive) {
   return piece || (isLive && pos.turn === side && pos.ply > 1 ? pos.undoCaptured[pos.ply - 2] : 0);
 }
 
-// The points are only for someone who asks. Beside the pieces there are words, because a number doesn't say whose lead it is.
-const leadWords = (lead) => (lead ? `A pawn counts 1, a knight or bishop 3, a rook 5, a queen 9. That puts ${lead > 0 ? 'you' : 'them'} ${Math.abs(lead)} ahead.` : '');
+// Beside the pieces there are words, because a number doesn't say whose lead it is.
 const leadLabel = (lead) => (lead > 0 ? "You're ahead" : lead < 0 ? "You're behind" : 'Even');
 
 // The whole row in words, for someone who can't see it.
 export function capturedWords(positions, side) {
-  const { yours, theirs, lead } = capturedSoFar(positions, side), counts = (list) => Array.from({ length: QUEEN + 1 }, (_, t) => list.filter((x) => x === t).length);
+  const { yours, theirs } = capturedSoFar(positions, side), counts = (list) => Array.from({ length: QUEEN + 1 }, (_, t) => list.filter((x) => x === t).length);
   const took = (who, list) => (list.length ? `${who} took ${listPieces(counts(list))}.` : `${who} took nothing yet.`);
-  return [took('You', yours), took('They', theirs), leadWords(lead)].filter(Boolean).join(' ');
+  return `${took('You', yours)} ${took('They', theirs)}`;
+}
+
+const picture = (piece) => { const el = h('i', {}); el.innerHTML = pieceSvg(piece); return el; };
+const SHOWN = 3; // more pieces of one kind than this are a picture with a number
+// How the game stands, as short as it goes: a title, the extra pieces of each side drawn in their own color, and a line at most.
+export function standingParts({ title, text, extra }, side, faces = {}) {
+  const group = (counts, color, face, name) => {
+    const pieces = counts.flatMap((n, type) => (n > SHOWN ? [[picture(type | color << 3), h('small', {}, `×${n}`)]] : n ? [Array.from({ length: n }, () => picture(type | color << 3))] : [])).reverse();
+    if (!pieces.length) return null;
+    const who = h('span', { class: face ? 'taker' : '' }, name);
+    if (face) who.innerHTML = face;
+    return h('span', { class: 'has' }, who, pieces);
+  };
+  return [h('strong', {}, title), extra ? h('span', { class: 'extra', role: 'img', 'aria-label': extra.words }, 'Extra', group(extra.yours, side, faces.you, 'You'), group(extra.theirs, side ^ 1, faces.them, 'They')) : null, text ? h('span', {}, text) : null].filter(Boolean);
 }
 
 const NARROWEST = 7; // pixels a piece needs beside the next one to be told apart
@@ -40,7 +53,7 @@ const MANY = 6; // from here on, pieces of one kind share a picture with a numbe
 export class CapturedRow {
   // onTap: runs when the words open.
   constructor(onTap) {
-    this.note = h('p', { class: 'tally-note', role: 'status', hidden: true });
+    this.note = h('div', { class: 'tally-note', role: 'status', hidden: true });
     this.el = h('button', { type: 'button', class: 'tally', hidden: true, onclick: () => { this.note.hidden = !this.note.hidden; if (!this.note.hidden) { onTap(); this.look(); } } });
     addEventListener('resize', () => this.fit());
     addEventListener('pointerdown', (e) => { if (!this.el.contains(e.target)) this.note.hidden = true; }, true);
@@ -73,8 +86,8 @@ export class CapturedRow {
     this.more = more; this.write();
   }
   write() {
-    const { title, text } = this.stands, { more } = this;
-    this.note.replaceChildren(h('strong', {}, more?.title ?? title), h('p', {}, more?.title ? more.text : [text, more?.text].filter(Boolean).join(' ')), this.count ? h('p', { class: 'quiet' }, this.count) : '');
+    const { title, text, extra } = this.stands, { more } = this;
+    this.note.replaceChildren(...standingParts(more?.title ? more : { title, extra, text: more?.text ?? text }, this.side, this.faces));
   }
 
   // `positions` is null where there is no game to follow. `sight` resolves to what the coach adds, or null.
@@ -98,8 +111,9 @@ export class CapturedRow {
     this.el.replaceChildren(...[row(sum.theirs, side, faces.them), row(sum.yours, side ^ 1, faces.you)].filter(Boolean), h('b', {}, leadLabel(sum.lead)), icon('down'));
     const key = `${side} ${pos.fen()} ${Boolean(sight)}`;
     if (key !== this.key) this.more = this.asked = null;
-    Object.assign(this, { key, sight, stands: standing(pos, side), count: leadWords(sum.lead) });
-    this.el.setAttribute('aria-label', `How the game stands: ${this.stands.title}. ${capturedWords(positions, side)}`);
+    const stands = standing(pos, side);
+    Object.assign(this, { key, sight, stands, side, faces });
+    this.el.setAttribute('aria-label', ['How the game stands:', `${stands.title}.`, stands.extra?.words, stands.text, capturedWords(positions, side)].filter(Boolean).join(' '));
     this.write(); this.fit();
     if (!this.note.hidden) this.look();
   }

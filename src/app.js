@@ -5,7 +5,7 @@ import { Forward } from './forward.js';
 import { Sound } from './sound.js';
 import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { gameGraph, chancesOf, sign, KINDS } from './graph.js';
-import { CapturedRow } from './captured.js';
+import { CapturedRow, standingParts } from './captured.js';
 import { shakeHead, twinkle, countUp, BACK_MS } from './touches.js';
 import { Taken } from './taken.js';
 import { reducedMotion } from './drama.js';
@@ -962,7 +962,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return me;
   }
 
-  const standingLine = (pos, side) => { const { title, text } = standing(pos, side); return h('p', { class: 'stands' }, h('strong', {}, `${title}.`), ' ', text); };
+  const standingLine = (pos, side) => h('p', { class: 'stands' }, standingParts(standing(pos, side), side, smallFaces(screen.form)));
 
   function moveList(game, current = -1, pick = null, highlights = []) {
     const kindAt = new Map(highlights.map((x) => [x.ply, x.kind]));
