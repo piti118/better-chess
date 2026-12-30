@@ -10,6 +10,7 @@ The app shows this list under Progress, so it is written for players. How to add
 - A few sparkles for great moves and right answers.
 - Your level counts up when it rises, with confetti for a new best.
 - Your choices on a menu are blue now, so the main button stands out.
+- Coach, sound, battle scenes and look are together in Settings now.
 
 ## 2026-12-29
 

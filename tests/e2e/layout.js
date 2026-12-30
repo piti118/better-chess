@@ -361,7 +361,7 @@ const journeys = [
     await tap(page, 'Practice'); await look(page, 'practice with mistakes');
     await tap(page, /^Practice \d$/); await tap(page, 'Skip'); await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'practice a mistake');
     await tap(page, 'Explain it'); await page.locator('.line').waitFor(); await look(page, 'explained'); await leave.click();
-    await tap(page, 'Progress'); await look(page, 'progress');
+    await tap(page, 'Progress'); await look(page, 'progress'); await tap(page, 'Settings'); await look(page, 'settings'); await tap(page, 'Back to progress');
   },
 ];
 // Two at a time, longest first: more would slow the engine down.

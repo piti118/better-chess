@@ -101,7 +101,7 @@ A capture can be a short fight on the board itself (`src/battle.js`, the fighter
 - Each piece strikes the way it moves: a knight goes up and over along its L and sits down, a pawn pokes with a fork, a bishop slides in hat first, a rook comes like a train, a queen whirls and slaps with a slipper, and a king takes one step and lifts one finger. The joke has to work without words.
 - Fighters are the board's own pieces with a face. They stand on their base and hop, because pieces have no legs. What they wear is in their side's color, since white and black don't say whose piece it is.
 - What flies off and the way to the pile are the same as for any capture (`src/touches.js`, `src/taken.js`), so nothing happens twice.
-- **Battle scenes** is a setting of the player, under More in a game and under Progress. **Important only** is a queen, or a piece that is really lost, never an even trade or taking back. **Off** also switches off the scene of a lost queen. Castling, promotion, en passant and checkmate stay, because they are not about taking.
+- **Battle scenes** is a setting of the player, under More in a game and in Settings. **Important only** is a queen, or a piece that is really lost, never an even trade or taking back. **Off** also switches off the scene of a lost queen. Castling, promotion, en passant and checkmate stay, because they are not about taking.
 - One scene for one move, and one tap ends it.
 - It starts on **Every capture**. The loser always ends up beside the square, away from the blow, or flat under the knight.
 
@@ -162,6 +162,12 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - Always say what can be lost: before something is deleted or replaced, and where the games are kept.
 - This is about menus, settings and lists. The coach still gives the reason for every move he judges.
 
+## Settings
+
+- Progress is about the player and their games: the level, the games, and keeping them safe. What changes how the app behaves is in **Settings**, one tap from Progress.
+- The order is what people change most first: coach, sound, battle scenes, look. More in a game shows the first three with the same words and controls (`playChoices` in `src/app.js`). Add a new setting there, not in a place of its own.
+- A setting is always a row of choices with the current one marked, never a button whose words change.
+
 ## Installing
 
 - The guide shows one picture for each step, with a red ring around what to tap. The pictures look like the phone, not like the comic, because they have to be recognized.
@@ -181,7 +187,7 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 
 ## Adding a look
 
-`src/looks.js` lists the looks, and a player picks one under Progress. For new colors, add a set to `src/comic-colors.css`, an entry with `colors` in `LOOKS`, and its name in `LOOK_NAMES` in `src/store.js`. A look with other shapes needs:
+`src/looks.js` lists the looks, and a player picks one in Settings. For new colors, add a set to `src/comic-colors.css`, an entry with `colors` in `LOOKS`, and its name in `LOOK_NAMES` in `src/store.js`. A look with other shapes needs:
 
 1. A stylesheet scoped to `:root[data-look=style]`, added in `tools/build.js`.
 2. An entry in `LOOKS` with its sounds, and its name in `LOOK_NAMES` in `src/store.js`.

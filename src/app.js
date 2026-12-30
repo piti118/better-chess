@@ -297,7 +297,6 @@ export function startApp({ root, workerSource, news, offline, installer }) {
   function ignoreDoubleTap() { more.inert = true; setTimeout(() => { more.inert = false; }, 350); }
   function ask(title, elements) { openSheet(title, [h('h2', {}, title), ...elements]); ignoreDoubleTap(); }
   const moreButton = () => tool('more', 'More', () => openSheet('More', screen.more()));
-  const soundChoice = () => button(store.data.sound ? 'Turn sound off' : 'Turn sound on', () => { soundButton.click(); draw(); });
   // Puts the game on the clipboard as text. If the browser refuses, the text is shown to copy by hand.
   function copyLogButton(write) {
     const el = button('Copy game log', async () => {
@@ -383,6 +382,9 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, picture?.(key), h('strong', {}, name), note ? h('span', {}, note) : null)));
   const coachChoice = (pick) => choice('Coach while you play', [['full', 'Holds your hand', 'Warns and explains'], ['marks', 'Marks only', 'Marks your moves'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick);
   const battleChoice = () => choice('Battle scenes', [['all', 'Every capture'], ['important', 'Important only'], ['off', 'Off']], store.data.battles, (value) => { store.data.battles = value; store.save(); draw(); });
+  const soundChoice = () => choice('Sound', [[true, 'On'], [false, 'Off']], store.data.sound, (value) => { if (value !== store.data.sound) soundButton.click(); draw(); });
+  // How the game behaves, in the same order and words wherever it can be set: under More in a game and on the Settings page.
+  const playChoices = (pickCoach) => [coachChoice(pickCoach), soundChoice(), battleChoice()];
   // Shows a finished game on the board: what attacks the king, and the squares it could not go to.
   function endMarks(pos, side) {
     const { covered, checkers, king } = explainEnd(pos, side), won = pos.turn !== side;
@@ -608,9 +610,8 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         h('section', {}, last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, materialLine(pos, game.side),
           h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${NOT_COUNTED}` : ''}`)),
         game.moves.length ? moveList(game) : null,
-        coachChoice((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; dangers = []; draw(me); lookForDanger(); }),
-        battleChoice(),
-        h('div', { class: 'row' }, soundChoice(), button('Resign', () => askResign(me)), game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null),
+        playChoices((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; dangers = []; draw(me); lookForDanger(); }),
+        h('div', { class: 'row' }, button('Resign', () => askResign(me)), game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null),
       ],
     };
     // The way out of a game that has started. Saving is one tap, giving up takes two.
@@ -1186,7 +1187,8 @@ export function startApp({ root, workerSource, news, offline, installer }) {
           swings.length ? h('div', { class: 'stack' }, h('h3', {}, 'What decided the game'), h('ul', { class: 'games highlights' }, swings.map(({ ply: at, label }) => h('li', {}, h('button', { type: 'button', onclick: () => { sheet.close(); goTo(at); } }, h('strong', {}, label), h('span', {}, `Move ${moveNumber(game, at)}`)))))) : null,
           moveList(game, ply, (at) => { sheet.close(); goTo(at); }, highlights),
           opening ? h('p', { class: 'quiet' }, `Opening: ${opening}`) : null,
-          h('div', { class: 'row' }, soundChoice(), copyLogButton(() => finishedLog(game, ply)), button('Back to the summary', () => open(summaryScreen(game)))),
+          soundChoice(),
+          h('div', { class: 'row' }, copyLogButton(() => finishedLog(game, ply)), button('Back to the summary', () => open(summaryScreen(game)))),
         ];
       },
     };
@@ -1423,19 +1425,31 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         player?.history.length > 1 ? levelChart(player.history) : h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
         // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
         h('p', { class: 'quiet' }, 'Only games without help count.'),
-        h('div', { class: 'row' }, button('Bring in a game', () => open(importScreen())), whatsNew.openButton(() => open(progressScreen()))),
+        h('div', { class: 'row' }, button('Settings', () => open(settingsScreen())), whatsNew.openButton(() => open(progressScreen()))),
         games.length ? h('ul', { class: 'games played' }, (isShowingAll ? games : games.slice(0, FIRST_GAMES)).map(gameRow)) : null,
         games.length > FIRST_GAMES && !isShowingAll ? button(`Show all ${games.length} games`, () => { isShowingAll = true; draw(); }, 'wide') : null,
+        button('Bring in a game', () => open(importScreen())),
         h('section', { class: 'habit' }, h('h3', {}, 'Is your level off?'),
           button('Take the placement test', () => open(placementScreen('Progress')))),
-        h('section', { class: 'habit' }, choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); })),
-        h('section', { class: 'habit' }, battleChoice()),
         install.progressPart(() => open(progressScreen())),
         h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, 'Your games are only on this device. Clearing browser data erases them.'),
           h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = store.isShared ? 'Nothing changes yet.' : 'This replaces what is on this device.', draw()))),
           message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file),
         h('p', { class: 'offline' }, offline.text()),
         offline.version ? h('p', { class: 'offline' }, `Version ${offline.version.slice(0, 6)}`) : null,
+      ],
+    };
+  }
+
+  // Progress is about the player and their games. What changes how the app behaves is here.
+  function settingsScreen() {
+    return {
+      tab: 'progress', plain: true, view: () => ({ pos: new Position() }),
+      panel: () => [
+        h('h2', {}, 'Settings'),
+        playChoices((value) => { store.data.coach = value; store.save(); draw(); }),
+        h('section', { class: 'habit' }, choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); })),
+        actions(button('Back to progress', () => open(progressScreen()), 'main wide')),
       ],
     };
   }
