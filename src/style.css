@@ -154,8 +154,10 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
 .loss .btn{min-height:34px;padding:2px 10px;margin-left:2px}
 .tally{grid-template-columns:minmax(0,1fr) 50px 14px;column-gap:4px}.tally .row{grid-column:1}.tally>:is(b,.icon){grid-row:1/span 2;align-self:center}.tally>b{grid-column:2;justify-self:start;margin-left:4px;line-height:1.15;text-align:left}
 .tally .taker{flex:none;width:18px;height:18px;margin-right:4px}.tally .taker svg{margin:0}
-/* The narrowest phones have no room for the arrow. The words are still a button. */
-@media(max-width:359px){.tally{grid-template-columns:minmax(0,1fr) 46px;padding-left:0}.tally>.icon{display:none}.focus header{gap:4px}.tally .set{padding:0 4px 0 3px}.tally .taker{margin-right:1px}}
+/* Late in a game a phone runs out of room here. fit() in captured.js gives up one thing after the other: the arrow, the name of the
+   move (the words below have it too), and at last the faces. Never the words about who is ahead, and never a piece. */
+header[data-room~=arrow] .tally{grid-template-columns:minmax(0,1fr) 46px;padding-left:0}header[data-room~=arrow] .tally>.icon{display:none}header[data-room~=arrow] .set{padding:0 4px 0 3px}header[data-room~=arrow] .taker{margin-right:1px}
+header[data-room~=where] .where{display:none}header[data-room~=faces]{gap:4px}header[data-room~=faces] .taker{display:none}
 .tally svg{width:18px;height:18px;padding:0;margin-left:-2px}.tally>b{font-size:13px;color:var(--ink)}.tally>.icon{grid-column:3;width:14px;height:14px;margin:0}
 /* No empty box while the first piece is still on its way. */
 .tally.waiting .set:not(:has(i:not(.new))){visibility:hidden}

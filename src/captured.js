@@ -26,6 +26,7 @@ export function capturedWords(positions, side) {
   return [took('You', yours), took('They', theirs), leadWords(lead)].filter(Boolean).join(' ');
 }
 
+const NARROWEST = 7; // pixels a piece needs beside the next one to be told apart
 const MANY = 6; // from here on, pieces of one kind share a picture with a number
 
 // A small row for the top of the screen. A tap says how the game stands, in words.
@@ -34,6 +35,7 @@ export class CapturedRow {
   constructor(onTap) {
     this.note = h('p', { class: 'tally-note', role: 'status', hidden: true });
     this.el = h('button', { type: 'button', class: 'tally', hidden: true, onclick: () => { this.note.hidden = !this.note.hidden; if (!this.note.hidden) { onTap(); this.look(); } } });
+    addEventListener('resize', () => this.fit());
     addEventListener('pointerdown', (e) => { if (!this.el.contains(e.target)) this.note.hidden = true; }, true);
   }
 
@@ -42,6 +44,15 @@ export class CapturedRow {
   wait(isWaiting) { this.el.classList.toggle('waiting', isWaiting); }
   land() {
     if (!reducedMotion()) this.slot()?.animate([{ transform: 'scale(2.1)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
+  }
+
+  // Makes room for every piece and the words. style.css says what each step gives up.
+  fit() {
+    const header = this.el.closest('header');
+    if (!header) return;
+    const isFitting = () => [this.el, ...this.el.querySelectorAll('.set')].every((el) => el.scrollWidth <= el.clientWidth + 1) && [...this.el.querySelectorAll('i')].every((el) => el.offsetWidth >= NARROWEST);
+    delete header.dataset.room;
+    if (!this.el.hidden) for (const step of ['arrow', 'where', 'faces']) { if (isFitting()) break; header.dataset.room = `${header.dataset.room ?? ''} ${step}`; }
   }
 
   // Asks for what the pieces alone don't tell, once for each position and only while someone is reading.
@@ -63,7 +74,7 @@ export class CapturedRow {
   show(positions, side, { sight = null, faces = {} } = {}) {
     const sum = positions && capturedSoFar(positions, side), isEmpty = !sum || !sum.yours.length && !sum.theirs.length && !sum.lead;
     this.el.hidden = isEmpty;
-    if (isEmpty) { this.note.hidden = true; return; }
+    if (isEmpty) { this.note.hidden = true; this.fit(); return; }
     const newest = lastCapture(positions.at(-1))?.piece ?? 0, pos = positions.at(-1), row = (list, color, face) => {
       const isMany = list.length >= MANY, shown = isMany ? [...new Set(list)] : list;
       const pieces = shown.flatMap((type, i) => {
@@ -81,7 +92,7 @@ export class CapturedRow {
     if (key !== this.key) this.more = this.asked = null;
     Object.assign(this, { key, sight, stands: standing(pos, side), count: leadWords(sum.lead) });
     this.el.setAttribute('aria-label', `How the game stands: ${this.stands.title}. ${capturedWords(positions, side)}`);
-    this.write();
+    this.write(); this.fit();
     if (!this.note.hidden) this.look();
   }
 }

@@ -144,7 +144,7 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 
 ## How the game stands
 
-- Beside the taken pieces stands "You're ahead", "You're behind" or "Even", never a number: a number doesn't say whose lead it is. Each row starts with the face of whoever took those pieces, as on the timeline. The words keep one width, so the rows stay where they are. Points are only named after a tap.
+- Beside the taken pieces stands "You're ahead", "You're behind" or "Even", never a number: a number doesn't say whose lead it is. Each row starts with the face of whoever took those pieces, as on the timeline. The words keep one width, so the rows stay where they are. Points are only named after a tap. Late in a game a phone gives up the arrow first, then the name of the move, then the faces, never the words or a piece.
 - A tap on the taken pieces says who has more, and when it matters, whether it is a draw, close to one, or why the game goes on (`src/standing.js`). The same words are at the top of More. They never open by themselves, and nothing moves for them.
 - They come from the pieces and the rules, so looking is not help and every coach setting has them, also Silent. They never name a move.
 - Only on **Holds your hand** does the coach add what the engine sees, and only where the count tells the wrong story (`judgeCount` in `src/judge.js`). Then the game doesn't count, like any game with that help.
