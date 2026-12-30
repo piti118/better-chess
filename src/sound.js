@@ -2,7 +2,7 @@
 import { CLIPS } from './sound-clips.js';
 import { WOOD_SOUNDS, barFor } from './wood-sounds.js';
 
-const MIN_GAP = 0.07; // seconds; keeps fast scrubbing from turning into noise
+const MIN_GAP_MS = 70; // keeps fast scrubbing from turning into noise
 
 // The sounds of the Classic look. Each note: [start in seconds, frequency, length, loudness, wave, frequency it slides to].
 const TUNES = {
@@ -38,7 +38,7 @@ const TAPE_RATE = 44100, TAPE_CLICK = 0.25; // the recordings open with a click,
 const LATE_MS = 400; // a sound that had to wait for the context is still welcome this much later
 export class Sound {
   // `sounds` gives the set to play from, so it can change with the look. `clock` is in milliseconds.
-  constructor(isOn, sounds, clock = () => performance.now()) { Object.assign(this, { isOn, sounds, clock, context: null, last: -1, waiting: null, checked: null, tape: null, lastPick: null }); }
+  constructor(isOn, sounds, clock = () => performance.now()) { Object.assign(this, { isOn, sounds, clock, context: null, last: -Infinity, waiting: null, checked: null, tape: null, lastPick: null }); }
 
   // Reads the recordings, base64 text of an audio file, ahead of the first tap. What is read outlives the context.
   async load(text) {
@@ -73,7 +73,7 @@ export class Sound {
   }
   drop() {
     this.context.close?.().catch(() => {});
-    Object.assign(this, { context: null, last: -1, checked: null });
+    Object.assign(this, { context: null, last: -Infinity, checked: null });
   }
 
   // Audio that sleeps while nobody is looking comes back more reliably than audio that is cut off (WebKit bug 276687).
@@ -93,8 +93,8 @@ export class Sound {
     if (!context || !this.isOn()) return;
     if (context.state !== 'running') { this.waiting = { name, at: this.clock() }; return; }
     const now = context.currentTime, { notes = [], knocks = [], brushes = [] } = this.sounds()[name];
-    if (knocks.length && now - this.last < MIN_GAP) return;
-    this.last = now;
+    if (knocks.length && this.clock() - this.last < MIN_GAP_MS) return; // not the audio clock, which can lag on a busy phone
+    this.last = this.clock();
     if (this.tape && WOOD_SOUNDS[name]) { for (const [at, what, loud, speed] of WOOD_SOUNDS[name]) this.clip(now + at, what, loud, speed); return; }
     for (const [at, pitch, loud] of knocks) this.knock(now + at, pitch, loud);
     for (const [at, pitch, length, loud, wave, endPitch] of notes) this.tone(now + at, pitch, length, loud, wave, endPitch);
