@@ -82,6 +82,9 @@ People who share a device each pick one of Pon's friends (`src/player-faces.js`)
 
 - Drawn on few frames: `steps()`, not smooth easing.
 - An ordinary move gets four short speed lines, for less than half a second.
+- Small touches (`src/touches.js`) say what a hand would feel. A picked piece lifts, and one that lands sets down with a puff of dust. A capture throws a few chips in the color of the taken piece. A piece that may not go there shakes its head, and one dropped in the wrong place glides back. They take under half a second, never hold anyone up, and move nothing else.
+- Little stars mean "well done": only for a great or brilliant move, and for a right answer in a lesson or puzzle. The coach's mark pops onto the board.
+- A level that went up counts to its new number, with a handful of confetti for a new best. One that went down stays quiet.
 - A check and a brilliant move get one burst.
 - Checkmate gets the splash page, about 3 seconds. A tap skips it.
 - Castling, a promotion, en passant and a lost queen get a scene of about 2 seconds, only in a game that is being played. When castling, the row with the king and the rook stays in view, because the point is that both move. A lost queen spins off into the sky until only a twinkle is left. When a pawn takes her on the last row, its own crown follows in the same scene. Any other promotion has a shorter scene, enjoyed by whoever promotes; when that side does it again in the same game, only the change itself is shown. En passant plays the reason as well: the pawn runs two squares past the other one and is caught on the square it skipped, and the words beside the board say the rule. An even trade is an ordinary capture with a burst.

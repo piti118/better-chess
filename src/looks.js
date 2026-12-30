@@ -29,7 +29,14 @@ export const hasCharacters = () => Boolean(current().hasCharacters);
 // kind: mate, castle, queen, promotion or passing.
 export const playScene = (kind, options) => new (current().scenes[kind])(options);
 export const lookSounds = () => current().sounds;
-export const slideIn = (board, svg, m) => { if (!reducedMotion()) current().slide(board, svg, m); };
+// The square comes to the front on the way, or the squares drawn after it would hide the piece.
+export function slideIn(board, svg, m) {
+  if (reducedMotion()) return;
+  current().slide(board, svg, m);
+  const { classList } = svg.parentElement;
+  classList.add('sliding');
+  Promise.allSettled(svg.getAnimations().map((x) => x.finished)).then(() => classList.remove('sliding'));
+}
 // A close-up of the rival, for looks that have one.
 export const playCutIn = (board, face, q) => { if (!reducedMotion()) current().cutIn?.(board, face, q); };
 export const playAccent = (board, kind, q) => accent(board, kind, q, current().accent);

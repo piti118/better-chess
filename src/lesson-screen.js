@@ -1,6 +1,7 @@
 // The screens of the first lesson. The steps and their rules are in lesson.js.
 import { h, button, tool } from './dom.js';
 import { lettered } from './coachbox.js';
+import { shakeHead, twinkle, BACK_MS } from './touches.js';
 import { Position, moveFrom, moveTo, squareName } from './chess.js';
 import { STEPS, PARTS, LessonTask } from './lesson.js';
 
@@ -55,6 +56,7 @@ export function lessonScreens({ store, board, sound, open, draw, isOpen, say, ac
         if (!why) return;
         clear(); ({ text, squares: marks, arrows } = why);
         board.selected = from; say(text); draw(me);
+        if (from >= 0) shakeHead(board.squares.get(from).firstElementChild, isTap ? 0 : BACK_MS);
       },
     };
     function play(m) {
@@ -70,7 +72,7 @@ export function lessonScreens({ store, board, sound, open, draw, isOpen, say, ac
       stage = { done: 'right', wrong: 'wrong' }[state] ?? 'try';
       if (state === 'reply') text = GO_ON;
       if (state === 'wrong') { ({ text } = result); sound.play('wrong'); }
-      if (state === 'done' && !isMated()) sound.play('right'); // a checkmate has its own scene
+      if (state === 'done' && !isMated()) { sound.play('right'); if (task.last) twinkle(board, moveTo(task.last)); } // a checkmate has its own scene
       if (state !== 'more') say(state === 'done' ? `Yes! ${step().done}` : text);
       draw(me);
     }

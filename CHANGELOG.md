@@ -2,6 +2,12 @@
 
 The app shows this list under Progress, so it is written for players. How to add a line is in [DESIGN.md](DESIGN.md#whats-new).
 
+## 2026-12-30
+
+- Pieces lift, land and glide, and you can see them all the way.
+- A few sparkles for great moves and right answers.
+- Your level counts up when it rises, with confetti for a new best.
+
 ## 2026-12-29
 
 - "Play it out" always shows the coach's idea on the board, in one tap.
