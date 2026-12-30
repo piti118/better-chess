@@ -6,6 +6,7 @@ import { DEFAULT_LOOK, LOOK_NAMES, cleanData, emptyData } from '../src/store.js'
 import { drawFace, moodOf } from '../src/cast.js';
 import { MOODS } from '../src/expressions.js';
 import { drawFriend, drawYou, pickFriend } from '../src/friends.js';
+import { MOMENTS } from '../src/friend-moments.js';
 import { FACE_NAMES } from '../src/player-faces.js';
 import { VERDICTS } from '../src/coach.js';
 
@@ -35,12 +36,16 @@ test('every friend shows every feeling, and none of them looks like another', ()
   }
 });
 
-test('every friend castles in a way of its own, and Pon wears sunglasses', () => {
-  for (const face of FRIEND_NAMES) {
-    assert.doesNotMatch(drawFriend(face, 'castled'), /undefined|NaN|null/, face);
-    assert.ok(!MOODS.some((mood) => drawFriend(face, mood) === drawFriend(face, 'castled')), face);
+test('every friend has a way of its own in every big scene', () => {
+  for (const moment of ['castled', ...Object.keys(MOMENTS)]) {
+    if (moment !== 'castled') assert.deepEqual(Object.keys(MOMENTS[moment]).sort(), [...FACE_NAMES].sort());
+    for (const face of FACE_NAMES) {
+      pickFriend(face); const picture = drawYou(moment);
+      assert.doesNotMatch(picture, /undefined|NaN|null/, `${face} ${moment}`);
+      if (face !== 'pon' || moment !== 'castled') assert.ok(!MOODS.some((mood) => drawYou(mood) === picture), `${face} ${moment}`);
+    }
   }
-  pickFriend('pon'); assert.equal(drawYou('castled'), drawFace('cool'));
+  pickFriend('pon'); assert.equal(drawYou('castled'), drawFace('cool')); // his sunglasses
 });
 
 test('the player is the friend they picked, and Pon without a pick', () => {

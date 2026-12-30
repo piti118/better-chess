@@ -11,8 +11,8 @@ const FRAMES = 'steps(14)', RANK = 100;
 const pop = (el, delay = 0) => el.animate([{ transform: 'scale(.3)' }, { transform: 'scale(1.12)', offset: 0.6 }, { transform: 'none' }], { duration: 240, delay, easing: 'steps(5)', fill: 'backwards' });
 
 // A character on the page. `side` is left or right, `size` the height in percent of the board.
-function hero(layer, picture, side, size, floor = 0) {
-  const el = h('div', { class: 'hero mini', style: `${side}:3%;bottom:${floor}%;height:${size}%` });
+function hero(layer, picture, side, size, floor = 0, margin = 3) {
+  const el = h('div', { class: 'hero mini', style: `${side}:${margin}%;bottom:${floor}%;height:${size}%` });
   el.innerHTML = picture;
   layer.append(el); pop(el);
   return el;
@@ -25,7 +25,7 @@ function shout(layer, lines, top) {
 }
 
 // The same, clear of the square at height `y` that the page leaves open.
-const shoutBeside = (layer, y, lines) => shout(layer, lines, y < 300 ? Math.min(60, Math.max(46, (y + OPENING) / 8 + 16)) : Math.min(32, (y - OPENING) / 8 - 14));
+const shoutBeside = (layer, y, lines) => shout(layer, lines, y < 300 ? Math.min(60, Math.max(38, (y + OPENING) / 8 + 16)) : Math.min(32, (y - OPENING) / 8 - 14));
 const helloWords = (type, isMine) => (isMine ? ['HELLO,', `${PROMOTED[type]}!!`] : ['THEIR', `${PROMOTED[type]}…`]);
 
 // The page covers all but the row the king and the rook are on, so both moves stay easy to follow.
@@ -74,13 +74,13 @@ export class ComicQueen extends QueenScene {
     this.keep(shake(this.board, 11));
     splashPage(this.layer, x, y); popBurst(this.layer, [x, y], 78, 185, 400);
     this.side = x < 400 ? 'right' : 'left';
-    this.hero = hero(this.layer, this.face('shock', 'stunned'), this.side, 44);
+    this.hero = hero(this.layer, this.face('shock', 'stunned'), this.side, 40, 0, 9); // room to wave
   }
 
   face(mine, theirs) { return this.isMine ? drawRival(this.form, theirs) : drawYou(mine); }
 
   word() {
-    this.hero.innerHTML = this.face('teary', 'teary'); pop(this.hero);
+    this.hero.innerHTML = this.face('farewell', 'teary'); pop(this.hero);
     shoutBeside(this.layer, this.board.center(this.square)[1], ['BYE-BYE,', this.isMine ? 'QUEEN!!' : 'QUEEN…']);
   }
 
@@ -109,7 +109,7 @@ export class ComicPromotion extends PromotionScene {
     const { board, layer, square } = this;
     this.keep(shake(board, 8)); popBurst(layer, board.center(square), 70, 150, 500);
     if (this.isAgain) return;
-    this.hero.innerHTML = this.face('win', 'gloat'); pop(this.hero);
+    this.hero.innerHTML = this.face('promoted', 'gloat'); pop(this.hero);
     shoutBeside(layer, board.center(square)[1], helloWords(type, this.isMine));
   }
 }
@@ -127,7 +127,7 @@ export class ComicPassing extends PassingScene {
     layer.append(el);
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'steps(2)' });
     this.isHigh = y < 400;
-    this.hero = hero(layer, this.face('side'), x < 400 ? 'right' : 'left', this.isHigh ? 35 : 36, this.isHigh ? 18 : 0);
+    this.hero = hero(layer, this.face('side'), x < 400 ? 'right' : 'left', this.isHigh ? 35 : 36, this.isHigh ? 18 : 0, 6); // room for what gets caught
   }
 
   // The dashed arrow over two squares stays, because it is the reason for what comes next.
@@ -142,7 +142,7 @@ export class ComicPassing extends PassingScene {
     const { board, layer } = this;
     this.keep(shake(board, 11)); popBurst(layer, board.center(this.skipped), 62, 140, 420);
     layer.querySelector('.word')?.remove();
-    this.say(this.isMine ? 'win' : 'gloat', ['EN', 'PASSANT!']);
+    this.say(this.isMine ? 'snatched' : 'gloat', ['EN', 'PASSANT!']);
   }
 
   say(mood, lines) {
