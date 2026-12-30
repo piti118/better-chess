@@ -26,6 +26,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/news.js      # the list of what is new, and the dot that goes away once it was seen
     node tools/check-news.js    # before a release: does CHANGELOG.md say what is new?
     node tests/e2e/taken.js     # taken pieces fly to the pile, and the last one can be seen again
+    node tests/e2e/standing.js  # a tap on the taken pieces says how the game stands, moves nothing and costs nothing
     node tests/e2e/touches.js   # the small touches show, leave nothing behind and hold nobody up
 
 ## How it fits together
@@ -53,6 +54,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/endings.js` | Won endings to practice, and which one is next |
 | `src/rules.js` | Why a move is not allowed: castling, checks and pins |
 | `src/captured.js` | The pieces each side has taken, and the lead |
+| `src/standing.js` | How the game stands in plain words, and what the draw rules mean for it, from the pieces and the rules alone |
 | `src/drama.js` | The checkmate, castling and queen scenes and small accents, as a layer over the board that can be removed at any moment |
 | `src/looks.js` | The looks the app can wear. The rules are in [DESIGN.md](DESIGN.md) |
 | `src/comic-scene.js`, `src/comic-moments.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js`, `src/draw.js` | The comic look: big moments, everything else, its color sets, Pon the coach, and helpers for drawing the characters |

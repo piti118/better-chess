@@ -847,10 +847,10 @@ export function explainStanding(pos, side, score) {
     const reason = kingReason(pos, side, 'your');
     return { state: 'behind', text: reason ? `Your pieces are worth the same as theirs, but ${reason}` : 'Your opponent looks a little better here, but not because of pieces. They need strong moves to make it count.', goal: 'Check what your opponent threatens before each move.', fragile: !reason };
   }
-  return { state: 'even', text: lead === 0 ? 'The game is about even, and both sides have pieces worth the same.' : lead > 0 ? `You have ${extra}, but their pieces stand on better squares, and that makes up for it.` : `Your opponent has ${missing}, but your pieces stand on better squares, and that makes up for it.`, goal: 'Bring every piece into play and keep them protected.' };
+  return { state: 'even', text: lead === 0 ? 'The game is about even, and both sides have pieces worth the same.' : lead > 0 ? `You have ${extra}, but that alone doesn't decide it. The game is still about even.` : `Your opponent has ${missing}, but that alone doesn't decide it. The game is still about even.`, goal: 'Bring every piece into play and keep them protected.' };
 }
 
-function countPieces(pos, side) {
+export function countPieces(pos, side) {
   const count = [0, 0, 0, 0, 0, 0, 0];
   for (const s of ALL_SQUARES) if (pos.board[s] && colorAt(pos, s) === side) count[typeAt(pos, s)]++;
   return count;
@@ -938,9 +938,3 @@ export function explainEnd(pos, side) {
   return { title: isMe ? 'Checkmate, you lost' : 'Checkmate, you won!', text: text.join(' '), covered, checkers, king };
 }
 const countOthers = (pos, side) => ALL_SQUARES.filter((s) => pos.board[s] && colorAt(pos, s) === side && typeAt(pos, s) !== KING).length;
-
-export function materialText(pos, side) {
-  const lead = balance(pos, side), extra = listDifference(countPieces(pos, side), countPieces(pos, side ^ 1)), missing = listDifference(countPieces(pos, side ^ 1), countPieces(pos, side));
-  if (lead === 0) return 'Both sides have pieces worth the same.';
-  return lead > 0 ? `You have ${extra}${missing ? ` for ${missing}` : ''}.` : `They have ${missing}${extra ? ` for ${extra}` : ''}.`;
-}

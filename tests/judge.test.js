@@ -237,7 +237,7 @@ test('says so when a checkmate it announced got away, and only then', () => {
 });
 
 test('the coach uses no words that need a chess book', () => {
-  const source = readFileSync(new URL('../src/coach.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/judge.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/coach.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/judge.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/standing.js', import.meta.url), 'utf8');
   const said = source.split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n').match(/'[^'\n]*'|`[^`\n]*`/g).filter((x) => / [a-z]+ /.test(x));
   for (const words of said) assert.doesNotMatch(words, /by force|\bforce(s|d)?\b|\bmaterial\b|the engine|initiative|\btempo|\bactivity\b|back-rank|exchange\b/i);
 });

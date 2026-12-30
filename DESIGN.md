@@ -140,6 +140,13 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - A second estimate, never shown, finds a fair opponent for these games (`updateHelped` in `src/player.js`). It moves along when the level changes, and starts over after a new placement test.
 - Say so in one short line where people wonder: at the setup, at the end of the game and under Progress. Every third such game suggests one that counts, without pushing.
 
+## How the game stands
+
+- A tap on the taken pieces says who has more, and when it matters, whether it is a draw, close to one, or why the game goes on (`src/standing.js`). The same words are at the top of More. They never open by themselves, and nothing moves for them.
+- They come from the pieces and the rules, so looking is not help and every coach setting has them, also Silent. They never name a move.
+- Only on **Holds your hand** does the coach add what the engine sees, and only where the count tells the wrong story (`judgeCount` in `src/judge.js`). Then the game doesn't count, like any game with that help.
+- "Hard to win" and "almost never enough" are as far as it goes. Without a proof it never says that a game is won or drawn.
+
 ## Finding your way
 
 - Whatever opens on top of the walk-through (a line that plays, trying a move, finishing a position) has **Back to review** at the left end of the bottom row, always in the same place and the same size.

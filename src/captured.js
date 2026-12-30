@@ -1,9 +1,10 @@
 // The pieces each side has taken, and who is ahead by how much. It follows whatever position is on the board.
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 import { PAWN, QUEEN, lastCapture } from './chess.js';
 import { pieceSvg } from './pieces.js';
 import { reducedMotion } from './drama.js';
-import { countMaterial, materialText, listPieces } from './coach.js';
+import { countMaterial, listPieces } from './coach.js';
+import { standing } from './standing.js';
 
 // What each side has taken in the moves these positions remember: two lists of piece types, the biggest first.
 // The lead comes from the pieces on the board now, so a pawn that became a queen counts as a queen.
@@ -14,21 +15,23 @@ export function capturedSoFar(positions, side) {
   return { yours: taken[side], theirs: taken[side ^ 1], lead: total[side] - total[side ^ 1] };
 }
 
+const leadWords = (lead) => (lead ? `+${Math.abs(lead)} only counts pieces: a pawn is 1, a knight or bishop 3, a rook 5, a queen 9.` : '');
+
+// The whole row in words, for someone who can't see it.
 export function capturedWords(positions, side) {
   const { yours, theirs, lead } = capturedSoFar(positions, side), counts = (list) => Array.from({ length: QUEEN + 1 }, (_, t) => list.filter((x) => x === t).length);
   const took = (who, list) => (list.length ? `${who} took ${listPieces(counts(list))}.` : `${who} took nothing yet.`);
-  return [materialText(positions.at(-1), side), took('You', yours), took('They', theirs),
-    lead ? `+${Math.abs(lead)} is the size of the lead: a pawn counts 1, a knight or bishop 3, a rook 5, a queen 9.` : null].filter(Boolean).join(' ');
+  return [took('You', yours), took('They', theirs), leadWords(lead)].filter(Boolean).join(' ');
 }
 
 const MANY = 6; // from here on, pieces of one kind share a picture with a number
 
-// A small row for the top of the screen. A tap says the same in words.
+// A small row for the top of the screen. A tap says how the game stands, in words.
 export class CapturedRow {
   // onTap: runs when the words open.
   constructor(onTap) {
     this.note = h('p', { class: 'tally-note', role: 'status', hidden: true });
-    this.el = h('button', { type: 'button', class: 'tally', hidden: true, onclick: () => { this.note.hidden = !this.note.hidden; if (!this.note.hidden) onTap(); } });
+    this.el = h('button', { type: 'button', class: 'tally', hidden: true, onclick: () => { this.note.hidden = !this.note.hidden; if (!this.note.hidden) { onTap(); this.look(); } } });
     addEventListener('pointerdown', (e) => { if (!this.el.contains(e.target)) this.note.hidden = true; }, true);
   }
 
@@ -39,12 +42,26 @@ export class CapturedRow {
     if (!reducedMotion()) this.slot()?.animate([{ transform: 'scale(2.1)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
   }
 
-  // `positions` is null where there is no game to follow.
-  show(positions, side) {
+  // Asks for what the pieces alone don't tell, once for each position and only while someone is reading.
+  async look() {
+    const { key, sight } = this;
+    if (!sight || this.asked === key) return;
+    this.asked = key;
+    const more = await sight();
+    if (this.key !== key || !more) return;
+    this.more = more; this.write();
+  }
+  write() {
+    const { title, text } = this.stands, { more } = this;
+    this.note.replaceChildren(h('strong', {}, more?.title ?? title), h('p', {}, more?.title ? more.text : [text, more?.text].filter(Boolean).join(' ')), this.count ? h('p', { class: 'quiet' }, this.count) : '');
+  }
+
+  // `positions` is null where there is no game to follow. `sight` resolves to what the coach adds, or null.
+  show(positions, side, sight = null) {
     const sum = positions && capturedSoFar(positions, side), isEmpty = !sum || !sum.yours.length && !sum.theirs.length && !sum.lead;
     this.el.hidden = isEmpty;
     if (isEmpty) { this.note.hidden = true; return; }
-    const newest = lastCapture(positions.at(-1))?.piece ?? 0, words = capturedWords(positions, side), row = (list, color, lead) => {
+    const newest = lastCapture(positions.at(-1))?.piece ?? 0, pos = positions.at(-1), row = (list, color, lead) => {
       const isMany = list.length >= MANY, shown = isMany ? [...new Set(list)] : list;
       const pieces = shown.flatMap((type, i) => {
         const isNew = (type | color << 3) === newest && type !== shown[i + 1], el = h('i', { class: `${type === PAWN && shown[i - 1] === PAWN ? 'again' : ''} ${isNew ? 'new' : ''}` }), count = list.filter((x) => x === type).length;
@@ -53,8 +70,12 @@ export class CapturedRow {
       });
       return !pieces.length && lead <= 0 ? null : h('span', { class: 'row' }, pieces.length ? h('span', { class: 'set' }, pieces) : null, lead > 0 ? h('b', {}, `+${lead}`) : null);
     };
-    this.el.replaceChildren(...[row(sum.theirs, side, -sum.lead), row(sum.yours, side ^ 1, sum.lead)].filter(Boolean));
-    this.el.setAttribute('aria-label', `Pieces taken. ${words}`);
-    this.note.textContent = words;
+    this.el.replaceChildren(...[row(sum.theirs, side, -sum.lead), row(sum.yours, side ^ 1, sum.lead)].filter(Boolean), icon('down'));
+    const key = `${side} ${pos.fen()} ${Boolean(sight)}`;
+    if (key !== this.key) this.more = this.asked = null;
+    Object.assign(this, { key, sight, stands: standing(pos, side), count: leadWords(sum.lead) });
+    this.el.setAttribute('aria-label', `How the game stands: ${this.stands.title}. ${capturedWords(positions, side)}`);
+    this.write();
+    if (!this.note.hidden) this.look();
   }
 }

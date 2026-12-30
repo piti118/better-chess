@@ -1,8 +1,10 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { NAMES, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { NAMES, countMaterial, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
+import { winChance } from './player.js';
+import { standing } from './standing.js';
 import { isStalemating } from './mate.js';
 
 export const isBad = (judgement) => ['slip', 'missed', 'mistake', 'blunder'].includes(judgement?.verdict);
@@ -129,6 +131,18 @@ export function judgeChance(pos, { pv }) {
 export function judgeStanding(pos, side, { score, pv }) {
   const standing = explainStanding(pos, side, pos.turn === side ? score : -score), isMate = mateIn(score) !== 0 && pv.length > 0;
   return { ...standing, proofs: isMate ? [{ label: 'The checkmate', title: 'The way to checkmate', kind: standing.state === 'winning' ? 'best' : 'bad', moves: pv }] : [] };
+}
+
+// What counting the pieces leaves out, or null when the count tells enough. `view` is the engine's look at `pos`.
+// It says that something is there and never what, because finding it is the player's part.
+const REAL_LEAD = 3;
+export function judgeCount(pos, side, { score }) {
+  const mine = pos.turn === side ? score : -score, mate = mateIn(mine), chance = winChance(mine), total = countMaterial(pos), lead = total[side] - total[side ^ 1];
+  if (mate) return { title: 'A checkmate is close', text: mate > 0 ? "You can checkmate them from here, and they can't stop it." : 'They can checkmate you from here.' };
+  if (lead >= 0 && chance <= 35) return { text: "But pieces aren't everything: right now, they are better." };
+  if (lead <= 0 && chance >= 65) return { text: "But pieces aren't everything: right now, you are better." };
+  if (Math.abs(lead) >= REAL_LEAD && chance > 35 && chance < 65 && !standing(pos, side).isHard) return { text: 'But it is closer than the pieces show.' };
+  return null;
 }
 
 // A few words for a move that swung the game, or null when nothing on the board shows what it was about.

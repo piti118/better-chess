@@ -17,12 +17,13 @@ import { Cast, drawFace, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
-import { judgeWithCare, judgeChance, judgeStanding, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
+import { judgeWithCare, judgeChance, judgeStanding, judgeCount, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { judgeGame, lookAgain, pickHighlights, chanceAfter, sansOf } from './review.js';
 import { writeGameLog } from './gamelog.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
-import { hintsFor, describeMove, trimLine, materialText, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
+import { hintsFor, describeMove, trimLine, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
 import { realDangers } from './danger.js';
+import { standing } from './standing.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, updateHelped, moveHelped, matchedPlayer, opponentRating, skillForRating } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
@@ -217,7 +218,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     if (rule) view = { ...view, marks: rule.squares.map(squareName), arrows: rule.arrows.map(attack) };
     else if (isChecked) view = { ...view, arrows: [...checkArrows(view.pos).map(attack), ...(view.arrows ?? [])] };
     board.set(view);
-    captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side);
+    captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, screen.sight);
     drawWords(rule);
     if (sheet.open && isMoreOpen) fill(more, screen.more());
   }
@@ -576,6 +577,9 @@ export function startApp({ root, workerSource, news, offline, installer }) {
         const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && hasRemark());
         return { rival: both.rival, coach: isOver ? both.coach : warning || isWarning() ? { mood: 'gulp', power: 2 } : check || hint >= 0 ? { mood: 'think' } : isTalking ? { mood: moodOf(note.review.verdict) } : both.coach };
       },
+      // What counting the pieces leaves out, for a player whose hand the coach holds. On the other settings a look at the
+      // lead stays with the pieces and the rules, so that it never costs a game that counts.
+      get sight() { return store.data.coach === 'full' && !isOver && !looking ? lookBeyond : null; },
       // The rival talks while it is his turn and right after he took something. The coach's words always go first.
       rivalSays: () => {
         const isCoachBusy = isOver || isWarning() || answer || warning || looking || check || hint >= 0 || hasRemark() || rareNote() || lessonTip();
@@ -605,7 +609,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       ]),
       more: () => [
         note ? coachBox(note.review, told()) : null,
-        h('section', {}, last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, materialLine(pos, game.side),
+        h('section', {}, last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, standingLine(pos, game.side),
           h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${NOT_COUNTED}` : ''}`)),
         game.moves.length ? moveList(game) : null,
         coachChoice((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; dangers = []; draw(me); lookForDanger(); }),
@@ -618,6 +622,13 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       button('Resign', () => askResign(me), 'wide'), button('Keep playing', () => sheet.close(), 'wide')];
     // The coach helped here, so the game says nothing about what the player can do alone, whatever they pick later.
     function holdHand() { if (!game.isGuided) { game.isGuided = true; store.save(); } }
+    async function lookBeyond() {
+      const at = pos.clone(), moves = [...game.moves], ask = async (isLong) => judgeCount(at, game.side, await analyze(game.startFen, moves, true, isLong));
+      const found = await ask(false) && await ask(true); // like any criticism, it needs a second, longer look
+      if (!found || !isOpen(me) || game.moves.length !== moves.length || store.data.coach !== 'full') return null;
+      holdHand();
+      return found;
+    }
     const isNew = ({ key }) => toldAt.get(key) === pos.ply;
     // Is the coach pointing at a danger right now? Something the player asked for goes first.
     const isWarning = () => dangers.length > 0 && isNew(dangers[0]) && !isOver && !thinking && !answer && !warning && !looking && !check && hint < 0;
@@ -860,7 +871,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     return me;
   }
 
-  const materialLine = (pos, side) => h('p', { class: 'material' }, materialText(pos, side));
+  const standingLine = (pos, side) => { const { title, text } = standing(pos, side); return h('p', { class: 'stands' }, h('strong', {}, `${title}.`), ' ', text); };
 
   function moveList(game, current = -1, pick = null, highlights = []) {
     const kindAt = new Map(highlights.map((x) => [x.ply, x.kind]));
