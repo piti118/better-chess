@@ -143,30 +143,29 @@ function owl({ mood, perk, arms }) {
   };
 }
 
-// Hardly any bunny at all, under ears made of two socks that don't match. One of them never stays up.
+// Hardly any bunny at all, under ears made of a pair of striped socks. One of them never stays up, whatever the clothes peg does.
 function bunny({ mood, perk, arms }) {
-  const rose = '#ffb8d2', deep = '#f0508c', blue = '#2f7de1', isCrying = ['lose', 'teary'].includes(mood), isUp = perk === 'up';
-  const spots = (list) => flat(list.map(([x, y]) => round(x, y, 5.5, 5.5, PAPER)).join(''));
-  const long = mood === 'shock' ? 26 : 0, sock = `M70 98Q52 ${20 - long} 66 ${-2 - long}q14-14 30-2 14 ${24 + long} 10 ${98 + long}z`;
-  const band = (y, w) => `M${62 - w} ${y}q22 7 ${46 + w} -3l0 15q-22 9-${46 + w} 4z`;
-  const striped = tilted(perk === 'down' ? -58 : 0, 88, 94, shape(sock, PAPER) + flat(shape(band(22 - long / 2, 3), deep) + shape(band(50 - long / 4, 0), deep) + shape(band(76, -3), deep)) + line(sock));
-  const dotted = isUp ? shape(`M134 96q-10-70 2-${98 + long} 18-14 32 2 14 40 2 ${98 + long}z`, blue) + spots([[148, 10], [160, 28], [146, 42], [160, 62], [148, 76]])
-    : shape(isCrying ? 'M132 92Q122 34 158 32q44 4 52 62 6 40-8 58-18 10-30-4-2-44-14-58-8 0-8 12z' : 'M132 94Q118 10 156 4q46 0 62 56 8 34 2 50-10 14-28 6-6-14-12-40-6-16-16-16-6 10 0 42z', blue) + spots(isCrying ? [[156, 48], [176, 60], [190, 86], [186, 112], [194, 138], [178, 132]] : [[152, 22], [172, 30], [190, 52], [202, 78], [206, 102], [148, 48]]);
-  const peg = moved(isCrying || isUp ? 0 : 0, isCrying ? 14 : 0, tilted(isUp ? 6 : 14, 152, 82, fine(shape('M142 62l12-2 5 44-14 2zM157 60l12 0-3 45-10 1z', '#eebf7d') + line('M146 78l20-2'))));
+  const rose = '#ffb8d2', deep = '#f0508c', isCrying = ['lose', 'teary'].includes(mood), tip = mood === 'shock' ? -26 : 4;
+  // Each ear is one thick line, drawn from its tip, so both are as wide and have the same stripes, also around a bend.
+  const layer = (d, color, width, more = '') => `<path d="${d}" style="fill:none;stroke:${color};stroke-width:${width};stroke-linecap:round;${more}"/>`;
+  const ear = (d) => layer(d, INK, 41) + layer(d, rose, 31) + layer(d, deep, 31, 'stroke-linecap:butt;stroke-dasharray:9 17;stroke-dashoffset:18');
+  const left = tilted(perk === 'down' ? -58 : 0, 88, 94, ear(`M82 ${tip}Q80 44 90 96`));
+  const right = ear(isCrying ? 'M160 138C190 130 204 112 202 84 200 38 150 34 150 78' : perk === 'up' ? `M158 ${tip}Q160 44 150 96` : 'M203 92C207 62 203 25 177 25 152 25 150 52 150 96');
+  const peg = moved(-2, isCrying ? 4 : 0, tilted(perk === 'up' ? 6 : 10, 152, 82, fine(shape('M142 62l12-2 5 44-14 2zM157 60l12 0-3 45-10 1z', '#eebf7d') + line('M146 78l20-2'))));
   const foot = both(shape('M66 214q-4-22 22-24 30 2 30 22-2 14-28 14t-24-12z', rose) + flat(round(90, 214, 12, 7, PAPER)));
   const limb = { down: both(shape('M86 176q-22 6-22 26 4 10 14 6 10-10 18-14z', rose)), up: both(shape('M84 186q-34-6-46-38 4-14 18-10 10 20 36 28z', rose)), cheeks: both(shape('M76 198q-22-16-12-40 12-10 22 0-2 16 8 26z', rose)) }[arms];
   const teeth = (y) => at(`M112 ${y}h8v12h-8zM120 ${y}h8v12h-8z`, 'teeth');
   return {
     tilt: perk ? 0 : -3, whole: 0.97, place: 'translate(120 134) scale(.8) translate(-120 -134)', wood: CREAM,
     behind: [round(172, 196, 15, 15, PAPER), shape('M92 164h56q26 22 24 48-52 16-104 0-2-26 24-48z', rose), shape('M106 172h28q16 18 12 38-26 8-52 0-4-20 12-38z', PAPER), foot, arms === 'down' ? limb : ''],
-    head: [striped, isCrying ? '' : dotted, shape('M120 72c50 0 76 24 76 60 0 38-28 54-76 54s-76-16-76-54c0-36 26-60 76-60z', rose), shape('M120 92c38 0 58 14 58 40 0 28-22 40-58 40s-58-12-58-40c0-26 20-40 58-40z', CREAM), isCrying ? '' : peg],
+    head: [left, isCrying ? '' : right, shape('M120 72c50 0 76 24 76 60 0 38-28 54-76 54s-76-16-76-54c0-36 26-60 76-60z', rose), shape('M120 92c38 0 58 14 58 40 0 28-22 40-58 40s-58-12-58-40c0-26 20-40 58-40z', CREAM), isCrying ? '' : peg],
     face: {
       calm: `${blush(70, 152)}${gaze(92, 128, 9.5)}${gaze(148, 128, 9.5)}${stroke('M106 148q14 8 28 0')}${teeth(152)}`, proud: `${FEELINGS.proud}${teeth(158)}`, hum: `${blush(70, 152)}${gaze(92, 128, 9.5)}${gaze(148, 128, 9.5)}<circle class="mouth" cx="120" cy="152" r="5"/>`,
       win: `${FEELINGS.win}${at('M112 149h8v10h-8zM120 149h8v10h-8z', 'teeth')}`, spark: `${FEELINGS.spark}${at('M112 151h8v9h-8zM120 151h8v9h-8z', 'teeth')}`,
       lose: `${stroke('M78 124q14 11 28 0M134 124q14 11 28 0')}${stream(92, 130, 44)}${stream(148, 130, 44)}${stroke('M108 160q12-11 24 0')}${teeth(158)}`,
       shock: `${wideEye(92, 128, 24)}${wideEye(148, 128, 24)}${at('M106 158h28v18q-14 8-28 0z', 'mouth')}${teeth(158)}`,
     }[mood],
-    front: isCrying ? [dotted, peg] : [], // the long sock is just right for wiping tears
+    front: isCrying ? [right, peg] : [], // a sock is just right for wiping tears
     over: [shape('M84 172q36 14 72 0l4 12q-40 16-80 0z', deep), arms === 'down' ? '' : limb],
   };
 }

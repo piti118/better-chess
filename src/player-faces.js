@@ -10,7 +10,7 @@ const FACES = {
   frog: { name: 'Blub', story: 'Blub is a frog who can\'t swim. Yet.', back: '#ffe08a' },
   owl: { name: 'Nod', story: 'Nod is an owl who sleeps at night. And all day.', back: '#ffcf9f' },
   bear: { name: 'Knot', story: 'Knot is a very big bear. Somewhere in there.', back: '#c9f0c4' },
-  bunny: { name: 'Peg', story: 'Peg is a bunny with two left socks for ears.', back: '#ffe27a' },
+  bunny: { name: 'Peg', story: 'Peg is a bunny with a pair of socks for ears. One never stays up.', back: '#ffe27a' },
   cat: { name: 'Boxy', story: 'Boxy is a cat. Boxy has a box. Boxy is not coming out.', back: '#ffc4cd' },
   dino: { name: 'Gao', story: 'Gao is a huge dinosaur. Gao says sorry after every roar.', back: '#ffd3ec' },
   robot: { name: 'Clonk', story: 'Clonk is a robot from the kitchen. Dinner is late.', back: '#ffe48a' },
