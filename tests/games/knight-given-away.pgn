@@ -1,0 +1,11 @@
+[Event "Better Chess game log"]
+[White "Opponent"]
+[Black "Player"]
+[Result "0-1"]
+[PlayerSide "Black"]
+[Ended "checkmate"]
+[Coach "marks"]
+[Feel "challenging"]
+[Wrong "9b even trade | 14w win a pawn | 14b win a pawn | 21b missed checkmate"]
+
+1. f4 g6 2. Nc3 f5 3. b4 Nf6 4. Nb5 Nd5 5. e4 fxe4 6. Nd4 Nxf4 7. b5 c6 8. h4 cxb5 9. g4 Nd3+ 10. cxd3 exd3 11. Bxd3 Bg7 12. Nge2 d6 13. Bxb5+ Bd7 14. a4 e5 15. Bxd7+ Kxd7 16. Ng3 exd4 17. Rh3 d3 18. Nh1 Bxa1 19. Rf3 Rf8 20. Rxf8 Qxf8 21. Qc2 Qc8 22. Qxc8+ Kxc8 23. Kf1 Nc6 24. Nf2 Ne5 25. Nh3 Nxg4 26. Ng1 Nh2+ 27. Ke1 h5 28. a5 b6 29. Kf2 Bd4+ 30. Kg2 Bxg1 31. axb6 axb6 32. Kxg1 Nf3+ 33. Kf2 Nxh4 34. Ke3 Ra1 35. Bb2 Rb1 36. Bf6 Rb3 37. Bxh4 d5 38. Be7 b5 39. Kd4 Rb2 40. Kxd5 Rxd2 41. Bf6 b4 42. Bg5 Rd1 43. Bf4 b3 44. Be5 b2 45. Bxb2 d2 46. Bc3 h4 47. Kd6 h3 48. Bxd2 Rxd2+ 49. Ke5 h2 50. Ke4 h1=Q+ 51. Kf4 Qh4+ 52. Kf3 Rd3+ 53. Ke2 Ra3 54. Kf1 Qh2 55. Ke1 Ra1# 0-1

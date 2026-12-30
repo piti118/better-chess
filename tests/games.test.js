@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { checkGame } from '../tools/check-game.js';
 import { parsePgn, Position, START_FEN } from '../src/chess.js';
 import { judgeGame, pickHighlights } from '../src/review.js';
+import { judgeChance } from '../src/judge.js';
 import { writeGameLog } from '../src/gamelog.js';
 
 const folder = new URL('./games/', import.meta.url);
@@ -31,6 +32,22 @@ test('a won game: no slip for taking a piece, and a missed checkmate is a missed
   assert.match(of('5w'), /Your knight attacks that queen, but it gets away by taking your pawn with check\..* leaves it in danger too, but it wins a pawn and attacks their rook on h8\./);
   assert.equal(of('9w'), undefined);
   assert.match(of('12w'), /\[Missed chance\] You missed checkmate\..*You are still ahead, so nothing is lost\./);
+});
+
+test('a lost knight counts more than general advice, which is given once, and the checkmate is always a highlight', async () => {
+  const { remarks } = await checkGame(readFileSync(new URL('knight-given-away.pgn', folder), 'utf8')), of = (name) => remarks.find((said) => said.startsWith(`${name} `));
+  assert.match(of('9b'), /That only swaps the pawns, and your knight is still gone\./);
+  assert.match(of('12b'), / is better: if their bishop takes it then, you answer with \w+ takes knight on d4/);
+  const { remarks: [left] } = await checkGame(readFileSync(new URL('knight-left-behind.pgn', folder), 'utf8'));
+  assert.match(left, /^36b \* .*\[Mistake\] Your knight was already in danger/);
+  assert.equal(remarks.filter((said) => / \* .*A new piece could join in/.test(said)).length, 1);
+  assert.equal(remarks.filter((said) => / \* .*more moves!/.test(said)).length, 1);
+});
+
+test('a chance that needs a long line is not offered', () => {
+  const pos = parsePgn(readFileSync(new URL('knight-given-away.pgn', folder), 'utf8')).moves.slice(0, 23).reduce((at, uci) => { at.make(at.findUci(uci)); return at; }, new Position());
+  const line = (sans) => { const at = pos.clone(); return sans.split(' ').map((san) => { const m = at.legalMoves().find((x) => at.san(x) === san); at.make(m); return m; }); };
+  assert.equal(judgeChance(pos, { score: 135, pv: line('Nc6 Bb2 Qb6 Nxc6 Bxb2 Nxe7 Kxe7') }), null);
 });
 
 test('a copied game reads back as the same game, without a name', () => {

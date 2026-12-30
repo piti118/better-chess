@@ -427,6 +427,19 @@ export function findIdea(pos, line, ownerOfVictim) {
   return twoStep(pos, line, ownerOfVictim);
 }
 
+// Does `line` win something within three moves of `side`, not counting its checks, because those have to be answered?
+// A gain that needs more than that is too far away to ask of a beginner.
+const IN_SIGHT = 3;
+export function comesSoon(pos, line, side) {
+  for (let n = 1, calm = 0; n <= line.length; n++) {
+    const isMine = withMoves(pos, line.slice(0, n), () => pos.turn !== side && !pos.inCheck());
+    if (isMine && ++calm > IN_SIGHT) return false;
+    const { outcome, change } = lineResult(pos, line.slice(0, n), side);
+    if (pos.turn === side && n % 2 && (outcome || change > 0)) return true;
+  }
+  return false;
+}
+
 // The squares where the side that starts `line` takes a piece that stands there now.
 function takenOn(pos, line) {
   const squares = new Set(), moved = new Set();
@@ -545,7 +558,7 @@ function whyNotTakeBack(pos, square, lost) {
   const mine = nameAt(pos, moveFrom(c)), taker = typeAt(pos, square), isEven = POINTS[typeAt(pos, moveFrom(c))] === POINTS[taker];
   return withMoves(pos, [c], () => {
     const x = cheapestCapture(pos, square), theirs = nameAt(pos, moveFrom(x)), isOver = withMoves(pos, [x], () => !capturesOn(pos, square).length);
-    return { line: [c, x], text: `If your ${mine} takes back, their ${theirs} takes ${!isOver ? 'again, and the trades there leave you behind' : `your ${mine}. ${isEven ? `That is an even trade, and your ${lost} is still gone` : `Then you lose a ${mine} for ${aPiece(taker)} as well`}`}.` };
+    return { line: [c, x], text: `If your ${mine} takes back, their ${theirs} takes ${!isOver ? 'again, and the trades there leave you behind' : `your ${mine}. ${isEven ? `That only swaps ${mine === NAMES[taker] ? `the ${mine}s` : `your ${mine} for their ${NAMES[taker]}`}, and your ${lost} is still gone` : `Then you lose a ${mine} for ${aPiece(taker)} as well`}`}.` };
   });
 }
 
@@ -565,11 +578,15 @@ function dodge(pos, m, r) {
   });
 }
 
-// The better move doesn't save that piece either: then say what it does instead. '' when it does save it.
+// The better move doesn't move or protect that piece either: then say why taking it fails, or what the move does instead.
+// '' when it does save it.
 function leavesToo(pos, b, r) {
-  const got = exchangeAfter(pos, b) > 0 ? capturedType(pos, b) : 0, name = capital(describeMove(pos, b)), us = pos.turn;
+  const better = describeMove(pos, b);
+  const got = exchangeAfter(pos, b) > 0 ? capturedType(pos, b) : 0, name = capital(better), us = pos.turn;
   return withMoves(pos, [b], () => {
     if (pos.inCheck() || !pos.legalMoves().includes(r) || exchangeAfter(pos, r) <= 0) return '';
+    const trap = punishTaking(pos, r, { us, gained: 0, isMe: true, start: `${capital(better)} is better: if their ${nameAt(pos, moveFrom(r))} takes it then, ` });
+    if (trap && withMoves(pos, [r], () => capturedType(pos, trap.line[1])) && lineResult(pos, trap.line, us).change > 0) return trap.text;
     const pays = (s) => capturesOn(pos, s).some((m) => moveFrom(m) === moveTo(b) && exchangeAfter(pos, m) > 0);
     const [prey] = withPass(pos, () => pos.attacksFrom(moveTo(b)).filter((s) => pos.board[s] && colorAt(pos, s) !== us && typeAt(pos, s) > PAWN && typeAt(pos, s) !== KING && pays(s))
       .sort((s, t) => POINTS[typeAt(pos, t)] - POINTS[typeAt(pos, s)]));
@@ -627,7 +644,7 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
       ? out('backrank', 'Checkmate on the back row', `${text} Your king is boxed in by its own pawns on the back row.`, mark(pos.kings[us]))
       : out('mated', 'Now they can checkmate you', text, mark(afterMove(() => pos.kings[us])));
   }
-  if (ownMate && (ownMate <= 3 || isBig) && !(mateIn(after) > 0)) {
+  if (ownMate && (ownMate <= NEAR_MATE || isBig) && !(mateIn(after) > 0)) {
     const text = ownMate === 1 ? `You had checkmate on the board: ${describeMove(pos, b)}.` : `You could checkmate them in ${ownMate} moves, and they couldn't stop it. It starts with ${describeMove(pos, b)}.`;
     return { ...out('missedmate', 'You missed checkmate', text, mark(pos.kings[us ^ 1])), side: 'best' };
   }
@@ -655,7 +672,8 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
       const together = (...parts) => parts.filter(Boolean).join(' '), noBack = together(held ?? 'Nothing of yours can take back.', next);
       const price = back ? together(next, back.text) : `You would give ${aPiece(captured)} for ${aPiece(takerType)}${worth(captured, takerType)}.`;
       const swap = guarded && !back && POINTS[takerType] * 2 >= POINTS[captured] ? `${aPiece(captured)} for ${aPiece(takerType)}` : null; // both sides lose a lot
-      const lost = (tag, title, text, square) => ({ ...out(tag, title, text, mark(square)), ...(back && { takeBack: [m, r, ...back.line] }) });
+      const total = loss > POINTS[captured] ? afterMove(() => lineWinnings(pos, reply, us ^ 1)) : null; // more goes than that one piece
+      const lost = (tag, title, text, square, better) => ({ ...out(tag, title, together(text, total && `In all, they win ${total}.`, better), mark(square)), ...(back && { takeBack: [m, r, ...back.line] }) });
       if (victimSquare === to) {
         const got = capturedType(pos, m);
         if (got) {
@@ -671,7 +689,7 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
       const stillGuarded = afterMove(() => pos.attackersOf(victimSquare, us).includes(to));
       const cost = guarded ? `It is protected, but that doesn't save it. ${price}` : noBack;
       if (wasAttacked) {
-        return lost('ignored', swap ? `They can win ${swap}` : `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${together(dodge(pos, m, r), cost, leavesToo(pos, b, r))}`, victimSquare);
+        return lost('ignored', swap ? `They can win ${swap}` : `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${together(dodge(pos, m, r), cost)}`, victimSquare, leavesToo(pos, b, r));
       }
       if (wasGuarded && !stillGuarded) {
         return lost('hanging', swap ? `They can win ${swap}` : `Your ${victim} was left unprotected`, `Your ${piece} was protecting the ${victim} on ${where}. Once it moved away, your opponent's ${taker} can take that ${victim}. ${cost}`, victimSquare);
@@ -700,7 +718,7 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     const cost = afterMove(() => lineWinnings(pos, reply, us ^ 1)), prize = taken > 0 ? `You won the ${NAMES[capturedType(pos, m)]} on ${squareName(to)}, but it costs more than it gives. ` : '';
     return { ...out('line', `This ends up costing ${cost ?? 'something'}`, prize + afterMove(() => tellLine(pos, reply, us)), [], false), isCovered: takesBack(reply) };
   }
-  if (isWon) {
+  if (isWon && comesSoon(pos, best, us)) {
     return { ...out('line', `There was a way to win ${lineWinnings(pos, best, us) ?? 'something'}`, tellLine(pos, best, us), [], false), side: 'best', isCovered: takesBack(best) };
   }
   // General advice can't be the reason for a big drop. Then it is better to say that there is no simple one.
@@ -791,7 +809,7 @@ export const hardToSee = (pos, better) => ({ tag: 'hard', title: 'This one is ha
 
 // Praise has to be earned. "Great" is the best move with a tactic behind it that still needs following through.
 const TACTICS = ['mate', 'backrank', 'fork', 'pin', 'discovered', 'opencheck', 'attack'];
-const DECIDED = 900;
+const DECIDED = 900, FAR_AHEAD = 500, NEAR_MATE = 3;
 // "Brilliant" is the best move when it offers a piece on purpose and the player still stands at least level.
 function offersPiece(pos, m, scoreAfter) {
   const given = -exchangeAfter(pos, m);
@@ -824,8 +842,11 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   const played = lineResult(pos, [m, ...reply], pos.turn).change;
   const best = trimLine(pos, before.pv, pos.turn, need + played);
   let why = isBad ? explainLoss(pos, m, best, reply, scoreBefore, scoreAfter, isCostly({ loss, scoreBefore, scoreAfter })) : explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
-  // Whoever wins a whole piece in a game that is won anyway made no slip, even if there was more to take.
-  if (verdict === 'slip' && scoreAfter >= DECIDED && Math.min(taken, played) >= POINTS[KNIGHT] && why.side === 'best' && why.tag !== 'missedmate') {
+  // Whoever wins a whole piece in a game that is won anyway made no slip, even if there was more to take. And nobody
+  // who stays far ahead is told off for a checkmate that was a long way off.
+  const isRich = scoreAfter >= DECIDED && Math.min(taken, played) >= POINTS[KNIGHT] && why.tag !== 'missedmate';
+  const isFarMate = mate > NEAR_MATE && scoreAfter >= FAR_AHEAD && played > -POINTS[KNIGHT];
+  if (verdict === 'slip' && why.side === 'best' && (isRich || isFarMate)) {
     verdict = 'good'; isBad = false;
     why = explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
   }

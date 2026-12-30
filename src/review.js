@@ -40,15 +40,21 @@ const lossAt = (game, ply) => moveLoss(game.scores[ply].score, -game.scores[ply 
 // What the player could do after a move of the opponent gave something away. `after` is the position it led to.
 export const chanceAfter = (game, ply, after) => (lossAt(game, ply) >= BIG_CHANCE ? judgeChance(after, game.scores[ply + 1]) : null);
 
-// The biggest mistakes, and the times the player punished one of theirs.
+// The biggest mistakes, and the times the player punished one of theirs. General advice and news of a coming checkmate
+// are worth a stop once, not each time they come up, and the checkmate itself always is.
 export function pickHighlights(game, reviews) {
-  const bad = [], great = [];
+  const bad = [], great = [], told = new Set();
+  const isNew = ({ why }) => { const news = why.tag === 'quiet' ? why.title : why.mate ? 'mate' : null, isRepeat = told.has(news); if (news) told.add(news); return !isRepeat; };
+  let end = null;
   reviews.forEach((review, ply) => {
-    if (isBad(review)) { bad.push({ ply, kind: review.verdict === 'missed' ? 'missed' : 'bad', review }); return; }
+    if (isBad(review)) { if (isNew(review)) bad.push({ ply, kind: review.verdict === 'missed' ? 'missed' : 'bad', review }); return; }
     const theyLost = ply > 0 ? lossAt(game, ply - 1) : 0;
-    if (ply === game.moves.length - 1 && game.result === 1 && game.reason === 'checkmate' || isSpecial(review) || theyLost >= BIG_CHANCE && review.why.strong) great.push({ ply, kind: 'great', review, theyLost });
+    if (ply === game.moves.length - 1 && game.result === 1 && game.reason === 'checkmate') end = { ply, kind: 'great', review, theyLost };
+    else if ((isSpecial(review) || theyLost >= BIG_CHANCE && review.why.strong) && isNew(review)) great.push({ ply, kind: 'great', review, theyLost });
   });
-  bad.sort((a, b) => b.review.loss - a.review.loss);
+  // A piece lost in a game that stays won hardly moves the score, but it is the better lesson than a small slip.
+  const weight = ({ review }) => (review.verdict === 'mistake' ? Math.max(review.loss, BIG_CHANCE) : review.loss);
+  bad.sort((a, b) => weight(b) - weight(a));
   great.sort((a, b) => isSpecial(b.review) - isSpecial(a.review) || b.theyLost - a.theyLost);
-  return [...bad.slice(0, MAX_BAD), ...great.slice(0, MAX_GREAT)].sort((a, b) => a.ply - b.ply);
+  return [...bad.slice(0, MAX_BAD), ...great.slice(0, MAX_GREAT - (end ? 1 : 0)), ...(end ? [end] : [])].sort((a, b) => a.ply - b.ply);
 }
