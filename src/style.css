@@ -220,7 +220,7 @@ header h1{flex:none;white-space:nowrap}
 .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px}.people button{display:grid;justify-items:center;align-content:center;gap:8px;border:2px solid var(--line);background:none;border-radius:12px;padding:12px 6px}
 .people .player-face{width:min(100%,76px);aspect-ratio:1}.people strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .people :is([aria-current],[aria-pressed=true]){border-color:var(--key);box-shadow:inset 0 0 0 2px var(--key);background:light-dark(#e6f3fb,#21465f)}
-.faces{grid-template-columns:repeat(4,1fr);gap:8px}.faces button{padding:8px 4px}.faces .player-face{width:min(100%,60px)}
+.faces{grid-template-columns:repeat(5,1fr);gap:6px}.faces button{padding:8px 3px}.faces .player-face{width:min(100%,60px)}
 #player-name{width:100%;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:transparent}#player-name::placeholder{color:var(--soft);opacity:1}
 /* A name can be one long word. */
 .sheet,.btn.wide,.notice{overflow-wrap:anywhere}

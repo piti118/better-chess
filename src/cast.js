@@ -1,5 +1,5 @@
 // The faces beside the words in the comic look. Pon is the teacher, a pawn in a home-made horse costume. He is only there
-// while he has something to teach. The player's friend (friends.js) and the rival (rival.js) are the two who play.
+// while he has something to teach, unless the player picked him: then he is the one who plays, and teaches too. The player's friend (friends.js) and the rival (rival.js) are the two who play.
 import { h } from './dom.js';
 import { at, both } from './draw.js';
 import { FEELINGS, AROUND, PERKS, HAS_ARMS_UP } from './expressions.js';
@@ -23,12 +23,13 @@ const HEAD = [
 const SCARF = at('M76 175q44 22 88 0l5 18q-49 25-98 0z', 'scarf');
 export const moodOf = (verdict) => (['mistake', 'blunder'].includes(verdict) ? 'gulp' : ['great', 'brilliant'].includes(verdict) ? 'spark' : verdict === 'missed' ? 'think' : 'calm');
 
+export const drawPon = (mood, arms = ARMS) => `${BODY}${arms}${EARS[PERKS[mood] ?? 'usual']}${HEAD}${SCARF}${FEELINGS[mood]}${AROUND[mood] ?? ''}`;
 // A stick to point at the words above, held like a teacher who made it from a broom.
 const POINTER = at('M203 190L231 70', 'stick back') + at('M203 190L231 70', 'stick');
 export const drawFace = (mood, { isTeaching = false } = {}) => {
   const isPointing = isTeaching && !HAS_ARMS_UP.includes(mood) && mood !== 'shock';
   const arms = isPointing ? `${ARM}${POINTER}${POINTING}` : HAS_ARMS_UP.includes(mood) ? ARMS_UP : mood === 'shock' ? '' : ARMS; // in shock the hands are on the cheeks
-  return `<svg viewBox="0 0 240 240"><defs><pattern id="tone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.500" cy="2.500" r="1.350"/></pattern></defs>${BODY}${arms}${EARS[PERKS[mood] ?? 'usual']}${HEAD}${SCARF}${FEELINGS[mood]}${AROUND[mood] ?? ''}</svg>`;
+  return `<svg viewBox="0 0 240 240"><defs><pattern id="tone" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.500" cy="2.500" r="1.350"/></pattern></defs>${drawPon(mood, arms)}</svg>`;
 };
 
 export class Cast {

@@ -1,7 +1,8 @@
-// The faces people pick for themselves: Pon's friends. They are pawns too, each of another wood, and each is dressed as
+// The faces people pick for themselves: Pon, who is everyone's first face, and his friends. They are pawns too, each of another wood, and each is dressed as
 // what they would like to be, in what they found around the house. A face keeps its colors in every look, so it is
 // always the same person. The keys are saved with the players, so they never change.
 import { both } from './draw.js';
+import { drawPon } from './cast.js';
 
 const INK = '#14213d', WHITE = '#fff', RED = '#f04438', YELLOW = '#ffc91f', BLUE = '#2f7de1';
 const BIRCH = '#fff0d8', MAPLE = '#fbd7a6', CHERRY = '#e0a072', WALNUT = '#a86c47';
@@ -20,7 +21,13 @@ const body = (fill) => shape('M88 178q32-10 64 0 4 24 24 34-56 14-112 0 20-10 24
 const base = (fill) => shape('M62 208q58 17 116 0 11 3 11 12 0 11-12 12-57 9-114 0-12-1-12-12 0-9 11-12z', fill);
 const opening = (wood) => shape('M120 90c41 0 65 16 65 45 0 31-25 45-65 45s-65-14-65-45c0-29 24-45 65-45z', wood);
 
+// Pon changes his costume with the look, but not here. The words in his drawing become the colors of the first look.
+const PAINT = { suit: '#f6f9ff', skin: BIRCH, muzzle: '#c6dcf2', scarf: '#1767d6', base: YELLOW, mane: '#ff8a1f' }, PLAIN = { fill: INK, shine: WHITE, cheek: '#ff9d9d' };
+const paint = (svg) => svg.replace(/<g class="lid">.*?<\/g>/g, '').replace(/class="(\w+)"/g, (_, kind) => (kind in PAINT ? `fill="${PAINT[kind]}"`
+  : kind in PLAIN ? `style="fill:${PLAIN[kind]};stroke:none"` : kind === 'stitch' ? 'style="fill:none;stroke:#fff;stroke-width:4"' : 'class="stroke-only"'));
+
 const FACES = {
+  pon: { name: 'Pon', story: 'Pon is a brave horse, for about four seconds at a time.', back: '#ffd84a', draw: () => [paint(drawPon('calm'))] },
   // An orange paper bag with the ears cut out of it. The tail is a feather duster.
   fox: { name: 'Zuzu', story: 'Zuzu is a sly fox in a paper bag. The tail is for dusting.', back: '#bfe6ff', draw: () => [
     shape('M168 214q50 4 48-34 24-24 8-62-10 12-20 10-4 14-18 18 2 14-10 22 0 14-8 46z', '#ff8a2a'), shape('M224 118q-10 12-20 10-3 9-9 13 14 3 18 11 10 0 15 8 6-20-4-42z', WHITE),

@@ -14,7 +14,7 @@ import { feelingsOf, isQueenLost, isImportantCapture } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
-import { drawYou, pickFriend } from './friends.js';
+import { drawYou, isPon, pickFriend } from './friends.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
@@ -241,9 +241,12 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   function showFaces(isRefused = false) {
     const { you, rival: other, teacher = you } = screen.feelings?.() ?? { you: { mood: screen.mood?.() ?? 'calm' } };
     const speaker = isRefused ? 'teacher' : screen.rivalSays?.() ? 'rival' : screen.isYours || screen.isTeaching?.() === false ? 'you' : 'teacher', { mood, power } = speaker === 'teacher' ? teacher : you;
+    const isPointing = speaker === 'teacher' && Boolean(screen.leave), beside = other && screen.form ? drawRival(screen.form, other.mood) : '';
     rival.show(other && screen.form, other?.mood, other?.power);
     pickFriend(store.me.face);
-    return cast.show({ teacher: drawFace(teacher.mood, { isTeaching: Boolean(screen.leave) }), you: drawYou(you.mood), other: other && screen.form ? drawRival(screen.form, other.mood) : '', speaker, mood, power });
+    // There is only one Pon. Whoever plays as him is taught by himself.
+    if (isPon() && speaker === 'teacher') return cast.show({ teacher: '', you: drawYou(mood, { isTeaching: isPointing }), other: beside, speaker: 'you', mood, power });
+    return cast.show({ teacher: drawFace(teacher.mood, { isTeaching: isPointing }), you: drawYou(you.mood), other: beside, speaker, mood, power });
   }
   // Both glance at the square of the last move, and look back a moment later.
   function glanceAt(square) {

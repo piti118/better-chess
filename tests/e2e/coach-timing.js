@@ -9,11 +9,12 @@ const LOOSE_ROOK = '3qk3/8/8/3p4/8/8/8/3RK3 w - - 0 1'; // taking the pawn loses
 
 const REACTED = 3000; // longer than the faces and the rival's words take
 
-async function remarkStays(delays, coach) {
-  const { page, note, play, moves, hasReplied } = await game({ fen: LOOSE_ROOK, coach, delays, reply: replyTo(LOOSE_ROOK, 'd1d5', 'd8d5') });
+async function remarkStays(delays, coach, face) {
+  const { page, note, play, moves, hasReplied } = await game({ fen: LOOSE_ROOK, coach, delays, face, reply: replyTo(LOOSE_ROOK, 'd1d5', 'd8d5') });
   await play('d1', 'd5');
   await note.waitFor();
-  assert.ok(await page.locator('.pon').isVisible(), 'the teacher comes to say it');
+  const isTeacherApart = face !== 'pon';
+  assert.equal(await page.locator('.pon').isVisible(), isTeacherApart, 'the teacher comes to say it, but there are never two of him');
   if (delays.play) assert.equal(await moves(), 1, 'the verdict comes before the reply');
   const words = await note.innerText();
   await hasReplied();
@@ -27,7 +28,7 @@ async function remarkStays(delays, coach) {
 }
 
 await Promise.all([
-  ...['full', 'marks'].flatMap((coach) => [{ analyze: 700 }, { play: 2500 }].map((delays) => remarkStays(delays, coach))),
+  ...['full', 'marks'].flatMap((coach) => [[{ analyze: 700 }, 'dino'], [{ play: 2500 }, 'pon']].map(([delays, face]) => remarkStays(delays, coach, face))),
   // A reply that gives check says so, and keeps the remark.
   (async () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2';
