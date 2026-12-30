@@ -97,12 +97,12 @@ People who share a device each pick one of Pon's friends (`src/player-faces.js`)
 
 A capture can be a short fight on the board itself (`src/battle.js`, the fighters in `src/fighters.js`): the two pieces come alive, one strikes, and the other goes down on its square. The board stays in view, without a page, a word or a shake, and it is over in about a second.
 
-- Each piece strikes the way it moves: a knight goes up and over along its L, and sits down. The joke has to work without words.
+- Each piece strikes the way it moves: a knight goes up and over along its L and sits down, a pawn pokes with a fork, a bishop slides in hat first, a rook comes like a train, a queen whirls and slaps with a slipper, and a king takes one step and lifts one finger. The joke has to work without words.
 - Fighters are the board's own pieces with a face. They stand on their base and hop, because pieces have no legs. What they wear is in their side's color, since white and black don't say whose piece it is.
 - What flies off and the way to the pile are the same as for any capture (`src/touches.js`, `src/taken.js`), so nothing happens twice.
 - **Battle scenes** is a setting of the player, under More in a game and under Progress. **Important only** is a queen, or a piece that is really lost, never an even trade or taking back. **Off** also switches off the scene of a lost queen. Castling, promotion, en passant and checkmate stay, because they are not about taking.
 - One scene for one move, and one tap ends it.
-- `hasBattle` says which pairs are drawn. The rest are captured as usual.
+- It starts on **Every capture**. The loser always ends up beside the square, away from the blow, or flat under the knight.
 
 ## Sound
 

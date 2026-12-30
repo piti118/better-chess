@@ -131,5 +131,5 @@ test('solved mistakes come back later, missed ones tomorrow', () => {
 
 test('the battle setting is kept, and anything else becomes the usual one', () => {
   const saved = (battles) => cleanData({ ...emptyData(), battles }).battles;
-  assert.deepEqual(['all', 'important', 'off', 'loud', undefined].map(saved), ['all', 'important', 'off', 'important', 'important']);
+  assert.deepEqual(['all', 'important', 'off', 'loud', undefined].map(saved), ['all', 'important', 'off', 'all', 'all']);
 });

@@ -12,7 +12,6 @@ import { reducedMotion } from './drama.js';
 import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
 import { feelingsOf, isQueenLost, isImportantCapture } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
-import { hasBattle } from './battle.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
 import { Brain, CARE_NODES } from './brain.js';
@@ -94,7 +93,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
   board.onScene = (pos, m, wasDropped) => {
     const { isLive, isSacrifice } = board.view, isMine = pos.turn !== screen.side;
     const { battles } = store.data, isGift = !isMine && isSacrifice, capture = lastCapture(pos);
-    const hasBattleNow = () => capture && battles !== 'off' && !pos.outcome() && hasBattle(pos.board[moveTo(m)], capture.piece) && (battles === 'all' || !isGift && isImportantCapture(pos));
+    const hasBattleNow = () => capture && battles !== 'off' && !pos.outcome() && (battles === 'all' || !isGift && isImportantCapture(pos));
     // One scene for one move. Whoever switched the battles off doesn't want the queen's either; the others are about a rule, not about taking.
     const kind = isCastle(m) ? 'castle' : battles !== 'off' && isQueenLost(pos) && !isGift ? 'queen' : movePromo(m) && !pos.outcome() ? 'promotion' : isEnPassant(m) && !pos.outcome() ? 'passing' : hasBattleNow() ? 'battle' : null;
     if (!kind || !isLive || reducedMotion()) return false;
