@@ -54,6 +54,17 @@ await Promise.all([
     await page.waitForTimeout(REACTED); assert.ok(await note.isVisible());
     await stamp.click(); assert.equal(await note.count(), 0);
   })(),
+  // While the teacher talks the player's friend waits behind him, each once, and no filter sits inside another one: an iPhone draws those in the wrong place.
+  (async () => {
+    const { page, play } = await game({ fen: '4k3/8/8/8/8/2q5/PP3PPP/RQ2K1NR w - - 0 1', coach: 'full', face: 'dino' });
+    await play('b1', 'd3');
+    await page.locator('.by-teacher .pon svg').waitFor(); await page.locator('.by-teacher .you svg').waitFor();
+    const nested = await page.evaluate(() => {
+      const isFiltered = (el) => getComputedStyle(el).filter !== 'none';
+      return [...document.querySelectorAll('.cast *')].filter((el) => isFiltered(el) && isFiltered(el.parentElement)).map((el) => el.parentElement.className);
+    });
+    assert.deepEqual(nested, []);
+  })(),
 ]);
 await browser.close();
 console.log("The coach's remark stays until the next move, whichever comes first, and every mark opens its reason");

@@ -76,7 +76,7 @@
   /* The teacher only comes to talk. The player's friend is there whenever two play, and speaks for the player. */
   .by-teacher .you,.cast:not(.by-teacher) .pon{display:none}
   :is(.pon,.you){position:absolute;right:14px;bottom:0;height:min(100% + 12px,250px);aspect-ratio:1;transform-origin:50% 100%}
-  :is(.pon,.you) svg{transform-origin:50% 100%;display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(2px 0 0 var(--paper)) drop-shadow(-2px 0 0 var(--paper)) drop-shadow(0 2px 0 var(--paper)) drop-shadow(0 -2px 0 var(--paper))}
+  :is(.pon,.you) svg{transform-origin:50% 100%;display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(2px 0 0 var(--paper)) drop-shadow(-2px 0 0 var(--paper)) drop-shadow(0 2px 0 var(--paper)) drop-shadow(0 -2px 0 var(--paper)) var(--shade,)}
   .cast::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,var(--rays) 1.1px,#0000 1.4px) 0 0/6px 6px;mask:linear-gradient(#0000 25%,#0008)}
   .cast:is(.mood-shock,.mood-spark,.mood-win)::after{background:repeating-conic-gradient(from 3deg at calc(100% - 130px) 62%,var(--rays) 0 .9deg,#0000 1.1deg 5deg,var(--rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 130px) 62%,#0000 105px,#000 190px)}
   .cast::before{content:"";position:absolute;z-index:1;top:calc(var(--lift,0px) - 11px);left:58px;width:46px;height:27px;background:var(--pen);clip-path:polygon(0 0,70% 0,100% 100%)}
@@ -168,9 +168,11 @@
     .beside{display:block;left:8px;bottom:-2px}
     .you{display:block;right:8px}
     .by-you .you{height:min(100% - 8px,56cqw,240px)}.by-rival .beside{height:min(100% + 8px,60cqw,250px)}
-    .by-you .beside,.by-rival .you{height:min(72%,34cqw,140px);filter:saturate(.75) brightness(.86)}
+    .by-you .beside,.by-rival .you{height:min(72%,34cqw,140px);--shade:saturate(.75) brightness(.86)}
+    /* One filter for each figure, never one inside another: an iPhone draws those in the wrong place. */
+    .beside .rival-face{filter:var(--shade,none)}
     /* The teacher stands in front of the two who play, in the middle, and they make room for him. */
-    .by-teacher :is(.you,.beside){height:min(62%,29cqw,120px);filter:saturate(.75) brightness(.86)}
+    .by-teacher :is(.you,.beside){height:min(62%,29cqw,120px);--shade:saturate(.75) brightness(.86)}
     .pon{right:auto;left:50%;translate:-50%;height:min(100% + 8px,46cqw,240px)}
     .says:has(+.cast:not(.by-rival)){align-self:flex-end}
     .cast::before{left:auto;right:104px}.cast .tail{left:auto;right:114px}
