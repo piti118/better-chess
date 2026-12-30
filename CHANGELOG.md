@@ -4,6 +4,8 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-30
 
+- Winning a piece in a won game is no longer called a slip.
+- When your move seems to save a piece, the coach says why it doesn't.
 - With the coach holding your hand, you see where a piece would be lost.
 - You are now the friend you picked, all through the game. Pon is the coach.
 - You can play as Pon too, and everyone starts as him.

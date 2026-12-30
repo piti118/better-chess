@@ -556,6 +556,28 @@ function alsoAttacks(pos, square) {
   return prey === undefined ? '' : `From there their ${nameAt(pos, square)} also attacks your ${nameAt(pos, prey)} on ${squareName(prey)}.`;
 }
 
+// "But my move attacked that piece!" Yes, and it got away by taking something. '' when `m` doesn't attack it.
+function dodge(pos, m, r) {
+  return withMoves(pos, [m], () => {
+    if (!pos.attacksFrom(moveTo(m)).includes(moveFrom(r))) return '';
+    const what = `Your ${nameAt(pos, moveTo(m))} attacks that ${nameAt(pos, moveFrom(r))}, but it gets away by taking your ${NAMES[capturedType(pos, r)]}`;
+    return withMoves(pos, [r], () => (pos.inCheck() ? `${what} with check.` : `${what}.`));
+  });
+}
+
+// The better move doesn't save that piece either: then say what it does instead. '' when it does save it.
+function leavesToo(pos, b, r) {
+  const got = exchangeAfter(pos, b) > 0 ? capturedType(pos, b) : 0, name = capital(describeMove(pos, b)), us = pos.turn;
+  return withMoves(pos, [b], () => {
+    if (pos.inCheck() || !pos.legalMoves().includes(r) || exchangeAfter(pos, r) <= 0) return '';
+    const pays = (s) => capturesOn(pos, s).some((m) => moveFrom(m) === moveTo(b) && exchangeAfter(pos, m) > 0);
+    const [prey] = withPass(pos, () => pos.attacksFrom(moveTo(b)).filter((s) => pos.board[s] && colorAt(pos, s) !== us && typeAt(pos, s) > PAWN && typeAt(pos, s) !== KING && pays(s))
+      .sort((s, t) => POINTS[typeAt(pos, t)] - POINTS[typeAt(pos, s)]));
+    const gains = [got ? `wins ${aPiece(got)}` : null, prey === undefined ? null : `attacks their ${nameAt(pos, prey)} on ${squareName(prey)}`].filter(Boolean);
+    return gains.length ? `${name} leaves it in danger too, but it ${gains.join(' and ')}.` : '';
+  });
+}
+
 // The first thing to say about a move that forces matters: a check, or a piece it attacks. null for a calm move.
 export function forcingNote(pos, m) {
   const us = pos.turn, name = capital(describeMove(pos, m)), isCapture = Boolean(capturedType(pos, m));
@@ -649,7 +671,7 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
       const stillGuarded = afterMove(() => pos.attackersOf(victimSquare, us).includes(to));
       const cost = guarded ? `It is protected, but that doesn't save it. ${price}` : noBack;
       if (wasAttacked) {
-        return lost('ignored', swap ? `They can win ${swap}` : `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${cost}`, victimSquare);
+        return lost('ignored', swap ? `They can win ${swap}` : `Your ${victim} was already in danger`, `Your opponent's ${taker} was already attacking your ${victim} on ${where}, and it still is. ${together(dodge(pos, m, r), cost, leavesToo(pos, b, r))}`, victimSquare);
       }
       if (wasGuarded && !stillGuarded) {
         return lost('hanging', swap ? `They can win ${swap}` : `Your ${victim} was left unprotected`, `Your ${piece} was protecting the ${victim} on ${where}. Once it moved away, your opponent's ${taker} can take that ${victim}. ${cost}`, victimSquare);
@@ -795,13 +817,18 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   const mate = mateIn(scoreBefore);
   let verdict = verdictFor(loss, isBest, mate > 0 && mate <= 2 && !(mateIn(scoreAfter) > 0), clamp(scoreBefore) - clamp(scoreAfter) >= PIECE_SWING);
   if (inBook && verdict !== 'mistake' && verdict !== 'blunder') verdict = 'book';
-  const isBad = verdict === 'slip' || verdict === 'mistake' || verdict === 'blunder';
+  let isBad = verdict === 'slip' || verdict === 'mistake' || verdict === 'blunder';
   // Play the punishing line far enough to show the damage; the verdict text is based on that same line.
   const taken = POINTS[capturedType(pos, m)], need = isBad ? costOf({ scoreBefore, scoreAfter }) * EXPLAINS : 0;
   const reply = withMoves(pos, [m], () => trimLine(pos, after.pv, pos.turn, need + taken));
   const played = lineResult(pos, [m, ...reply], pos.turn).change;
   const best = trimLine(pos, before.pv, pos.turn, need + played);
-  const why = isBad ? explainLoss(pos, m, best, reply, scoreBefore, scoreAfter, isCostly({ loss, scoreBefore, scoreAfter })) : explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
+  let why = isBad ? explainLoss(pos, m, best, reply, scoreBefore, scoreAfter, isCostly({ loss, scoreBefore, scoreAfter })) : explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
+  // Whoever wins a whole piece in a game that is won anyway made no slip, even if there was more to take.
+  if (verdict === 'slip' && scoreAfter >= DECIDED && Math.min(taken, played) >= POINTS[KNIGHT] && why.side === 'best' && why.tag !== 'missedmate') {
+    verdict = 'good'; isBad = false;
+    why = explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
+  }
   if (isBest && scoreBefore < DECIDED || isBest && mate > 1) {
     if (offersPiece(pos, m, scoreAfter)) {
       verdict = 'brilliant';
