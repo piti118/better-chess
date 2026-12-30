@@ -146,8 +146,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   const live = h('p', { class: 'sr', 'aria-live': 'polite' });
   const leaveButton = h('button', { type: 'button', class: 'leave', onclick: () => screen.leave() }), where = h('p', { class: 'where' });
   // Everything that is not needed for the next move lives in this sheet, one tap away.
-  const closing = h('div', { class: 'done' }, button('Close', () => sheet.close(), 'wide'));
-  const more = h('div', { class: 'extras' }), sheet = h('dialog', { class: 'sheet', 'aria-label': 'More', onclose: () => more.replaceChildren(), onclick: (e) => { if (e.target === sheet) sheet.close(); } }, more, closing);
+  const sheetTop = h('div', { class: 'banner' }), closing = h('div', { class: 'done row' });
+  const more = h('div', { class: 'extras' }), sheet = h('dialog', { class: 'sheet', 'aria-label': 'More', onclose: () => more.replaceChildren(), onclick: (e) => { if (e.target === sheet) sheet.close(); } }, sheetTop, more, closing);
   const readMore = h('button', { type: 'button', class: 'read-more', 'aria-label': 'Read the rest', onclick: () => panel.scrollBy({ top: panel.clientHeight * 0.6, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, icon('down'));
   // Text that runs on behind the buttons fades out, with an arrow to get to the rest.
   const showReadMore = () => panel.classList.toggle('has-more', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 6);
@@ -223,7 +223,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     board.set(view);
     captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, { sight: screen.sight, faces: smallFaces(screen.form) });
     drawWords(rule);
-    if (sheet.open && isMoreOpen) fill(more, screen.more());
+    if (sheet.open && isMoreOpen) fillSheet(screen.more());
   }
   const refusedRule = (view) => (view.canMove && refusal?.key === view.pos.fen() ? refusal.rule : null);
   // The words and the faces, without touching the board.
@@ -265,14 +265,18 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       const at = elements.findIndex((el) => el.tagName === 'H2');
       return at < 0 ? elements : elements.toSpliced(at, 1, h('div', { class: 'banner' }, elements[at], face));
     }
+    const result = inBalloons(elements);
+    const end = result.findIndex((el) => el.matches('.actions, .foot'));
+    return result.toSpliced(end < 0 ? result.length : end, 0, face);
+  }
+  function inBalloons(elements) {
     const isText = (el) => ['H2', 'P'].includes(el.tagName) || el.matches('.hint'), result = [];
     for (const el of elements) {
       if (!isText(el)) result.push(el);
       else if (result.at(-1)?.className === 'says') result.at(-1).append(el);
       else result.push(h('div', { class: 'says' }, el));
     }
-    const end = result.findIndex((el) => el.matches('.actions, .foot'));
-    return result.toSpliced(end < 0 ? result.length : end, 0, face);
+    return result;
   }
   const endMood = (pos, side) => (!pos.inCheck() ? 'think' : pos.turn === side ? 'lose' : 'win');
   // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
@@ -282,12 +286,27 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     if (focusText) [...parent.querySelectorAll('button')].find((b) => b.textContent === focusText)?.focus({ preventScroll: true });
   }
   let isMoreOpen = false; // the sheet shows More, which follows the game, or a question, which stays put until it is answered
-  function openSheet(label, elements) {
+  let guestMood; // how the rival looks on the sheet
+  function openSheet(label, elements, mood = 'side') {
+    guestMood = mood;
     isMoreOpen = label === 'More'; sheet.setAttribute('aria-label', label);
     closing.hidden = !isMoreOpen; // a question has its own way back
-    fill(more, elements);
+    fillSheet(elements);
+    coverHead();
     if (!sheet.open) sheet.showModal();
     sheet.scrollTop = 0;
+  }
+  // On a phone the strip above the board stays empty in the color of the page, like the bar with the clock over it.
+  const coverHead = () => sheet.style.setProperty('--head', `${Math.max(0, leaveButton.parentElement.getBoundingClientRect().bottom)}px`);
+  addEventListener('resize', () => { if (sheet.open) coverHead(); });
+  // The title and whoever is there get a panel of their own, as on a menu: the rival during a game, Pon in a review, the player anywhere else.
+  function fillSheet(elements) {
+    const all = elements.flat(3).filter(Boolean), title = all.find((el) => el.tagName === 'H2'), guest = h('span', { class: 'guest', 'aria-hidden': 'true' });
+    guest.innerHTML = screen.form ? drawRival(screen.form, guestMood) : screen.leave ? drawFace('calm', { isTeaching: true }) : (pickFriend(store.me.face), drawYou('calm'));
+    sheetTop.classList.toggle('theirs', Boolean(screen.form));
+    fill(sheetTop, [title, guest]);
+    fill(more, inBalloons(all.filter((el) => el !== title)));
+    if (isMoreOpen) fill(closing, screen.moreEnd?.() ?? [button('Close', () => sheet.close(), 'main')]);
   }
   // Every way to give up asks here. `game` needs resign(), playAgain() and hasReview.
   function askResign({ resign, playAgain, hasReview }) {
@@ -297,7 +316,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       button('Keep playing', () => sheet.close(), 'main wide'),
       button('Resign and play again', playAgain, 'wide'),
       hasReview ? button('Resign and go over it', resign, 'wide') : button('Resign', resign, 'wide'),
-    ]);
+    ], 'greedy');
     ignoreDoubleTap();
   }
   // The second half of a double tap must not answer the question it opened. It closes the sheet instead.
@@ -599,7 +618,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
       get leaveTo() { return looking ? 'Game' : isOver ? 'Summary' : ''; },
-      leave: () => (looking ? stopLooking() : isOver ? openSummary(game, 'play') : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving())),
+      leave: () => (looking ? stopLooking() : isOver ? openSummary(game, 'play') : game.moves.length < 1 + game.side ? open(setupScreen()) : openSheet('Leave this game?', leaving(), 'smug')),
       get hasReview() { return isKept(game); },
       resign: () => { record(0, 'you resigned'); if (isKept(game)) openSummary(game, 'play'); else open(setupScreen()); },
       playAgain: () => { record(0, 'you resigned'); if (isKept(game)) countLater(game); startGame(); },
@@ -620,13 +639,15 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           moreButton()),
       ]),
       more: () => [
+        h('h2', {}, 'Paused'),
         note ? coachBox(note.review, told()) : null,
-        h('section', {}, last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, standingLine(pos, game.side),
-          h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${NOT_COUNTED}` : ''}`)),
+        [last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, standingLine(pos, game.side),
+          h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${NOT_COUNTED}` : ''}`)],
         game.moves.length ? moveList(game) : null,
         playChoices((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; forgetDangers(); draw(me); lookForDanger(); }),
-        h('div', { class: 'row' }, button('Resign', () => askResign(me)), game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null),
+        game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null,
       ],
+      moreEnd: () => [button('Resign', () => askResign(me)), button('Keep playing', () => sheet.close(), 'main')],
     };
     // The way out of a game that has started. Saving is one tap, giving up takes two.
     const leaving = () => [h('h2', {}, 'Leave this game?'), button('Save it for later', () => open(setupScreen()), 'main wide'),
@@ -1228,6 +1249,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         const { standing, el } = standingBox(after, game.side, game.scores[ply + 1], showFrom(after)), over = after.outcome();
         const canFinish = !over && !standing.fragile && ['winning', 'ahead'].includes(standing.state);
         return [
+          h('h2', {}, 'About this game'),
           over ? null : el,
           canFinish ? button('Finish it from here', () => open(finishScreen({ startFen: game.startFen, moves: game.moves.slice(0, ply + 1), side: game.side, back: () => open(reviewScreen(game, ply)), leaveTo: 'Review' }))) : null,
           swings.length ? h('div', { class: 'stack' }, h('h3', {}, 'What decided the game'), h('ul', { class: 'games highlights' }, swings.map(({ ply: at, label }) => h('li', {}, h('button', { type: 'button', onclick: () => { sheet.close(); goTo(at); } }, h('strong', {}, label), h('span', {}, `Move ${moveNumber(game, at)}`)))))) : null,

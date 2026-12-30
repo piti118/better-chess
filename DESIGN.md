@@ -38,6 +38,9 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 
 - What the coach says is in a balloon. What the app lists or plays out is in a box with square corners.
 - Outlines are 2.5 to 3 px, and corners are slightly uneven.
+- What opens over a screen (More, Leave, Resign, any question) is a panel of the comic too, never a plain form: a strip with the slanted title and one face, then balloons for text and paper tiles for choices, on the color behind the coach. During a game the rival waits on the strip, in a review Pon, anywhere else the player's friend. All of them go through `openSheet` in `src/app.js`.
+- On a phone the strip above the board is empty while a sheet is open, in the color of the page, so it matches the bar with the clock.
+- A picked choice has its color and a tick.
 - On a phone a menu is one sheet of paper from edge to edge, down to the tabs. On a wider screen the board and the words beside it have the same frame, and their edges line up.
 - No soft shadows, gradients or see-through panels. Depth is a flat shade, lines or a solid offset.
 
