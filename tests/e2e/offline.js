@@ -20,8 +20,8 @@ async function launch(options) {
   // Count what reaches the speakers, since a test cannot listen.
   await context.addInitScript(() => {
     window.notes = 0;
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (...args) { window.notes++; return start.apply(this, args); };
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) { if (this.buffer.duration > 5) window.notes++; return start.apply(this, args); }; // only the recordings are that long
   });
   const page = context.pages()[0], problems = [], requests = [];
   context.on('page', (p) => watch(p));

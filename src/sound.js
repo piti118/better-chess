@@ -1,5 +1,8 @@
-// Sound effects made on the spot with Web Audio: no files to load, so they work offline.
-const MIN_GAP = 0.07; // seconds; keeps fast scrubbing from turning into noise
+// Plays the recorded sounds. Until they are ready, or where a browser can't read them, it makes simpler ones on the spot.
+import { CLIPS } from './sound-clips.js';
+import { WOOD_SOUNDS, barFor } from './wood-sounds.js';
+
+const MIN_GAP_MS = 70; // keeps fast scrubbing from turning into noise
 
 // The sounds of the Classic look. Each note: [start in seconds, frequency, length, loudness, wave, frequency it slides to].
 const TUNES = {
@@ -31,10 +34,21 @@ const KNOCKS = { move: [[0, 190, 0.5]], capture: [[0, 260, 0.6], [0.055, 150, 0.
 export const CLASSIC_SOUNDS = Object.fromEntries(Object.keys({ ...TUNES, ...KNOCKS }).map((name) => [name, { notes: TUNES[name], knocks: KNOCKS[name] }]));
 
 const WAKE_MS = 500; // a context that hasn't started this long after a tap won't start any more
+const TAPE_RATE = 44100, TAPE_CLICK = 0.25; // the recordings open with a click, and every place is counted from it
 const LATE_MS = 400; // a sound that had to wait for the context is still welcome this much later
 export class Sound {
   // `sounds` gives the set to play from, so it can change with the look. `clock` is in milliseconds.
-  constructor(isOn, sounds, clock = () => performance.now()) { Object.assign(this, { isOn, sounds, clock, context: null, last: -1, waiting: null, checked: null }); }
+  constructor(isOn, sounds, clock = () => performance.now()) { Object.assign(this, { isOn, sounds, clock, context: null, last: -Infinity, waiting: null, checked: null, tape: null, lastPick: null }); }
+
+  // Reads the recordings, base64 text of an audio file, ahead of the first tap. What is read outlives the context.
+  async load(text) {
+    try {
+      const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)), reader = new (globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext)(1, 1, TAPE_RATE);
+      const buffer = await new Promise((resolve, reject) => { reader.decodeAudioData(bytes.buffer, resolve, reject)?.catch(reject); }); // old Safari has no promise here
+      const start = buffer.getChannelData(0).findIndex((x) => Math.abs(x) > TAPE_CLICK) / buffer.sampleRate;
+      if (start >= 0) this.tape = { buffer, start };
+    } catch { this.tape = null; }
+  }
 
   // Browsers allow sound only after a tap or key press, so call this from every one.
   unlock() {
@@ -59,7 +73,7 @@ export class Sound {
   }
   drop() {
     this.context.close?.().catch(() => {});
-    Object.assign(this, { context: null, last: -1, checked: null });
+    Object.assign(this, { context: null, last: -Infinity, checked: null });
   }
 
   // Audio that sleeps while nobody is looking comes back more reliably than audio that is cut off (WebKit bug 276687).
@@ -79,11 +93,24 @@ export class Sound {
     if (!context || !this.isOn()) return;
     if (context.state !== 'running') { this.waiting = { name, at: this.clock() }; return; }
     const now = context.currentTime, { notes = [], knocks = [], brushes = [] } = this.sounds()[name];
-    if (knocks.length && now - this.last < MIN_GAP) return;
-    this.last = now;
+    if (knocks.length && this.clock() - this.last < MIN_GAP_MS) return; // not the audio clock, which can lag on a busy phone
+    this.last = this.clock();
+    if (this.tape && WOOD_SOUNDS[name]) { for (const [at, what, loud, speed] of WOOD_SOUNDS[name]) this.clip(now + at, what, loud, speed); return; }
     for (const [at, pitch, loud] of knocks) this.knock(now + at, pitch, loud);
     for (const [at, pitch, length, loud, wave, endPitch] of notes) this.tone(now + at, pitch, length, loud, wave, endPitch);
     for (const [at, length, loud, pitch, endPitch] of brushes) this.brush(now + at, length, loud, pitch, endPitch);
+  }
+
+  clip(start, what, loud, speed = 1) {
+    const { context, tape } = this, { clip: name, speed: pace } = Array.isArray(what) ? { clip: this.pick(what), speed } : CLIPS[what] ? { clip: what, speed } : barFor(what);
+    const voice = context.createBufferSource(), level = context.createGain(), [at, length] = CLIPS[name];
+    voice.buffer = tape.buffer; voice.playbackRate.value = pace; level.gain.value = loud;
+    voice.connect(level).connect(context.destination);
+    voice.start(start, tape.start + at, length);
+  }
+  pick(names) {
+    const fresh = names.filter((name) => name !== this.lastPick);
+    return this.lastPick = fresh[Math.floor(Math.random() * fresh.length)];
   }
 
   tone(start, pitch, length, loud, wave, endPitch = pitch) {
