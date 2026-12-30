@@ -8,6 +8,9 @@ import { unsafeMoves } from './unsafe.js';
 // A normal look at a position, and the longer one before the coach criticises.
 export const REVIEW_NODES = 150000, CARE_NODES = 450000;
 
+// The longest look takes a few seconds, also on an old phone. A worker still silent this long after the app came back is gone.
+export const STUCK_MS = 20000;
+
 let engine = null;
 export function handleJob({ kind, startFen, moves, skill, nodes }) {
   engine ??= new Engine();
@@ -44,6 +47,21 @@ export class Brain {
       this.pump();
     };
     this.workers.push(slot);
+  }
+
+  // The app is back in front. A phone that was locked may have dropped a worker without a word: its job goes to a new one.
+  wake() {
+    for (const slot of this.workers) {
+      const { job } = slot;
+      if (job) setTimeout(() => {
+        if (slot.job !== job || !this.workers.includes(slot)) return;
+        slot.worker.terminate();
+        this.workers = this.workers.filter((other) => other !== slot);
+        this.queue.unshift(job);
+        try { this.addWorker(); } catch { /* the others, or the page itself, take over */ }
+        this.pump();
+      }, STUCK_MS);
+    }
   }
 
   // Urgent jobs (the opponent's move, an answer the player is waiting for) jump the queue.

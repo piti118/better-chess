@@ -38,10 +38,18 @@ function cleanGame(game) {
     takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, help: cleanHelp(game.help), isGuided: game.isGuided === true, counted: game.counted === true, isChecked: game.isChecked === true,
     // Engine results are recomputed rather than trusted when they do not fit the game.
     scores: Array.isArray(game.scores) && game.scores.length === game.moves.length + 1 && game.scores.every(isAnalysis) ? game.scores : null,
+    looks: cleanLooks(game.looks, game.moves.length),
   };
 }
 
 const isAnalysis = (a) => isObject(a) && isNumber(a.score, -30000, 30000) && Array.isArray(a.pv) && a.pv.length <= 12 && a.pv.every(Number.isInteger);
+
+// What the engine has seen so far of a game whose review was cut short, by ply: { quick, long }.
+function cleanLooks(looks, last) {
+  if (!isObject(looks)) return null;
+  const clean = (seen) => Object.fromEntries(Object.entries(isObject(seen) ? seen : {}).filter(([ply, view]) => /^\d{1,3}$/.test(ply) && Number(ply) <= last && isAnalysis(view)));
+  return { quick: clean(looks.quick), long: clean(looks.long) };
+}
 
 function cleanCard(card) {
   if (!isObject(card) || !isText(card.fen, 100) || !isUciList([card.move])) return null;
@@ -221,4 +229,4 @@ export class Store {
   }
 }
 
-export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, help: [], isGuided: false, counted: false, isChecked: false, scores: null, ...fields });
+export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, help: [], isGuided: false, counted: false, isChecked: false, scores: null, looks: null, ...fields });

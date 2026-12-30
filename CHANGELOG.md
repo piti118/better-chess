@@ -4,6 +4,8 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-30
 
+- The screen stays on while you play, or go through a game.
+- A review that was cut short carries on where it stopped.
 - A piece you take stays marked in the pile until your next move.
 - The coach's buttons now say if you watch a move or find it yourself.
 - On Marks only and Silent, Pon stays out of your game until you ask.

@@ -19,6 +19,7 @@ import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeWithCare, judgeChance, judgeStanding, judgeCount, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
+import { Awake } from './awake.js';
 import { judgeGame, lookAgain, pickHighlights, chanceAfter, sansOf } from './review.js';
 import { writeGameLog } from './gamelog.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
@@ -48,6 +49,7 @@ const UPSET_PAUSE_MS = 1300, FACE_HEIGHT = 58; // time to read what an upset riv
 const JUST_ARRIVED_MS = 500; // a tap this soon after the moves stopped was still aimed at "Skip ahead"
 const ALONE_EVERY = 3; // after this many games with the coach holding their hand, suggest one that counts
 const QUIET_TRIES = 3; // moves that aren't allowed in one position before a quiet screen says why
+const SAVE_MS = 1500; // how often a review that is going on is saved
 const FIRST_GAMES = 5; // how many games Progress lists before "Show all"
 const LEVEL_UP = 'Your level went up.', SETTLED_AFTER = 3; // a new best means something after this many games that count
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
@@ -60,7 +62,12 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   wearLook(store.data.look);
   sound.load(sounds);
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true); // browsers differ in which of these count
-  document.addEventListener('visibilitychange', () => (document.hidden ? sound.sleep() : sound.wake()));
+  const awake = new Awake({ wakeLock: navigator.wakeLock, isVisible: () => !document.hidden, isNeeded: () => screen && (screen.isBusy?.() ?? !screen.plain) });
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => awake.touch(), true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) sound.sleep(); else { sound.wake(); brain.wake(); }
+    awake.update();
+  });
   board.onShown = (pos, m) => {
     const isPromotion = movePromo(m) > 0;
     sound.play(pos.inCheck() ? 'check' : isPromotion ? 'promotion' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
@@ -169,7 +176,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
 
   const TABS = [['play', 'Play', () => open(setupScreen())], ['fix', 'Practice', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
 
-  // A screen is { tab, view(): board settings, panel(): elements, close?(), plain?, idle?(), leave?(), where?(), more?() }.
+  // A screen is { tab, view(): board settings, panel(): elements, close?(), plain?, isBusy?(), idle?(), leave?(), where?(), more?() }.
   // Only the open one may draw. A screen with `leave` is for playing: no tabs, just a way out, the board and what matters now.
   // `leaveTo` names the screen that `leave` goes back to. Without it the way out is a cross.
   // With `side`, the pieces that were taken are shown from that player's side.
@@ -177,7 +184,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   // `idle` says that reopening the app now would lose nothing.
   // `onRefused` replaces the usual reason for a move that is not allowed.
   // `isAsking` hides everything that leads past the question.
-  // `plain` screens don't need the board, so phones leave it out.
+  // `plain` screens don't need the board, so phones leave it out. A phone stays on at a board, and while a screen `isBusy`.
   function open(next) {
     screen?.close?.(); sheet.close(); scene?.stop(); taken.stop();
     screen = next;
@@ -227,6 +234,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, { sight: screen.sight, faces: smallFaces(screen.form), isLive: view.isLive });
     drawWords();
     if (sheet.open && isMoreOpen) fillSheet(screen.more());
+    awake.update();
   }
   const refusedRule = (view) => (view.canMove && refusal?.key === view.pos.fen() ? refusal.rule : null);
   // The words and the faces, without touching the board.
@@ -969,18 +977,28 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
 
   // ---------- after the game ----------
   const isKept = (game) => game.moves.length >= 2;
+  // A review is saved while it goes on, so a phone that locks or closes the app costs a second or two of it.
+  let saving = null;
+  function saveSoon() { saving ??= setTimeout(saveNow, SAVE_MS); }
+  function saveNow() { if (saving === null) return; clearTimeout(saving); saving = null; store.save(); }
   // Scores a finished game, and the first time also counts it: the level, and the mistakes to practice.
   async function reviewGame(game, onStep = () => {}) {
-    const { data } = store;
+    const { data } = store, isNew = !game.scores || !game.isChecked, looks = isNew ? game.looks ??= { quick: {}, long: {} } : null;
+    const look = async (ply, isLong = false) => {
+      const seen = isLong ? looks.long : looks.quick;
+      if (!seen[ply]) { seen[ply] = await analyze(game.startFen, game.moves.slice(0, ply), false, isLong); if (store.data === data) saveSoon(); }
+      return seen[ply];
+    };
     if (!game.scores) {
-      const scores = await Promise.all(Array.from({ length: game.moves.length + 1 }, (_, i) => analyze(game.startFen, game.moves.slice(0, i)).then((r) => { onStep(); return r; })));
+      const scores = await Promise.all(Array.from({ length: game.moves.length + 1 }, (_, i) => look(i).then((r) => { onStep(); return r; })));
       game.scores ??= scores; // the summary and the background may be at it together
     }
     if (!game.isChecked) {
-      await lookAgain(game, (i) => analyze(game.startFen, game.moves.slice(0, i), false, true));
+      await lookAgain(game, (i) => look(i, true));
       reviewsByGame.delete(game);
       game.isChecked = true;
     }
+    if (isNew) { game.looks = null; if (store.data === data) saveSoon(); }
     // A backup restored in the meantime has its own games and level.
     if (game.counted || store.data !== data) return '';
     game.counted = true;
@@ -1005,7 +1023,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const level = h('b', { class: 'level' }); // stays while the page is drawn again, so it can count
     const total = game.moves.length + 1;
     const me = {
-      tab: summaryTab, plain: true, isYours: true, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
+      tab: summaryTab, plain: true, isYours: true, isBusy: () => !moments, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
       view: () => ({ pos: replay(game.startFen, game.moves), last: 0, flip: game.side === 1 }),
       panel: () => {
         const title = game.kind === 'import' ? game.title || 'Imported game' : game.result === 1 ? 'You won' : game.result === 0 ? 'You lost' : 'A draw';
@@ -1559,7 +1577,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   offline.isIdle = () => screen?.idle?.() === true;
   installer.onChange(() => { if (screen?.plain && !sheet.open) draw(); });
   offline.onChange(() => { if (['play', 'progress'].includes(screen?.tab)) draw(); });
-  const wasHere = () => { if (!screen.isAsking) store.touch(); };
+  const wasHere = () => { saveNow(); if (!screen.isAsking) store.touch(); };
   addEventListener('pagehide', wasHere);
   // After a break, ask who is playing before anything can count for the wrong person.
   document.addEventListener('visibilitychange', () => {

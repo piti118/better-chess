@@ -22,6 +22,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/walk.js      # every highlight of a game fits on a phone without scrolling
     node tests/e2e/players.js   # two people on one phone keep their progress apart, and deleting and backups do only what they say
     node tests/e2e/install.js   # every phone gets the install steps that fit it, and games move into the installed app
+    node tests/e2e/awake.js     # the screen stays on while it should, and a review that was cut short carries on
     node tests/e2e/gamelog.js   # a game can be copied with what the coach said, and reads back the same
     node tools/check-game.js tests/games/some-game.pgn  # what the coach says about a copied game, and which claims don't hold
     node tests/e2e/news.js      # the list of what is new, and the dot that goes away once it was seen
@@ -40,6 +41,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/judge.js` | The only way for a screen to get an opinion about a move. A criticism whose line does not end as claimed is dropped, the label and reason have to fit the size of the drop, and each one gets a second, longer engine look |
 | `src/coachbox.js` | The only place that draws the coach's words, always with a button that plays the proof |
 | `src/review.js`, `src/gamelog.js` | Goes over a whole game and picks the highlights, and writes a game with what the coach said as text to paste. A game a player reports goes into `tests/games/`, with the words the coach must not say again in a `Wrong` tag |
+| `src/awake.js` | Keeps the screen of a phone on at a board and while a game is reviewed, until it was left alone for five minutes |
 | `src/danger.js` | What the coach points out by himself in the hand-holding mode: a checkmate they have ready, or a piece that is really about to be lost |
 | `src/unsafe.js` | The squares where a picked-up piece would be lost, marked in the same mode |
 | `src/opponent.js`, `src/player.js` | Adaptive opponent and the estimate of the player's level |
