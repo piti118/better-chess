@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LOOKS } from '../src/looks.js';
 import { DEFAULT_LOOK, LOOK_NAMES, cleanData, emptyData } from '../src/store.js';
-import { MOODS, moodOf } from '../src/cast.js';
+import { moodOf } from '../src/cast.js';
+import { MOODS } from '../src/expressions.js';
+import { drawFriend, drawYou, pickFriend } from '../src/friends.js';
+import { FACE_NAMES } from '../src/player-faces.js';
 import { VERDICTS } from '../src/coach.js';
 
 test('every look that can be saved can also be worn', () => {
@@ -18,8 +21,22 @@ test('a saved look is kept, and anything else becomes the default', () => {
 
 test('the coach has a face for every verdict', () => {
   for (const verdict of [...Object.keys(VERDICTS), undefined]) assert.ok(MOODS.includes(moodOf(verdict)));
-  assert.equal(moodOf('blunder'), 'shock');
+  assert.equal(moodOf('blunder'), 'gulp');
   assert.equal(moodOf('brilliant'), 'spark');
+});
+
+test('every friend shows every feeling, and none of them looks like another', () => {
+  for (const mood of MOODS) assert.equal(new Set(FACE_NAMES.map((face) => drawFriend(face, mood))).size, FACE_NAMES.length);
+  for (const face of FACE_NAMES) {
+    const pictures = MOODS.map((mood) => drawFriend(face, mood));
+    assert.equal(new Set(pictures).size, MOODS.length, face);
+    for (const picture of pictures) assert.doesNotMatch(picture, /undefined|NaN|null/, face);
+  }
+});
+
+test('the player is the friend they picked, and never the teacher', () => {
+  for (const face of FACE_NAMES) { pickFriend(face); assert.equal(drawYou('calm'), drawFriend(face, 'calm')); }
+  for (const face of [undefined, null, 'horse', 'constructor']) { pickFriend(face); assert.equal(drawYou('calm'), drawFriend('fox', 'calm')); }
 });
 
 test('every color set has values for both day and night', () => {

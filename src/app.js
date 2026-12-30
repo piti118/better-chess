@@ -14,6 +14,7 @@ import { feelingsOf, isQueenLost, isImportantCapture } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
+import { drawYou, pickFriend } from './friends.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
@@ -236,11 +237,14 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     if (screen.leave) panel.querySelector('.foot, .actions')?.append(readMore);
     fitWords(); showDuet();
   }
-  // A screen with an opponent has feelings(): how the coach and the rival look. Other screens only have a mood().
+  // A screen with an opponent has feelings(): how the player's friend and the rival look, and the teacher if he has a mood
+  // of his own. Other screens have one mood(), for the teacher, or for the player's friend where `isYours`.
   function showFaces(isRefused = false) {
-    const { coach, rival: other } = screen.feelings?.() ?? { coach: { mood: screen.mood?.() ?? 'calm' } };
+    const { you, rival: other, teacher = you } = screen.feelings?.() ?? { you: { mood: screen.mood?.() ?? 'calm' } };
+    const speaker = isRefused ? 'teacher' : screen.rivalSays?.() ? 'rival' : screen.isYours || screen.isTeaching?.() === false ? 'you' : 'teacher', { mood, power } = speaker === 'teacher' ? teacher : you;
     rival.show(other && screen.form, other?.mood, other?.power);
-    return cast.show(coach.mood, { power: coach.power, other: other && screen.form ? drawRival(screen.form, other.mood) : '', speaker: !isRefused && screen.rivalSays?.() ? 'rival' : 'coach' });
+    pickFriend(store.me.face);
+    return cast.show({ teacher: drawFace(teacher.mood, { isTeaching: Boolean(screen.leave) }), you: drawYou(you.mood), other: other && screen.form ? drawRival(screen.form, other.mood) : '', speaker, mood, power });
   }
   // Both glance at the square of the last move, and look back a moment later.
   function glanceAt(square) {
@@ -377,7 +381,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   // ---------- small shared pieces ----------
   const endBox = (pos, side) => { const { title, text } = explainEnd(pos, side); return h('div', { class: 'why' }, h('h2', {}, lettered(title)), h('p', {}, text)); };
   // Who is who, small: beside the taken pieces and beside the timeline.
-  const smallFaces = (form) => (hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(form) ? form : 'challenging', 'calm') } : {});
+  const smallFaces = (form) => (hasCharacters() ? { you: (pickFriend(store.me.face), drawYou('calm')), them: drawRival(RIVAL_FORMS.includes(form) ? form : 'challenging', 'calm') } : {});
   function rivalPicture(form) {
     const el = h('span', { class: 'form', 'aria-hidden': 'true' });
     el.innerHTML = drawRival(form, form === store.data.feel ? 'smug' : 'calm');
@@ -499,7 +503,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     ];
     const today = () => (isNewcomer() ? h('div', { class: 'today' }, h('span', {}, 'New to chess? Learn how the pieces move.'), button(lessons.isStarted() ? 'Carry on' : 'Start', learn, 'small')) : isDailyDone(store) ? null : h('div', { class: 'today' }, h('span', {}, `Today's ${DAILY_SIZE} puzzles are ready.`), button('Start', startDaily, 'small')));
     return {
-      tab: 'play', plain: true, idle: () => true,
+      tab: 'play', plain: true, isYours: Boolean(data.player), idle: () => true,
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
       panel: () => (!data.player ? [
         h('h2', {}, 'Have you played chess?'),
@@ -583,15 +587,15 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       form: RIVAL_FORMS.includes(game.feel) ? game.feel : null,
       feelings: () => {
         const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && hasRemark());
-        return { rival: both.rival, coach: isOver ? both.coach : warning || isWarning() ? { mood: 'gulp', power: 2 } : check || hint >= 0 ? { mood: 'think' } : isTalking ? { mood: moodOf(note.review.verdict) } : both.coach };
+        return { rival: both.rival, you: both.you, teacher: warning || isWarning() ? { mood: 'gulp', power: 2 } : check || hint >= 0 ? { mood: 'think' } : isTalking || (answer && note) ? { mood: moodOf(note.review.verdict) } : { mood: 'calm' } };
       },
+      isTeaching: () => !isOver && (isExplaining() || (!thinking && pos.inCheck() && store.data.coach !== 'off')),
       // What counting the pieces leaves out, for a player whose hand the coach holds. On the other settings a look at the
       // lead stays with the pieces and the rules, so that it never costs a game that counts.
       get sight() { return store.data.coach === 'full' && !isOver && !looking ? lookBeyond : null; },
       // The rival talks while it is his turn and right after he took something. The coach's words always go first.
       rivalSays: () => {
-        const isCoachBusy = isOver || isWarning() || answer || warning || looking || check || hint >= 0 || hasRemark() || rareNote() || lessonTip();
-        if (!me.form || !hasCharacters() || isCoachBusy || (!thinking && (pos.inCheck() || settledPly === pos.ply))) return null;
+        if (!me.form || !hasCharacters() || isOver || isExplaining() || (!thinking && (pos.inCheck() || settledPly === pos.ply))) return null;
         return rivalWords({ mood: me.feelings().rival.mood, ply: pos.ply, isThinking: thinking, taken: pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0 });
       },
       get leaveTo() { return looking ? 'Game' : isOver ? 'Summary' : ''; },
@@ -731,6 +735,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           : inCheck ? null : h('p', {}, 'Nothing can be taken for a gain right now, on either side.'),
         theirs.length ? h('p', { class: 'quiet' }, 'Before you take, look once more: a free piece can be a trap.') : null);
     }
+    const isExplaining = () => Boolean(isWarning() || answer || warning || looking || check || hint >= 0 || hasRemark() || rareNote() || lessonTip());
     // For someone who took the lesson: each rule it left out, once a game.
     function lessonTip() {
       if (thinking || !store.data.lesson.isDone || store.data.coach === 'off') return null;
@@ -953,7 +958,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const level = h('b', { class: 'level' }); // stays while the page is drawn again, so it can count
     const total = game.moves.length + 1;
     const me = {
-      tab: summaryTab, plain: true, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
+      tab: summaryTab, plain: true, isYours: true, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
       view: () => ({ pos: replay(game.startFen, game.moves), last: 0, flip: game.side === 1 }),
       panel: () => {
         const title = game.kind === 'import' ? game.title || 'Imported game' : game.result === 1 ? 'You won' : game.result === 0 ? 'You lost' : 'A draw';
@@ -1460,7 +1465,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     };
     return {
-      tab: 'progress', plain: true, view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
+      tab: 'progress', plain: true, isYours: true, view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
       panel: () => [
         h('h2', {}, 'Your progress'),
         player?.history.length > 1 ? levelChart(player.history) : h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),

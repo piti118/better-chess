@@ -13,6 +13,7 @@ async function remarkStays(delays, coach) {
   const { page, note, play, moves, hasReplied } = await game({ fen: LOOSE_ROOK, coach, delays, reply: replyTo(LOOSE_ROOK, 'd1d5', 'd8d5') });
   await play('d1', 'd5');
   await note.waitFor();
+  assert.ok(await page.locator('.pon').isVisible(), 'the teacher comes to say it');
   if (delays.play) assert.equal(await moves(), 1, 'the verdict comes before the reply');
   const words = await note.innerText();
   await hasReplied();
@@ -21,6 +22,8 @@ async function remarkStays(delays, coach) {
   await play('e1', 'f2');
   await page.locator('.by-rival').waitFor();
   assert.equal(await note.count(), 0, 'the next move clears the remark');
+  assert.ok(await page.locator('.pon').isHidden(), 'the teacher leaves when he has nothing to teach');
+  assert.ok(await page.locator('.cast .you').isVisible(), 'the two who play stay');
 }
 
 await Promise.all([
