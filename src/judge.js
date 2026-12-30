@@ -81,6 +81,10 @@ export function judgeMove(pos, m, before, after, options) {
       Object.assign(why, { title: 'A fair trade, but you could win more', text: `Trading pieces while you are ahead is a good idea, but there was something even better. ${why.text}` });
     } else if (review.scoreAfter >= STILL_AHEAD) why.text = `${why.text} You are still ahead, but there was more to win.`;
   }
+  if (review.verdict === 'slip' && why.tag === 'missedmate' && review.scoreAfter >= STILL_AHEAD) {
+    review.verdict = 'missed';
+    why.text = `${why.text} You are still ahead, so nothing is lost.`;
+  }
   // A better move that is a check or a threat is introduced as one, unless the reason says so already.
   if (isBad(review) && why.side === 'best' && better.length) {
     const forcing = forcingNote(pos, best[0]);

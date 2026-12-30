@@ -18,10 +18,17 @@ function remark(judgement, base, number) {
   return `{${[`${number ? `#${number} ` : ''}${verdict ? VERDICTS[verdict] : 'Chance'}: ${why.title}`, why.text, ...proofs.map(({ title, moves }) => `${title}: ${lineWords(base, moves)}`)].map(clean).join(' | ')}}`;
 }
 
+// Which help was used, and before which move: "2 (hint 5w, takeback 9w)". Older games only know how often.
+const HELP_KINDS = ['takeback', 'hint', 'check', 'plan'];
+function helpWords({ takebacks, help = [] }, first, startNumber) {
+  const used = help.filter(({ kind }) => HELP_KINDS.includes(kind)).map(({ kind, ply }) => `${kind} ${startNumber + ((first + ply) >> 1)}${(first + ply) % 2 ? 'b' : 'w'}`);
+  return used.length ? `${takebacks} (${used.join(', ')})` : takebacks;
+}
+
 // `reviews` and `highlights` come from review.js. While a game is still going there are only the remarks in `reviews`.
 // `viewing` is the ply that is on the screen, because a complaint is most likely about that one.
 export function writeGameLog({ game, reviews, highlights = [], viewing = null, version = '', coach = '' }) {
-  const sans = sansOf(game), pos = new Position(game.startFen), first = pos.turn, isDone = Boolean(game.scores);
+  const sans = sansOf(game), pos = new Position(game.startFen), first = pos.turn, startNumber = pos.full, isDone = Boolean(game.scores);
   const number = () => `${pos.full}${pos.turn ? '...' : '.'}`, body = [];
   let seen = '', isBroken = true;
   game.moves.forEach((uci, ply) => {
@@ -36,7 +43,7 @@ export function writeGameLog({ game, reviews, highlights = [], viewing = null, v
   });
   const result = game.result === null ? '*' : game.result === 0.5 ? '1/2-1/2' : (game.result === 1) === (game.side === 0) ? '1-0' : '0-1';
   const tags = { Event: 'Better Chess game log', Version: version || 'unknown', White: game.side ? 'Opponent' : 'Player', Black: game.side ? 'Player' : 'Opponent', Result: result,
-    PlayerSide: game.side ? 'Black' : 'White', Ended: game.reason, Coach: coach, Feel: game.kind === 'import' ? 'brought in' : game.feel, Level: game.opponent, Help: game.takebacks, Viewing: seen,
+    PlayerSide: game.side ? 'Black' : 'White', Ended: game.reason, Coach: coach, Feel: game.kind === 'import' ? 'brought in' : game.feel, Level: game.opponent, Help: helpWords(game, first, startNumber), Viewing: seen,
     FEN: game.startFen === START_FEN ? '' : game.startFen, Scores: isDone ? game.scores.map(({ score }, ply) => ((first + ply) % 2 === game.side ? score : -score)).join(' ') : '' };
   return `${Object.entries(tags).filter(([, value]) => clean(value)).map(([key, value]) => `[${key} "${clean(value)}"]`).join('\n')}\n\n${body.join(' ')} ${result}\n`;
 }

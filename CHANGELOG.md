@@ -7,6 +7,8 @@ The app shows this list under Progress, so it is written for players. How to add
 - On Marks only and Silent, Pon stays out of your game until you ask.
 - Help asks first when it would stop a game from changing your level.
 - A warning about stalemate no longer counts as help.
+- Winning a piece in a won game is no longer called a slip.
+- When your move seems to save a piece, the coach says why it doesn't.
 - With the coach holding your hand, you see where a piece would be lost.
 - You are now the friend you picked, all through the game. Pon is the coach.
 - You can play as Pon too, and everyone starts as him.
