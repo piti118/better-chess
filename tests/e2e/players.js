@@ -61,7 +61,7 @@ await title('Who is playing?'); await tap('Peg'); await page.locator('.sq[aria-l
 await page.locator('.leave').click(); await tap('Save it for later');
 
 // Each wears their own look.
-await tap('Progress'); await tap(/^Forest/); await chip.click(); await tap('Ann');
+await tap('Progress'); await tap('Settings'); await tap(/^Forest/); await chip.click(); await tap('Ann');
 assert.equal(await page.evaluate(() => document.documentElement.dataset.colors), 'sky');
 await page.locator('.leave').click(); await tap('Save it for later');
 
