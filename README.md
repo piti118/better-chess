@@ -57,7 +57,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/standing.js` | How the game stands in plain words, and what the draw rules mean for it, from the pieces and the rules alone |
 | `src/drama.js` | The checkmate, castling and queen scenes and small accents, as a layer over the board that can be removed at any moment |
 | `src/looks.js` | The looks the app can wear. The rules are in [DESIGN.md](DESIGN.md) |
-| `src/comic-scene.js`, `src/comic-moments.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js`, `src/friends.js`, `src/expressions.js`, `src/draw.js` | The comic look: big moments, everything else, its color sets, Pon the teacher, the player's own friend, the feelings they share, and helpers for drawing the characters |
+| `src/comic-scene.js`, `src/comic-moments.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js`, `src/friends.js`, `src/friend-costumes.js`, `src/friend-parts.js`, `src/expressions.js`, `src/draw.js` | The comic look: big moments, everything else, its color sets, Pon the teacher, the player's own friend, the feelings they share, and helpers for drawing the characters |
 | `src/feelings.js`, `src/rival.js`, `src/banter.js` | How the player's friend and the rival feel about a move, the rival's face, and what he says |
 | `src/sound.js`, `src/wood-sounds.js`, `src/sounds.mp3` | Plays the sounds, what each one is made of, and the recordings |
 | `src/comic-sounds.js` | Simpler sounds for when the recordings can't be read |

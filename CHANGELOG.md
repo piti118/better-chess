@@ -6,6 +6,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 - You are now the friend you picked, all through the game. Pon is the coach.
 - You can play as Pon too, and everyone starts as him.
+- Pon's friends look new. Each has a shape and a weakness of its own.
 - The top of the screen says in words if you are ahead or behind.
 - Tap those words to see why, and whether the game is a draw.
 - New sounds: real wood for the pieces, and a marimba for the big moments.
