@@ -217,7 +217,7 @@ async function checkShowMe(page, checkFit) {
   await page.getByText('It chases their knight away first.').waitFor();
   await checkFit(page, 'the way to see it', '.note .looks');
   await shot(page, 'phone-why');
-  await tap(page, 'Play it out');
+  await tap(page, 'Show better move');
   await checkFit(page, 'better move', '.line h3');
   await page.locator('.line .result.shown').getByText('You win a pawn.').waitFor();
   assert.ok(await square(page, 'g4, black bishop').isVisible(), 'the better move is played out on the board');
@@ -225,7 +225,7 @@ async function checkShowMe(page, checkFit) {
   await tap(page, 'Back to the game');
   assert.equal(await pieces(), before, 'the game itself has not changed');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')).current.takebacks), 0, 'looking at the better move is not help');
-  await openMore(page); await page.locator('dialog').getByRole('button', { name: 'Play it out' }).click(); // the same from the More sheet
+  await openMore(page); await page.locator('dialog').getByRole('button', { name: 'Show better move' }).click(); // the same from the More sheet
   await page.locator('.line h3').waitFor(); await tap(page, 'Back to the game');
   await move(page, 'a7', 'a6');
   console.log('A better move can be played out on the board, even after the computer has answered');
@@ -631,7 +631,7 @@ async function oneFile() {
   assert.equal(seen.size, 4, `timeline drag stopped: ${[...seen]}`);
   // A mistake can be tried again on the spot, and then the walk goes on from there.
   await openMore(page); await page.locator('.moves button:has(.sign:not(.great))').first().click();
-  await tap(page, 'Try it yourself');
+  await tap(page, 'Let me find it');
   await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
   await tap(page, 'Back to review');
   await page.getByText(/^Highlight \d of/).waitFor();
@@ -640,7 +640,7 @@ async function oneFile() {
   for (let ply = 0; ply < 27; ply++) {
     await page.locator('#ply').fill(String(ply));
     if (!await page.locator('.panel').locator('.badge.slip, .badge.missed, .badge.mistake, .badge.blunder').count()) continue;
-    await page.locator('.looks').getByRole('button', { name: 'Play it out' }).click();
+    await page.locator('.looks').getByRole('button', { name: /^Show (mistake|better move)$/ }).first().click();
     await page.locator('.panel .line li').first().waitFor(); shown++;
   }
   assert.ok(shown >= 5, `only ${shown} criticised moves in a game full of mistakes`);

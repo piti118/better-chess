@@ -427,7 +427,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   }
   // The line that a discovered check runs along.
   // What the board shows beside a judgement: only the one idea its title is about. What they can do now gets its arrow. A
-  // move the player missed gets none, because its piece may have left: "Better move" shows it from where it stood.
+  // move the player missed gets none, because its piece may have left: "Show better move" shows it from where it stood.
   function pictureOf(review, pos) {
     if (!review) return {};
     const { side, squares, line } = review.why, reply = side === 'reply' && isBad(review) ? review.reply?.[0] : 0;
@@ -815,7 +815,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       const clue = review.why.mate && !thinking && pos.turn === game.side ? [button('Give me a clue', () => askHelp('hint', showHint))] : [];
       return coachLine(review, { ...told(), extra: clue, title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
     }
-    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: (proof) => (isPlan() ? askHelp('plan', () => look(proof)) : look(proof)), shown: line?.label, isLive: true });
+    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: (proof) => (isPlan() ? askHelp('plan', () => look(proof)) : look(proof)), shown: line?.label });
     // The computer has answered, and not with the move that the reason is about.
     function wentAnotherWay() {
       const { review: { why, reply }, ply } = note, answered = game.moves[ply + 1];
@@ -1294,7 +1294,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         if (isOpen(me) && at === ply) onShow({ title, kind: 'best', moves });
       };
       return coachBox(review, { did: `You played ${describeMove(base, m)}.`, onShow, shown: line?.label, extra: [
-        isBad(review) ? button('Try it yourself', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to review', leaveTo: 'Review', withLead: false, inReview: true }))) : null,
+        isBad(review) ? button('Let me find it', () => open(trainScreen([{ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: base.full }], { back: () => open(reviewScreen(game, ply)), backLabel: 'Back to review', leaveTo: 'Review', withLead: false, inReview: true }))) : null,
         review.bait && !review.proofs.some(({ title }) => title === 'If they take it') ? button('What if they take it?', () => followUp(review.bait, 'If they take it')) : null,
         review.threat ? button('What if they ignore it?', () => followUp(PASS, 'If they ignore it')) : null].filter(Boolean) });
     }

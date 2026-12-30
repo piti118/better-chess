@@ -304,7 +304,7 @@ const journeys = [
     await tap(page, 'Show me why'); await page.locator('.line .result.shown').waitFor(); await look(page, 'blunder why');
     await tap(page, 'Play on'); await page.locator('.tool:enabled').getByText('Danger check').waitFor(); await look(page, 'note');
     await tap(page, 'Why?'); await look(page, 'note open');
-    await tap(page, 'Play it out'); await page.locator('.line .result.shown').waitFor(); await look(page, 'played out');
+    await tap(page, /^Show (mistake|better move)$/); await page.locator('.line .result.shown').waitFor(); await look(page, 'played out');
     // Three ways to see it: the most buttons a remark has.
     const guard = await playing('rq2k2r/p6p/n1p1p1pb/1p1p1b2/3P3P/N1P2N2/PP2QPB1/R3K1R1 b Qkq - 0 19', 'marks', 1);
     await square(guard, 'g6'); await square(guard, 'g5'); await guard.locator('.stamp').click();
@@ -353,10 +353,10 @@ const journeys = [
     await page.locator('#pgn').fill(PGN); await tap(page, 'Black'); await tap(page, 'Review this game');
     await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 90000 }); await look(page, 'summary');
     await page.getByRole('button', { name: 'Walk through the game' }).click({ timeout: 60000 }); await page.getByText(/^Highlight 1 of/).waitFor(); await look(page, 'walk-through');
-    await tap(page, 'Play it out'); await page.locator('.line .result.shown').waitFor(); await look(page, 'walk-through line');
+    await tap(page, /^Show (mistake|better move)$/); await page.locator('.line .result.shown').waitFor(); await look(page, 'walk-through line');
     await tap(page, /^More$/); await look(page, 'more in a review'); await tap(page, 'Close');
     await tap(page, 'Next highlight'); await page.getByRole('button', { name: 'Skip ahead' }).waitFor(); await look(page, 'on the way');
-    await page.getByText(/^Highlight 2 of/).waitFor(); await tap(page, 'Try it yourself');
+    await page.getByText(/^Highlight 2 of/).waitFor(); await tap(page, 'Let me find it');
     await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'try it yourself');
     await tap(page, 'Back to review'); await tap(page, /^More$/); await tap(page, 'Close');
     const leave = page.locator('header .leave');

@@ -62,7 +62,7 @@ function noteOn(pos, m) {
 // `before` and `after` are engine results for the positions around the move. `isChasing`: the player knows of a checkmate.
 export function judgeMove(pos, m, before, after, options) {
   const review = reviewMove(pos, m, before, after, options), { best, reply, why } = review;
-  const better = best.length && best[0] !== m ? [{ label: 'Better move', title: 'The better move', kind: 'best', moves: best, note: noteOn(pos, best[0]) }] : [];
+  const better = best.length && best[0] !== m ? [{ label: 'Show better move', title: 'The better move', kind: 'best', moves: best, note: noteOn(pos, best[0]) }] : [];
   const played = (label, title, kind) => ({ label, title, kind, moves: [m, ...reply] });
   // Without a proof there is no criticism. But a big drop is on the graph for everyone to see, so then the coach says
   // that something went wrong and that it can't show why. Only a small one is waved away.
@@ -90,10 +90,10 @@ export function judgeMove(pos, m, before, after, options) {
     const forcing = forcingNote(pos, best[0]);
     if (forcing && (/ is check/.test(forcing) || !why.text.includes('In all,')) && !(/ is check/.test(forcing) ? /\bcheck/i : /\battack|chase|threat/i).test(why.text)) why.text = `${why.text} ${forcing}`;
   }
-  if (isBad(review)) review.proofs = why.side === 'reply' ? [played('What goes wrong', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
-  else if (review.verdict === 'hard') review.proofs = [...(reply.length > 1 ? [played('What happens next', 'What happens next', 'bad')] : []), ...better];
+  if (isBad(review)) review.proofs = why.side === 'reply' ? [played('Show mistake', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
+  else if (review.verdict === 'hard') review.proofs = [...(reply.length > 1 ? [played('Show what happens next', 'What happens next', 'bad')] : []), ...better];
   else if (review.verdict === 'okay') review.proofs = better;
-  else review.proofs = why.strong && reply.length ? [why.mate ? played('Show me the moves', 'The way to checkmate', 'best') : played('How it works', 'How it works', 'best')] : [];
+  else review.proofs = why.strong && reply.length ? [why.mate ? played('Show me the moves', 'The way to checkmate', 'best') : played('Show how it works', 'How it works', 'best')] : [];
   // Praise for a plan needs the plan, and an answer to "but they can just take it".
   if (isSpecial(review) && (!review.proofs.length || review.why.taking?.kind === 'unclear')) review.verdict = 'best';
   // When taking loses to something else, that can be played out too: from the move itself, or from the better one.
@@ -127,7 +127,7 @@ export function judgeChance(pos, { pv }) {
   if (taking?.kind === 'unclear') return null;
   return {
     why: { title: end.wins ? 'You can checkmate them from here' : `You can win ${end.won} here`, text: `${idea ? `You can answer with ${describeMove(pos, moves[0])}. ${idea.text}` : tellLine(pos, moves, side)}${taking ? ` ${taking.text}` : ''}`, line: idea?.line },
-    proofs: [{ label: 'Your chance', title: 'Your chance', kind: 'best', moves }],
+    proofs: [{ label: 'Show your chance', title: 'Your chance', kind: 'best', moves }],
   };
 }
 

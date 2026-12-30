@@ -40,7 +40,7 @@ test('the review calls it a blunder and shows the win, and the end names it too'
   assert.equal(j.verdict, 'blunder');
   assert.equal(j.why.title, 'Stalemate threw the win away');
   assert.match(j.why.text, /You had checkmate in 2: queen to \w\d, check\. After king to \w\d, queen to \w\d is checkmate\./);
-  assert.deepEqual(j.proofs.map(({ label }) => label), ['What goes wrong', 'Better move']);
+  assert.deepEqual(j.proofs.map(({ label }) => label), ['Show mistake', 'Show better move']);
   assert.equal(judgeSwing(pos, [m], 1, j), 'Stalemate threw the win away here');
   const end = replay(REPORTED, ['e4f4']);
   assert.match(explainEnd(end, 1).text, /You had checkmate in 2/);

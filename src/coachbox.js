@@ -14,12 +14,14 @@ export function lettered(text) {
 }
 
 // The buttons for `proofs`. `onShow(proof)` must play that proof out. `shown` is the title of the one on the board.
-// The first proof is the one the words are about. Its button comes first and has the same name on every card.
-// Two keep their own name: a small better move beside words about nothing much, and a checkmate in a game that is still on (`isLive`).
-function proofButtons({ verdict, proofs, why }, { onShow, shown, isLive, extra = [] }) {
+// The first proof is the one the words are about. Its button comes first and looks the same on every card. A button that
+// plays moves to watch is called "Show ..." and says what it shows. Where it's the player's turn the name starts with "Let me".
+function proofButtons({ verdict, proofs }, { onShow, shown, extra = [] }) {
   if (isBad({ verdict }) && !proofs.length || proofs.length && !onShow) throw new Error('The coach has to be able to show this');
-  const isMain = (i) => i === 0 && verdict !== 'okay' && !(isLive && why.mate);
-  const all = [...proofs.map((proof, i) => button(isMain(i) ? [icon('play'), 'Play it out'] : proof.label, () => onShow(proof), `${isMain(i) ? 'play' : ''} ${shown === proof.title ? 'on' : ''}`)), ...extra.map((el) => { el.classList.add('extra'); return el; })];
+  const all = proofs.map((proof, i) => button([i ? null : icon('play'), proof.label], () => onShow(proof), `${i ? '' : 'play'} ${shown === proof.title ? 'on' : ''}`));
+  // "Let me find it" is about the better move, so it stands right behind the button that shows that move.
+  const better = proofs.findIndex(({ title }) => title === 'The better move');
+  all.splice(better < 0 ? all.length : better + 1, 0, ...extra.map((el) => { el.classList.add('extra'); return el; }));
   return all.length ? h('div', { class: 'row looks' }, all) : null;
 }
 

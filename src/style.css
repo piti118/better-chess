@@ -167,7 +167,7 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
 .tally.waiting .set:not(:has(i:not(.new))){visibility:hidden}
 .tally-note{position:absolute;right:0;top:calc(100% - 2px);z-index:9;width:min(320px,100%);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;box-shadow:0 6px 20px #0006}.focus header .tally-note{right:0}.tally-note p{margin:6px 0 0}.tally-note .quiet{font-size:13px}
 .foot{position:sticky;bottom:0;z-index:2;margin-top:auto}.foot .looks{gap:5px;padding-bottom:5px;background:var(--card)}.foot .looks .btn{font-size:14px;min-height:42px!important}
-.btn.play{display:inline-flex;gap:5px}.btn.play .icon{width:17px;height:17px;fill:currentColor;flex:none}.foot .btn.play:not(:only-child){flex:0 0 36%}
+.btn.play{display:inline-flex;gap:5px}.btn.play .icon{width:17px;height:17px;fill:currentColor;flex:none}.foot .looks:has(.btn:nth-child(3)) .btn{font-size:13px;padding-inline:3px!important}
 .looks{gap:6px;width:100%}.looks .btn{flex:1 1 auto;padding:8px 6px;font-size:14px;white-space:nowrap}
 .sheet{width:min(100%,460px);max-height:min(86vh,760px);max-height:min(86dvh,760px);border:0;border-radius:20px;padding:0;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}.sheet::backdrop{background:#06121ca0}
 .extras{display:grid;gap:18px;padding:20px 20px 4px}.extras:has(+[hidden]){padding-bottom:calc(20px + env(safe-area-inset-bottom))}.extras section{display:grid;gap:8px}.extras .standing{border:0;padding:0}.extras .why h2{font-size:19px}.done{position:sticky;bottom:0;z-index:2;background:var(--card);padding:12px 20px calc(12px + env(safe-area-inset-bottom));flex-wrap:nowrap}.done[hidden]{display:none}.done .btn{flex:1 1 auto;min-height:52px}.done .main{flex-grow:2}.sheet>.banner>h2{padding:20px 20px 0}
@@ -201,8 +201,9 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
   .board{width:min(100%,calc(100vh - 258px));width:min(100%,calc(100dvh - 258px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 290px - var(--edge,0px)));width:min(100%,calc(100dvh - 290px - var(--edge,0px)))}
   h2,.why h2,.focus h2{font-size:18px}.focus header{padding-bottom:0}.panel{padding:10px 16px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.graph+.says .turn{display:none}
 }
+@media(max-width:400px){.foot .looks:has(.btn:nth-child(3)){gap:4px;.btn{font-size:12.5px;padding-inline:1px!important;gap:3px}.icon{width:13px;height:13px}}}
 /* A low phone has room for one row of the coach's buttons. With four of them, trying the move again gives way. */
-@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:700px){.foot .looks:has(.btn:nth-child(4)){.btn{flex:1 1 auto;font-size:13px;padding-inline:2px!important}.extra{display:none}}}
+@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:700px){.foot .looks:has(.btn:nth-child(4)){.btn{font-size:12px;padding-inline:0!important}.extra{display:none}}}
 @media(max-width:350px){.player>span:last-child{display:none}nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
 /* The words name the move too, so a narrow header can do without it. Two lines on a button are as tall as the tools beside it. */
 @media(max-width:400px){.where span:not(.long){display:none}.actions .btn{padding-block:4px;font-size:15px;line-height:1.15}}
