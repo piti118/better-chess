@@ -34,7 +34,7 @@ export function lessonScreens({ store, board, sound, open, draw, isOpen, say, ac
       get form() { return WITH_RIVAL.includes(step().kind) ? 'gentle' : null; },
       feelings: () => {
         const isAttacked = step().kind === 'escape';
-        return { coach: { mood: { wrong: 'wince', right: isMated() ? 'win' : 'proud' }[stage] ?? (isAttacked ? 'gulp' : 'calm') },
+        return { you: { mood: { wrong: 'wince', right: isMated() ? 'win' : 'proud' }[stage] ?? (isAttacked ? 'gulp' : 'calm') },
           rival: { mood: { wrong: 'smug', right: isMated() ? 'meltdown' : 'wince' }[stage] ?? (isAttacked ? 'smug' : step().kind === 'check' ? 'calm' : 'sweat') } };
       },
       view: () => {

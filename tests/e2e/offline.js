@@ -275,7 +275,7 @@ async function checkStalemate(page, checkFit) {
   await square(page, 'e4, black queen').waitFor(); // still where it was
   await tap(page, 'Another move'); await warned.waitFor({ state: 'detached' });
   await move(page, 'e4', 'f4'); await warned.waitFor(); await tap(page, 'Play it anyway');
-  await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await page.getByText('You had checkmate in 2').waitFor();
+  await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await page.locator('.panel').getByText('You had checkmate in 2').waitFor(); // the words for screen readers say it too
   await tap(page, 'Go over the game'); await tap(page, 'Walk through the game');
   await page.getByRole('heading', { name: 'Stalemate threw the win away' }).waitFor({ timeout: 20000 }); await shot(page, 'phone-stalemate-review');
   // It waits under Practice, to be won this time.
@@ -290,7 +290,7 @@ async function checkStalemate(page, checkFit) {
   await move(page, 'e4', 'f4'); await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await tap(page, 'Take it back');
   await move(page, 'e3', 'c5'); await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
   await move(page, 'e4', 'g6'); await page.getByRole('heading', { name: 'You finished it' }).waitFor({ timeout: 20000 }); await tap(page, 'Next ending');
-  await page.getByText('Queen and king, up close').waitFor();
+  await page.getByText('Queen and king, up close').waitFor({ state: 'attached' }); // a full header hides it
   console.log('A stalemate that throws a win away gets a warning, a review and practice');
 }
 

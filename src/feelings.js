@@ -1,9 +1,9 @@
-// What Pon the coach and the rival feel about the last move. Both come from the same moment, so they react as
+// What the player's friend and the rival feel about the last move. Both come from the same moment, so they react as
 // opposites. It only uses what the player can see, unless the coach may talk: a face must not say what the coach won't.
 import { POINTS, countMaterial, exchangeGain } from './coach.js';
 import { PAWN, QUEEN, moveTo, movePromo, isCastle } from './chess.js';
 
-const feel = (coach, rival, power = 1) => ({ coach: { mood: coach, power }, rival: { mood: rival, power } });
+const feel = (you, rival, power = 1) => ({ you: { mood: you, power }, rival: { mood: rival, power } });
 // Moods that mean the same, so a face doesn't repeat itself move after move.
 const VARIANTS = { calm: ['calm', 'hum'], proud: ['proud', 'wink'], greedy: ['greedy', 'feast'] };
 const RIVAL_VARIANTS = { greedy: ['greedy', 'gloat'], calm: ['calm', 'side'] };
@@ -72,7 +72,7 @@ export function feelingsOf({ pos, side, coach, verdict, isSettled }) {
   if (end) return end.winner === null ? feel('think', 'calm') : end.winner === side ? feel('win', 'meltdown', 3) : feel('lose', 'gloat', 3);
   const isMine = pos.turn !== side && pos.ply > 0;
   const mine = isMine && afterMine(pos, coach === 'off' ? undefined : verdict);
-  const now = isMine ? { coach: mine.coach, rival: (coach === 'full' ? mine : afterMine(pos)).rival } : (!isSettled && pos.ply > 0 && afterTheirs(pos, side, coach !== 'off')) || standing(pos, side);
+  const now = isMine ? { you: mine.you, rival: (coach === 'full' ? mine : afterMine(pos)).rival } : (!isSettled && pos.ply > 0 && afterTheirs(pos, side, coach !== 'off')) || standing(pos, side);
   const vary = (face, variants) => { const list = variants[face.mood]; return list ? { ...face, mood: list[(pos.ply >> 1) % list.length] } : face; };
-  return { coach: vary(now.coach, VARIANTS), rival: vary(now.rival, RIVAL_VARIANTS) };
+  return { you: vary(now.you, VARIANTS), rival: vary(now.rival, RIVAL_VARIANTS) };
 }

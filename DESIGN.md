@@ -19,7 +19,7 @@ One material, two volumes. An ordinary move is a quiet panel. Checkmate is a spl
 | `--light`, `--dark`, `--last-light`, `--last-dark` | Board squares, always flat: a pattern behind the pieces is distracting |
 | `--field`, `--rays` | Behind the coach. The field changes with the mood, so a blunder and a checkmate never share a color |
 | `--ground`, `--ground-rays` | The checkmate splash page |
-| `--coat`, `--mane`, `--tone`, `--scarf`, `--face`, `--cheek` | The coach: the costume, then Pon |
+| `--coat`, `--mane`, `--tone`, `--scarf`, `--face`, `--cheek` | Pon the teacher: the costume, then the one inside |
 
 `src/comic.css` holds the shapes and the black-and-white values. A color set in `src/comic-colors.css` only changes values, for day and night. In a new set, black pieces need a contrast of at least 4 to 1 on the dark squares, and text at least 4.5 to 1.
 
@@ -43,11 +43,11 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 
 ## The faces
 
-Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the words: a pawn in a home-made horse costume, brave for about four seconds at a time, and learning like the player. Keep the floppy ear, the sewn-on eyes and the pawn's base in every drawing, because they make the outline Pon's own. The costume joins in: the ears stand up or drop, and the arms go up when something great happens. The **rival** is Baron Brick (`src/rival.js`), behind the far edge of the board: a castle the size of a teacup who thinks he is the biggest thing on the board. Keep the crown that is too big for him, the mustache and the gate that is his mouth. When he gloats, his tongue rolls out as a carpet. Easy, challenging and hard are the same Baron with more on: a flag, a cape, then horns and flames. In a gentle game he is half asleep.
+Three characters share the page, and each has one job. The **teacher** is Pon (`src/cast.js`): a pawn in a home-made horse costume, brave for about four seconds at a time, who learned everything the hard way. He explains, warns, praises and gives hints, with a pointer made from a broomstick, and he leaves when he has nothing to teach. He is never the player. Keep the floppy ear, the sewn-on eyes and the pawn's base in every drawing, because they make the outline Pon's own. **You** are the friend you picked under Players (`src/friends.js`), and that friend stands wherever the app shows your side: below the board, in the big scenes, beside the pieces you took, in the review and when you win or lose. The **rival** is Baron Brick (`src/rival.js`), behind the far edge of the board: a castle the size of a teacup who thinks he is the biggest thing on the board. Keep the crown that is too big for him, the mustache and the gate that is his mouth. When he gloats, his tongue rolls out as a carpet. Easy, challenging and hard are the same Baron with more on: a flag, a cape, then horns and flames. In a gentle game he is half asleep.
 
-`src/feelings.js` decides both faces from the same moment, so they react as opposites:
+`src/feelings.js` decides the faces of the two who play from the same moment, so they react as opposites. Pon's face follows what he is saying.
 
-| Moment | Coach | Rival |
+| Moment | You | Rival |
 | --- | --- | --- |
 | Your great or brilliant move | spark | stunned |
 | Your mistake or blunder | shock | smug, gloat |
@@ -64,15 +64,16 @@ Two characters share the page. The **coach** is Pon (`src/cast.js`), next to the
 - A face never says what the coach may not. On Silent both use only what is visible on the board, and the rival also ignores the coach's marks on Marks only.
 - The feeling is in the eyes. Text and big effects stay for the big moments.
 - A blunder, a great move and a brilliant move also get a cut-in: the rival's face on a strip across the board, away from the piece it is about.
+- Pon and the friends share the drawings of their feelings (`src/expressions.js`). The costume joins in on its own: ears, spikes, googly eyes and a saucepan stand up when something great happens and droop when it hurts, and the arms go up or to the cheeks.
 - They blink now and then and glance at the last move. Nothing else moves by itself, and with reduced motion they are still.
-- While playing, both stand under the balloon and the page is split between them. Whoever talks is large, bright and has the bigger half, and the balloon points at them. The other one waits in the shade.
+- While playing, the rival stands on the left and you on the right, always, and the page is split between you. Whoever talks is large and bright, and the balloon points at them. The other one waits in the shade. When Pon has something to teach he steps in between, in front, and both players wait.
 - What the coach says about your move stays until your next move. Every mark on the board opens its reason with a tap. "Your move" is only there when nobody has anything else to say.
 - The rival talks on his turn and right after he takes something (`src/banter.js`). His lines come from his mood, so they give away no more than his face. The coach's words always go first, and only the coach teaches.
 - They only take space that is left over, and the board never gets smaller for them. Without room for both, the rival moves to the header.
 
 ### The players
 
-People who share a device each pick one of Pon's friends (`src/player-faces.js`). They are pawns too, each of another wood, and each is dressed as what they would like to be in things from around the house: a paper bag, a saucepan, two socks. A friend needs one joke that shows without words (the owl costume is awake, the one inside is asleep), an outline of their own that stands out over the disc, and a pawn's base or something else to sit in. Never a horse or a castle, because those talk. The saved keys (`fox`, `frog`…) never change. A face keeps its own colors in every look, since it stands for a person, and nobody shares one.
+People who share a device each pick one of Pon's friends (`src/player-faces.js`). They are pawns too, each of another wood, and each is dressed as what they would like to be in things from around the house: a paper bag, a saucepan, two socks. A friend needs one joke that shows without words (the owl costume is awake, the one inside is asleep), an outline of their own that stands out over the disc, and a pawn's base or something else to sit in. Never a horse or a castle, because those are the teacher and the rival. `src/player-faces.js` has the still picture for the header and the lists, `src/friends.js` the figure with every feeling. Change both together. The saved keys (`fox`, `frog`…) never change. A face keeps its own colors in every look, since it stands for a person, and nobody shares one.
 
 - With several players, the header shows who is playing on every screen with tabs, and the button that starts a game says their name.
 - After a break of five minutes the app asks "Who is playing?" before anything else. The question has no way around it, and one tap answers it. It never interrupts a lesson, a puzzle or a review.
@@ -131,7 +132,7 @@ These rules are older than the comic look, and they win:
 - Every criticism has a button that shows why on the board.
 - The first lesson never names a square: it points at the board. A star is where to go, dots are where the piece can go, stripes are where the king can't.
 
-New parts follow the same split. The "who is ahead" graph is a thin strip with one bar for each move: up in the coach's color (the scarf) when you lead, down in the rival's color (the cape) when they do, with a face beside each half and pale bars while it is about even. It has one size and one place on every move, whatever is said below it, because it is also the handle for going through the game. The stops of "Next highlight" are small marks on the strip itself: a red ? on the lower edge for your mistake, a ?! beside it in its own color for a missed chance, a ! on the upper edge for a move played well. In a long game they shrink rather than overlap, and lose their letter. While a finger holds it only the marker, the board and one short line follow: no marks, sounds or flying pieces until the finger lets go. The reason for a move that isn't allowed is an ordinary balloon, not a shout.
+New parts follow the same split. The "who is ahead" graph is a thin strip with one bar for each move: up in blue when you lead, down in the rival's color (the cape) when they do, with a face beside each half and pale bars while it is about even. It has one size and one place on every move, whatever is said below it, because it is also the handle for going through the game. The stops of "Next highlight" are small marks on the strip itself: a red ? on the lower edge for your mistake, a ?! beside it in its own color for a missed chance, a ! on the upper edge for a move played well. In a long game they shrink rather than overlap, and lose their letter. While a finger holds it only the marker, the board and one short line follow: no marks, sounds or flying pieces until the finger lets go. The reason for a move that isn't allowed is an ordinary balloon, not a shout.
 
 ## Holding the player's hand
 

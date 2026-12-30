@@ -3,7 +3,7 @@ import { h, s } from './dom.js';
 import { CastleScene, QueenScene, PromotionScene, PassingScene, shake } from './drama.js';
 import { OPENING, page, focusLines, popBurst, splashPage } from './comic-scene.js';
 import { moveFrom, moveTo, KNIGHT, BISHOP, ROOK, QUEEN } from './chess.js';
-import { drawFace } from './cast.js';
+import { drawYou } from './friends.js';
 import { drawRival } from './rival.js';
 
 const PROMOTED = { [KNIGHT]: 'KNIGHT', [BISHOP]: 'BISHOP', [ROOK]: 'ROOK', [QUEEN]: 'QUEEN' };
@@ -33,7 +33,7 @@ const helloWords = (type, isMine) => (isMine ? ['HELLO,', `${PROMOTED[type]}!!`]
 // It starts with the grin of someone who knows what is coming, and the sunglasses are the payoff.
 export class ComicCastle extends CastleScene {
   get isLow() { return this.inward < 0; }
-  face(mood) { return this.isMine ? drawFace(mood) : drawRival(this.form, mood); }
+  face(mood) { return this.isMine ? drawYou(mood) : drawRival(this.form, mood); }
 
   open() {
     const [x, y] = this.board.center(moveTo(this.king)), el = page(s('path', { class: 'ground', d: 'M-10 -10H810V810H-10Z' }), s('path', { class: 'focus-lines', d: focusLines(x, y, 1) }), s('path', { class: 'focus-lines', d: focusLines(x, y, 5) }), s('path', { class: 'edge', d: `M0 ${this.isLow ? 800 - RANK : RANK}H800` }));
@@ -77,7 +77,7 @@ export class ComicQueen extends QueenScene {
     this.hero = hero(this.layer, this.face('shock', 'stunned'), this.side, 44);
   }
 
-  face(mine, theirs) { return this.isMine ? drawRival(this.form, theirs) : drawFace(mine); }
+  face(mine, theirs) { return this.isMine ? drawRival(this.form, theirs) : drawYou(mine); }
 
   word() {
     this.hero.innerHTML = this.face('teary', 'teary'); pop(this.hero);
@@ -94,9 +94,9 @@ export class ComicQueen extends QueenScene {
 }
 ComicQueen.prototype.easing = FRAMES;
 
-// Whoever promotes enjoys it. Pon is a pawn too, so nobody is happier about yours.
+// Whoever promotes enjoys it. Your friend is a pawn too, so nobody is happier about yours.
 export class ComicPromotion extends PromotionScene {
-  face(mood, theirs) { return this.isMine ? drawFace(mood) : drawRival(this.form, theirs); }
+  face(mood, theirs) { return this.isMine ? drawYou(mood) : drawRival(this.form, theirs); }
 
   open() {
     const [x, y] = this.board.center(this.square);
@@ -117,7 +117,7 @@ ComicPromotion.prototype.easing = FRAMES;
 
 // The page leaves the two files open where it happens, with every square the runaway and its catcher touch.
 export class ComicPassing extends PassingScene {
-  face(mood) { return this.isMine ? drawFace(mood) : drawRival(this.form, mood); }
+  face(mood) { return this.isMine ? drawYou(mood) : drawRival(this.form, mood); }
 
   open() {
     const { board, layer } = this, [x, y] = board.center(this.skipped), [besideX] = board.center(this.taker), left = Math.min(x, besideX) - 50, top = y - 150, right = left + 200, bottom = top + 300;
