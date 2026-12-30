@@ -56,7 +56,7 @@ async function readMore(page) {
   await tap(page, /^(Close|Keep playing)$/);
   return text;
 }
-const NOT_COUNTED = /This game won't change your level/; // help was used, or the coach holds the hand
+const NOT_COUNTED = /this game won't change your level/i; // help was used, or the coach holds the hand
 const setSound = (page, value) => page.getByRole('group', { name: 'Sound' }).getByRole('button', { name: value, exact: true }).click();
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
@@ -104,7 +104,7 @@ async function playAndReview(page, label) {
   await page.locator('.sq.mine').first().waitFor();
   assert.equal(await heard(), before, 'muted means silent');
   await openMore(page); await setSound(page, 'On'); await tap(page, /^(Close|Keep playing)$/);
-  await tap(page, 'Hint');
+  await tap(page, 'Hint'); await tap(page, 'Show the hint'); // the game still counts, so it asks first
   await page.locator('.hint').waitFor();
   // Leaving keeps the game for later.
   await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Save it for later');
@@ -245,7 +245,7 @@ async function checkAccents(page) {
 async function checkRefused(page, checkFit) {
   const inCheck = 'rnbqk2r/pppp2pp/5p1n/4p2Q/1bB5/2N1P1P1/P1PP1P1P/R1B1K1NR b KQkq - 0 6', reason = (words) => page.locator('.refused').getByText(words).waitFor({ timeout: 2000 });
   const pick = async (from, to) => { await square(page, from).click(); await square(page, to).click(); };
-  await coachMoment(page, 'off', inCheck, null, null, { side: 1 });
+  await coachMoment(page, 'full', inCheck, null, null, { side: 1 });
   await page.getByText('Their queen on h5 attacks your king.').waitFor();
   assert.equal(await page.locator('.arrow.check').count(), 1);
   await pick('e8', 'g8'); await reason("You can't castle while you are in check from their queen on h5.");
@@ -313,7 +313,7 @@ async function checkDanger(page, checkFit) {
   const fen = '4k3/8/5n2/r7/6Q1/8/3B4/4K3 w - - 0 1', open = () => coachMoment(page, 'off', fen);
   const setChecks = (n) => page.evaluate((checks) => { const d = JSON.parse(localStorage.getItem('better-chess')); d.checks = checks; localStorage.setItem('better-chess', JSON.stringify(d)); }, n);
   await setChecks(0); await open();
-  await tap(page, 'Danger check');
+  await tap(page, 'Danger check'); await tap(page, 'Check for danger');
   await page.getByText('Your queen on g4 can be taken by their knight on f6').waitFor();
   assert.equal(await page.locator('.sq.danger').count(), 1);
   assert.equal(await page.locator('.sq.free').count(), 1);
@@ -321,7 +321,7 @@ async function checkDanger(page, checkFit) {
   assert.match(await readMore(page), NOT_COUNTED);
   // Once they know the button, players look first. Finding everything is not help.
   await setChecks(5); await open();
-  await tap(page, 'Danger check');
+  await tap(page, 'Danger check'); await page.getByText('If you miss something').waitFor(); await tap(page, 'Check for danger');
   await page.getByRole('heading', { name: 'What can be taken?' }).waitFor();
   await checkFit(page, 'danger check question', '.panel h2');
   await square(page, 'g4').click(); await square(page, 'a5').click();
@@ -329,7 +329,7 @@ async function checkDanger(page, checkFit) {
   await tap(page, 'Check my 2');
   await page.getByText('Exactly right.').waitFor();
   assert.doesNotMatch(await readMore(page), NOT_COUNTED);
-  await open(); await tap(page, 'Danger check'); await tap(page, 'Nothing is free');
+  await open(); await tap(page, 'Danger check'); await tap(page, 'Check for danger'); await tap(page, 'Nothing is free');
   await page.getByText('You found 0 of 2.').waitFor();
   assert.match(await readMore(page), NOT_COUNTED);
 }
@@ -491,10 +491,10 @@ async function checkCoach(page) {
   assert.ok(await page.locator('.stamp').isHidden());
   assert.match(await readMore(page), /You played knight to c3/);
 
-  // Turned down, it marks the blunder and plays on. Turned off, it says nothing.
+  // Turned down, it only marks the blunder and plays on. Turned off, it does nothing.
   await coachMoment(page, 'marks', opening, 'd1', 'g4');
   await theyPlayed(page);
-  assert.equal(await page.locator('.note .badge').innerText(), 'Blunder');
+  assert.equal(await page.locator('.note').count(), 0); assert.match(await readMore(page), /Blunder/, 'the reason waits under More');
   await coachMoment(page, 'off', opening, 'd1', 'g4');
   await theyPlayed(page);
   assert.equal(await page.locator('.note').count(), 0);

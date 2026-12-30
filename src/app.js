@@ -22,7 +22,7 @@ import { judgeWithCare, judgeChance, judgeStanding, judgeCount, judgeSwing, isBa
 import { judgeGame, lookAgain, pickHighlights, chanceAfter, sansOf } from './review.js';
 import { writeGameLog } from './gamelog.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
-import { hintsFor, describeMove, trimLine, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
+import { hintsFor, describeMove, trimLine, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, listWords, capital, HABITS, VERDICTS } from './coach.js';
 import { realDangers } from './danger.js';
 import { whyUnsafe } from './unsafe.js';
 import { standing } from './standing.js';
@@ -47,6 +47,7 @@ const GENTLE_QUIET = 8; // half-moves between two stops by the coach in a gentle
 const UPSET_PAUSE_MS = 1300, FACE_HEIGHT = 58; // time to read what an upset rival says; less room than this and the faces stay away, like in comic.css
 const JUST_ARRIVED_MS = 500; // a tap this soon after the moves stopped was still aimed at "Skip ahead"
 const ALONE_EVERY = 3; // after this many games with the coach holding their hand, suggest one that counts
+const QUIET_TRIES = 3; // moves that aren't allowed in one position before a quiet screen says why
 const FIRST_GAMES = 5; // how many games Progress lists before "Show all"
 const LEVEL_UP = 'Your level went up.', SETTLED_AFTER = 3; // a new best means something after this many games that count
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
@@ -192,13 +193,15 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     next.forEach((node, i) => { if (parent.childNodes[i] !== node) parent.insertBefore(node, parent.childNodes[i] ?? null); });
   }
 
-  // A move that is not allowed gets its reason in place of the usual text, until the next tap.
-  let refusal = null;
+  // A move that is not allowed gets its reason in place of the usual text, until the next tap. On a screen that
+  // `isQuiet` the board shows it alone, and the words come when the player keeps trying.
+  let refusal = null, refused = { key: '', tries: 0 };
   board.onRefused = (from, to, isTap) => {
     if (screen.onRefused) return screen.onRefused(from, to, isTap);
     const { pos } = board.view, rule = whyRefused(pos, from, to) ?? (isTap ? whyStuck(pos, to) : null);
     if (!rule) return;
-    refusal = { rule, key: pos.fen() };
+    const key = pos.fen(), tries = refused.key === key ? refused.tries + 1 : 1;
+    refused = { key, tries }; refusal = { rule, key, hasWords: !screen.isQuiet || tries >= QUIET_TRIES };
     say(rule.text); draw(); toTop();
     shakeHead(board.squares.get(from < 0 ? to : from).firstElementChild, isTap ? 0 : BACK_MS);
   };
@@ -222,12 +225,13 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     else if (isChecked) view = { ...view, arrows: [...checkArrows(view.pos).map(attack), ...(view.arrows ?? [])] };
     board.set(view);
     captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, { sight: screen.sight, faces: smallFaces(screen.form) });
-    drawWords(rule);
+    drawWords();
     if (sheet.open && isMoreOpen) fillSheet(screen.more());
   }
   const refusedRule = (view) => (view.canMove && refusal?.key === view.pos.fen() ? refusal.rule : null);
   // The words and the faces, without touching the board.
-  function drawWords(rule = refusedRule(screen.view())) {
+  function drawWords() {
+    const rule = refusal?.hasWords ? refusedRule(screen.view()) : null;
     const notices = [];
     if (!store.saves) notices.push(h('p', { class: 'notice' }, "This device won't let the app save. Your progress will be lost when you close it."));
     if (offline.update) notices.push(h('p', { class: 'notice' }, 'A new version is ready. ', button('Update now', offline.update, 'small')));
@@ -241,7 +245,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   // of his own. Other screens have one mood(), for the teacher, or for the player's friend where `isYours`.
   function showFaces(isRefused = false) {
     const { you, rival: other, teacher = you } = screen.feelings?.() ?? { you: { mood: screen.mood?.() ?? 'calm' } };
-    const speaker = isRefused ? 'teacher' : screen.rivalSays?.() ? 'rival' : screen.isYours || screen.isTeaching?.() === false ? 'you' : 'teacher', { mood, power } = speaker === 'teacher' ? teacher : you;
+    const speaker = isRefused ? (screen.isQuiet ? 'you' : 'teacher') : screen.rivalSays?.() ? 'rival' : screen.isYours || screen.isTeaching?.() === false ? 'you' : 'teacher', { mood, power } = speaker === 'teacher' ? teacher : you;
     const isPointing = speaker === 'teacher' && Boolean(screen.leave), beside = other && screen.form ? drawRival(screen.form, other.mood) : '';
     rival.show(other && screen.form, other?.mood, other?.power);
     pickFriend(store.me.face);
@@ -505,6 +509,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   const asMe = (words) => (store.isShared ? `${words} as ${store.me.name}` : null);
 
   // The level means what the player can do alone. A guided game still moves the unseen estimate that picks the opponent.
+  const HELPS = { hint: 'used a hint', check: 'used the danger check', takeback: 'took a move back', plan: 'looked at the best moves' };
+  const HELP_QUESTIONS = { hint: ['Use a hint?', 'Show the hint'], check: ['Use the danger check?', 'Check for danger'], takeback: ['Take your move back?', 'Take it back'], plan: ['See the best moves?', 'Show the moves'] };
   const NOT_COUNTED = "This game won't change your level.";
   function setupScreen() {
     const { data } = store;
@@ -611,7 +617,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && hasRemark());
         return { rival: both.rival, you: both.you, teacher: risk || warning || isWarning() ? { mood: 'gulp', power: 2 } : check || hint >= 0 ? { mood: 'think' } : isTalking || (answer && note) ? { mood: moodOf(note.review.verdict) } : { mood: 'calm' } };
       },
-      isTeaching: () => !isOver && (isExplaining() || (!thinking && pos.inCheck() && store.data.coach !== 'off')),
+      isTeaching: () => !isOver && (isExplaining() || (!thinking && pos.inCheck() && isCoached())),
+      get isQuiet() { return !isCoached(); },
       // What counting the pieces leaves out, for a player whose hand the coach holds. On the other settings a look at the
       // lead stays with the pieces and the rules, so that it never costs a game that counts.
       get sight() { return store.data.coach === 'full' && !isOver && !looking ? lookBeyond : null; },
@@ -636,16 +643,16 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           : isWarning() ? [h('h2', { class: 'turn' }, lettered(dangers[0].title)), h('p', {}, dangers[0].text), coachNote() ?? lossNote()]
           : hasRemark() ? [coachNote(), lossNote()] : rareNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), signTip() ?? lossNote() ?? lessonTip() ?? castleTip()]),
         actions(
-          tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2),
-          tool('danger', 'Danger check', startCheck, thinking || check || pos.turn !== game.side),
-          tool('undo', 'Take back', takeBack, game.moves.length < 1 + game.side || thinking),
+          tool('hint', hint < 0 ? 'Hint' : 'More help', () => askHelp('hint', showHint), thinking || hint >= 2),
+          tool('danger', 'Danger check', () => askHelp('check', startCheck), thinking || check || pos.turn !== game.side),
+          tool('undo', 'Take back', () => askHelp('takeback', takeBack), game.moves.length < 1 + game.side || thinking),
           moreButton()),
       ]),
       more: () => [
         h('h2', {}, 'Paused'),
         note ? coachBox(note.review, told()) : null,
         [last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, standingLine(pos, game.side),
-          h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${NOT_COUNTED}` : ''}`)],
+          h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${game.takebacks && !game.isGuided && game.feel !== 'gentle' ? `${helpWords(game)}, so this` : 'This'} game won't change your level.` : ''}`)],
         game.moves.length ? moveList(game) : null,
         playChoices((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; forgetDangers(); draw(me); lookForDanger(); }),
         game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null,
@@ -656,6 +663,16 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const leaving = () => [h('h2', {}, 'Leave this game?'), button('Save it for later', () => open(setupScreen()), 'main wide'),
       button('Resign', () => askResign(me), 'wide'), button('Keep playing', () => sheet.close(), 'wide')];
     // The coach helped here, so the game says nothing about what the player can do alone, whatever they pick later.
+    // Help the player asked for. The game remembers which, to say later why it doesn't count.
+    function countHelp(kind) { game.takebacks++; game.help.push({ kind, ply: game.moves.length }); store.save(); }
+    // The first help in a game that counts costs the level change, so ask before that. Going back costs nothing.
+    let hasAgreed = false;
+    function askHelp(kind, use) {
+      if (hasAgreed || game.takebacks || game.isGuided || isCoached() || game.feel === 'gentle') return use();
+      const [title, yes] = HELP_QUESTIONS[kind], isTest = kind === 'check' && store.data.checks >= EASY_CHECKS;
+      ask(title, [h('p', {}, isTest ? "You look first. If you miss something, this game won't change your level." : "Then this game won't change your level."),
+        button('Keep playing', () => sheet.close(), 'main wide'), button(yes, () => { hasAgreed = true; sheet.close(); use(); }, 'wide')]);
+    }
     function holdHand() { if (!game.isGuided) { game.isGuided = true; store.save(); } }
     async function lookBeyond() {
       const at = pos.clone(), moves = [...game.moves], ask = async (isLong) => judgeCount(at, game.side, await analyze(game.startFen, moves, true, isLong));
@@ -706,10 +723,12 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       if (isWarning()) say(`${found[0].title}. ${found[0].text}`);
       draw(me); toTop();
     }
+    // On the other settings nobody steps into the game: the coach speaks only when he is asked, or before a stalemate.
+    const isCoached = () => store.data.coach === 'full';
     // Ordinary moves pass without a word. The reason for them is under More, and behind the mark on the board.
     const speaksUp = () => isSpecial(note.review) || isDrop(note.review) || note.review.why.mate || note.review.why.tag === 'lostmate' || note.followed || following;
     // A remark about the player's move stays until their next move, whatever the computer answers.
-    const hasRemark = () => Boolean(note && (speaksUp() || note.asked));
+    const hasRemark = () => Boolean(note && ((isCoached() && speaksUp()) || note.asked));
     function askWhy() {
       note.open = note.asked = !note.open;
       hint = -1; check = null;
@@ -723,7 +742,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     function startCheck() {
       check = { stage: 'spot', picks: [], found: dangerCheck(pos), score: null };
       hint = -1;
-      if (store.data.checks++ < EASY_CHECKS) { check.stage = 'shown'; game.takebacks++; }
+      if (store.data.checks++ < EASY_CHECKS) { check.stage = 'shown'; countHelp('check'); }
       store.save(); draw(me); toTop();
     }
     function pickSquare(q) {
@@ -743,7 +762,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       check.score = { hits, total: wanted.length, extra: check.picks.length - hits };
       check.stage = 'shown';
       const perfect = hits === wanted.length && !check.score.extra;
-      if (!perfect) game.takebacks++;
+      if (!perfect) countHelp('check');
       sound.play(perfect ? 'right' : 'wrong');
       store.save(); draw(me); toTop();
     }
@@ -762,7 +781,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const isExplaining = () => Boolean(risk || signTip() || isWarning() || answer || warning || looking || check || hint >= 0 || hasRemark() || rareNote() || lessonTip());
     // For someone who took the lesson: each rule it left out, once a game.
     function lessonTip() {
-      if (thinking || !store.data.lesson.isDone || store.data.coach === 'off') return null;
+      if (thinking || !store.data.lesson.isDone || !isCoached()) return null;
       const tip = firstTip(pos, game), now = game.moves.length;
       if (!tip || (tipsAt[tip.id] ??= now) !== now) return null;
       return h('p', { class: 'tip' }, tip.text);
@@ -773,7 +792,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       return words && h('p', { class: 'loss' }, words, ' ', button('Show again', showCapture, 'small'));
     }
     // The two moves that look like a mistake in the app, so say what happened.
-    const rareNote = () => (store.data.coach === 'off' || !last ? null : isCastle(last) ? castleNote() : isEnPassant(last) ? passingNote() : null);
+    const rareNote = () => (!isCoached() || !last ? null : isCastle(last) ? castleNote() : isEnPassant(last) ? passingNote() : null);
     function castleNote() {
       return [h('h2', { class: 'turn' }, thinking ? 'You castled' : 'They castled'), h('p', {}, 'The king took two steps, and the rook jumped over it to stand guard.')];
     }
@@ -793,18 +812,20 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       if (!hasRemark()) return null;
       const { review, open: isShown, followed } = note, isNews = review.why.mate || review.why.tag === 'lostmate';
       const title = isNews ? review.why.title : following ? 'Now find the next step.' : followed ? 'Yes, that was the next step.' : review.why.title;
-      const clue = review.why.mate && !thinking && pos.turn === game.side ? [button('Give me a clue', showHint)] : [];
+      const clue = review.why.mate && !thinking && pos.turn === game.side ? [button('Give me a clue', () => askHelp('hint', showHint))] : [];
       return coachLine(review, { ...told(), extra: clue, title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
     }
-    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: look, shown: line?.label, isLive: true });
+    const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: (proof) => (isPlan() ? askHelp('plan', () => look(proof)) : look(proof)), shown: line?.label, isLive: true });
     // The computer has answered, and not with the move that the reason is about.
     function wentAnotherWay() {
       const { review: { why, reply }, ply } = note, answered = game.moves[ply + 1];
       return isBad(note.review) && why.side === 'reply' && answered !== undefined && reply.length > 0 && moveToUci(reply[0]) !== answered;
     }
+    // The moves behind a good move give away what to do next.
+    const isPlan = () => !isDrop(note.review) && note.review.verdict !== 'okay';
     // Plays a line about the last move, even after the computer has answered. The game itself does not change.
     function look(proof) {
-      if (!isDrop(note.review) && note.review.verdict !== 'okay') { game.takebacks++; store.save(); } // it gives the plan away
+      if (isPlan()) countHelp('plan');
       sheet.close(); line?.stop();
       line = playProof(proof, { start: note.review.base, history: replay(game.startFen, game.moves.slice(0, note.ply)), side: game.side, onChange: () => draw(me) });
       looking = !answer;
@@ -856,11 +877,11 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       following = choiceMade === 'follow';
       return choiceMade;
     }
-    // A stalemate can't be undone in a real game, so the coach speaks before the move is played. That counts as help.
+    // A stalemate can't be undone in a real game, so the coach speaks before the move is played, except on Silent. A warning nobody asked for is not help.
     function tryPlay(m) {
       warning = store.data.coach === 'off' ? null : stalemateWarning(pos, m);
       if (!warning) return play(m);
-      game.takebacks++; hint = -1; check = null; risk = null; store.save();
+      hint = -1; check = null; risk = null;
       sound.play('wrong'); say(warning.title);
       draw(me); toTop();
     }
@@ -904,11 +925,11 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         hints = hintsFor(pos, pv);
       }
       if (hint < 2) hint++;
-      game.takebacks++; store.save(); draw(me); toTop();
+      countHelp('hint'); draw(me); toTop();
     }
     function takeBack() {
       const count = pos.turn === game.side ? 2 : 1;
-      game.moves.splice(-count); game.takebacks++;
+      countHelp('takeback'); game.moves.splice(-count);
       pos = replay(game.startFen, game.moves); last = 0; settledPly = pos.ply; hint = -1; hints = null; note = null; check = null; following = false; thinking = false; forgetDangers();
       for (const [key, ply] of toldAt) if (ply >= pos.ply) toldAt.delete(key);
       store.save(); next();
@@ -1021,6 +1042,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply, { withLead: true })) }, sign(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`))))), practice) : practice;
   }
 
+  // Which help it was. Games saved by an older version only know that there was some.
+  const helpWords = ({ help }) => (help.length ? `You ${listWords([...new Set(help.map(({ kind }) => HELPS[kind]))])}` : 'You used help');
   function updateLevel(game) {
     if (game.feel === 'gentle') return game.result === 1 ? 'You beat the gentle Baron. Ready for Easy?' : 'A gentle game, so your level stays the same.';
     const losses = reviewsOf(game).reviews.filter(Boolean).map((r) => r.loss), before = store.data.player.rating;
@@ -1029,7 +1052,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       store.data.helped = updateHelped(store.data.player, store.data.helped, played);
       return `The coach held your hand, so your level stays the same.${store.data.helped.games % ALONE_EVERY ? '' : ' Pick "Marks only" and the next one counts.'}`;
     }
-    if (game.takebacks) return 'You used help, so your level stays the same.';
+    if (game.takebacks) return `${helpWords(game)}, so your level stays the same.`;
     store.data.player = updatePlayer(store.data.player, played);
     const change = store.data.player.rating - before;
     store.data.helped = moveHelped(store.data.helped, change);

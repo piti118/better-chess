@@ -30,7 +30,7 @@ await Promise.all([
     await play('g1', 'f3'); await square(page, 'f6, black knight').waitFor(); await play('b1', 'c3'); await square(page, 'c3, white knight').waitFor(); await isClean(page);
   },
   async () => { // dropped where it can't go: back on its square, and the reason is there
-    const { page } = await game({ fen: PINNED, coach: 'off' });
+    const { page } = await game({ fen: PINNED, coach: 'full' });
     await square(page, 'e2').click(); await page.locator('.refused').waitFor();
     assert.ok(await page.evaluate(() => document.querySelector('.sq[aria-label^="e2"] svg').getAnimations().length > 0), 'it shakes its head');
     const from = await square(page, 'd2').boundingBox(), to = await square(page, 'h6').boundingBox();

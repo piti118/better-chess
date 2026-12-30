@@ -21,6 +21,10 @@ const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) &
 const isText = (x, max) => typeof x === 'string' && x.length <= max;
 const isUciList = (x) => Array.isArray(x) && x.length <= 600 && x.every((m) => /^[a-h][1-8][a-h][1-8][nbrq]?$/.test(m));
 
+// The help the player asked for in a game: what, and after how many half-moves.
+const HELP_KINDS = ['hint', 'check', 'takeback', 'plan'];
+const cleanHelp = (list) => (Array.isArray(list) ? list.slice(0, 1000) : []).filter((x) => isObject(x) && HELP_KINDS.includes(x.kind) && isNumber(x.ply, 0, 600)).map(({ kind, ply }) => ({ kind, ply }));
+
 function cleanGame(game) {
   if (!isObject(game) || !isUciList(game.moves) || !isText(game.startFen, 100)) return null;
   try { replay(game.startFen, game.moves); } catch { return null; }
@@ -31,7 +35,7 @@ function cleanGame(game) {
     kind: game.kind === 'import' ? 'import' : 'play', feel: FEELS[game.feel] ? game.feel : null,
     opponent: isNumber(game.opponent, 0, MAX_RATING) ? game.opponent : null, title: text(game.title),
     result: [0, 0.5, 1].includes(game.result) ? game.result : null, reason: text(game.reason),
-    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, isGuided: game.isGuided === true, counted: game.counted === true, isChecked: game.isChecked === true,
+    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, help: cleanHelp(game.help), isGuided: game.isGuided === true, counted: game.counted === true, isChecked: game.isChecked === true,
     // Engine results are recomputed rather than trusted when they do not fit the game.
     scores: Array.isArray(game.scores) && game.scores.length === game.moves.length + 1 && game.scores.every(isAnalysis) ? game.scores : null,
   };
@@ -217,4 +221,4 @@ export class Store {
   }
 }
 
-export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, isGuided: false, counted: false, isChecked: false, scores: null, ...fields });
+export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, help: [], isGuided: false, counted: false, isChecked: false, scores: null, ...fields });

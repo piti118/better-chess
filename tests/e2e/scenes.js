@@ -42,15 +42,15 @@ await Promise.all([
   ]),
   // The rival castles or takes the queen: what the coach said about the player's move stays.
   ...[[CASTLES, 'a2', 'a3', 'e8c8'], [LOOSE_QUEEN, 'a2', 'a3', 'f6g4']].map(([fen, from, to, theirs]) => async () => {
-    const { page, note, play } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
-    await play(from, to); await note.waitFor({ timeout: 20000 }).catch(() => {});
-    const words = await note.count() ? await note.innerText() : null;
+    const { page, note, stamp, play } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
+    await play(from, to); await stamp.click(); await note.waitFor();
+    const headOf = async () => (await note.innerText()).split('\n')[0], words = await headOf();
     await page.locator('.scene').waitFor();
-    if (words) assert.equal(await note.innerText(), words, 'the scene leaves the remark alone');
+    assert.equal(await headOf(), words, 'the scene leaves the remark alone');
     // A tap ends it and does nothing else: the pawn under the finger is not picked up.
     await page.locator('.sq[aria-label^="b2,"]').click(); await isOver(page);
     assert.equal(await page.locator('.selected').count(), 0);
-    if (words) assert.equal(await note.innerText(), words);
+    assert.equal(await headOf(), words);
     await play('b2', 'b3'); assert.equal(await pieceOn(page, 'b3'), 'b3, white pawn');
   }),
   // Reported by a player: this played nothing. Both sides, and the pawn is a queen at the end.
@@ -89,7 +89,7 @@ await Promise.all([
   },
   // En passant, by either side: the pawn that jumped is gone, it is in the pile, and the words say the rule.
   ...['sky', 'classic'].flatMap((look) => [[PASS, 'e5', 'd6', 'a7a6', 'd5', 'd6, white pawn', 'You took en passant'], [PASSED, 'e2', 'e4', 'd4e3', 'e4', 'e3, black pawn', 'They took en passant']].map(([fen, from, to, theirs, gone, taker, title]) => async () => {
-    const { page, play } = await game({ fen, coach: 'marks', look, delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
+    const { page, play } = await game({ fen, coach: 'full', look, delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
     await page.evaluate(timeScenes); await play(from, to);
     await page.locator('.scene').waitFor(); await page.locator('.panel').getByText(title).waitFor(); await isOver(page);
     assert.ok(await page.evaluate(() => window.sceneTime) < 3600, 'the scene is short');
@@ -115,7 +115,7 @@ await Promise.all([
   },
   // An even trade is not a triumph, and with reduced motion nothing moves.
   async () => { const { page, play } = await game({ fen: TRADE, coach: 'marks', reply: replyTo(TRADE, 'd1d8', 'e8d8') }); await play('d1', 'd8'); await page.locator('.sq[aria-label="d8, black king"]').waitFor(); assert.equal(await page.locator('.scene').count(), 0); },
-  async () => { const { page, play } = await game({ fen: CASTLES, coach: 'marks', reducedMotion: 'reduce' }); await play('e1', 'g1'); await page.locator('.sq[aria-label="g1, white king"]').waitFor(); assert.equal(await page.locator('.scene').count(), 0); await page.getByText('You castled').waitFor(); },
+  async () => { const { page, play } = await game({ fen: CASTLES, coach: 'full', reducedMotion: 'reduce' }); await play('e1', 'g1'); await page.locator('.sq[aria-label="g1, white king"]').waitFor(); assert.equal(await page.locator('.scene').count(), 0); await page.getByText('You castled').waitFor(); },
   // Leaving in the middle of it is fine.
   async () => { const { page, play } = await game({ fen: CASTLES, coach: 'marks' }); await play('e1', 'c1'); await page.locator('.scene').waitFor(); await page.getByRole('button', { name: 'Leave' }).click(); await isOver(page); },
 ].map((run) => run()));

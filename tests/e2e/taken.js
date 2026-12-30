@@ -31,8 +31,8 @@ await Promise.all([
   rivalTakes(LOSS, ['a3', 'a4'], 'd4c3', 'c3', 'Their pawn took your knight on c3.', 'sky'),
   rivalTakes(PASSING, ['e2', 'e4'], 'd4e3', 'e4', 'Your pawn jumped to e4, past theirs', 'classic'),
   (async () => { // the coach's remark leaves room for it
-    const { page, play } = await game({ fen: LOSS, coach: 'marks', reply: replyTo(LOSS, 'a3a4', 'd4c3') });
-    await play('a3', 'a4'); await page.locator('.panel .note').waitFor(); await page.locator('.panel').getByText('Their pawn took your knight on c3.').waitFor();
+    const { page, play } = await game({ fen: LOSS, coach: 'full', reply: replyTo(LOSS, 'a3a4', 'd4c3') });
+    await play('a3', 'a4'); await page.getByRole('button', { name: 'Play on' }).click(); await page.locator('.panel .note').waitFor(); await page.locator('.panel').getByText('Their pawn took your knight on c3.').waitFor();
   })(),
   (async () => { // the player takes, and nothing moves with reduced motion
     const { page, play } = await game({ fen: '4k3/6pp/8/3p4/4P3/8/6PP/4K3 w - - 0 1', coach: 'off', reducedMotion: 'reduce' });

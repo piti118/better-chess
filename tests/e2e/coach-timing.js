@@ -9,8 +9,8 @@ const LOOSE_ROOK = '3qk3/8/8/3p4/8/8/8/3RK3 w - - 0 1'; // taking the pawn loses
 
 const REACTED = 3000; // longer than the faces and the rival's words take
 
-async function remarkStays(delays, coach, face) {
-  const { page, note, play, moves, hasReplied } = await game({ fen: LOOSE_ROOK, coach, delays, face, reply: replyTo(LOOSE_ROOK, 'd1d5', 'd8d5') });
+async function remarkStays(delays, face) {
+  const { page, note, play, moves, hasReplied } = await game({ fen: LOOSE_ROOK, coach: 'full', delays, face, reply: replyTo(LOOSE_ROOK, 'd1d5', 'd8d5') });
   await play('d1', 'd5');
   await note.waitFor();
   const isTeacherApart = face !== 'pon';
@@ -28,12 +28,12 @@ async function remarkStays(delays, coach, face) {
 }
 
 await Promise.all([
-  ...['full', 'marks'].flatMap((coach) => [[{ analyze: 700 }, 'dino'], [{ play: 2500 }, 'pon']].map(([delays, face]) => remarkStays(delays, coach, face))),
+  ...[[{ analyze: 700 }, 'dino'], [{ play: 2500 }, 'pon']].map(([delays, face]) => remarkStays(delays, face)),
   // A reply that gives check says so, and keeps the remark.
   (async () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2';
-    const { page, note, play, hasReplied } = await game({ fen, coach: 'marks', reply: replyTo(fen, 'h2h3', 'd8h4') });
-    await play('h2', 'h3'); await hasReplied();
+    const { page, note, stamp, play, hasReplied } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, 'h2h3', 'd8h4') });
+    await play('h2', 'h3'); await stamp.click(); await note.waitFor(); await hasReplied();
     await page.getByRole('heading', { name: 'You are in check' }).waitFor();
     assert.ok(await note.isVisible());
   })(),

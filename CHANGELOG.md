@@ -4,6 +4,9 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-30
 
+- On Marks only and Silent, Pon stays out of your game until you ask.
+- Help asks first when it would stop a game from changing your level.
+- A warning about stalemate no longer counts as help.
 - With the coach holding your hand, you see where a piece would be lost.
 - You are now the friend you picked, all through the game. Pon is the coach.
 - You can play as Pon too, and everyone starts as him.
