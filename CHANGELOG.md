@@ -9,6 +9,7 @@ The app shows this list under Progress, so it is written for players. How to add
 - Pieces lift, land and glide, and you can see them all the way.
 - A few sparkles for great moves and right answers.
 - Your level counts up when it rises, with confetti for a new best.
+- Your choices on a menu are blue now, so the main button stands out.
 
 ## 2026-12-29
 

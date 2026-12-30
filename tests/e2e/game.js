@@ -8,20 +8,23 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export const APP = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'better-chess.html')).href;
 export const browser = await chromium.launch();
 
-// `delays` holds back what the engine is asked, by kind of job. `reply` is the move the computer is made to play.
-export async function game({ fen, coach, delays = {}, reply = null, look = 'sky', battles = 'important', reducedMotion = 'no-preference' }) {
+// `delays` holds back what the engine is asked, by kind of job. `reply` is the move the computer is made to play, every time
+// or with `repliesOnce` only the first time, for a move that isn't possible again.
+export async function game({ fen, coach, delays = {}, reply = null, repliesOnce = false, look = 'sky', battles = 'important', reducedMotion = 'no-preference' }) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion })).newPage();
   page.setDefaultTimeout(40000);
   page.on('pageerror', (e) => { console.error(e.stack); process.exitCode = 1; });
-  await page.addInitScript(([wait, forced]) => {
+  await page.addInitScript(([wait, reply, once]) => {
+    let forced = reply;
     window.Worker = class extends window.Worker {
       set onmessage(listener) { this.listener = listener; }
       postMessage(job) {
-        super.onmessage = (e) => this.listener(forced && job.kind === 'play' ? { data: { result: forced } } : e);
+        const isForced = forced && job.kind === 'play'; if (isForced && once) forced = null;
+        super.onmessage = (e) => this.listener(isForced ? { data: { result: reply } } : e);
         setTimeout(() => super.postMessage(job), wait[job.kind] ?? 0);
       }
     };
-  }, [delays, reply]);
+  }, [delays, reply, repliesOnce]);
   await page.goto(APP);
   await page.getByRole('button', { name: 'I know the rules' }).click();
   await page.evaluate(([startFen, setting, look, battles]) => {

@@ -14,8 +14,9 @@ const flights = (page) => page.evaluate(() => { // where every taken piece start
 const settled = async (page) => { await page.locator('.scene').waitFor({ state: 'detached' }); await page.locator('.taken').waitFor({ state: 'detached' }); assert.equal(await page.locator('.tally.waiting').count(), 0); };
 
 async function rivalTakes(fen, [from, to], reply, square, words, look) {
-  const { page, play } = await game({ fen, coach: 'off', look, reply: replyTo(fen, from + to, reply) });
+  const { page, play } = await game({ fen, coach: 'off', look, reply: replyTo(fen, from + to, reply), repliesOnce: true });
   await flights(page); await play(from, to);
+  await page.locator('.tally.waiting .set').first().waitFor({ state: 'attached' }); assert.equal(await page.locator('.tally .set').isVisible(), false, 'no empty box while the piece is on its way');
   await page.locator('.panel').getByText(words).waitFor(); await settled(page);
   assert.deepEqual(await page.evaluate(() => window.flights), [square]);
   assert.equal(await page.locator('.tally .new').count(), 1, 'the newest piece stands out');

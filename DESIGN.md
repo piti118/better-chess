@@ -15,6 +15,7 @@ One material, two volumes. An ordinary move is a quiet panel. Checkmate is a spl
 | `--blood` | Danger only: the mistake, the attack, a count. Every color set keeps it red |
 | `--pop`, `--praise` | The key word in a title, and a great or brilliant move |
 | `--key` | The main button and the current tab |
+| `--chosen` | A choice that is picked. Not `--key`, so only the main button calls for a tap |
 | `--light`, `--dark`, `--last-light`, `--last-dark` | Board squares, always flat: a pattern behind the pieces is distracting |
 | `--field`, `--rays` | Behind the coach. The field changes with the mood, so a blunder and a checkmate never share a color |
 | `--ground`, `--ground-rays` | The checkmate splash page |
