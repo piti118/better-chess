@@ -50,9 +50,10 @@ export class CapturedRow {
   fit() {
     const header = this.el.closest('header');
     if (!header) return;
-    const isFitting = () => [this.el, ...this.el.querySelectorAll('.set')].every((el) => el.scrollWidth <= el.clientWidth + 1) && [...this.el.querySelectorAll('i')].every((el) => el.offsetWidth >= NARROWEST);
+    const rightOf = (el) => el.getBoundingClientRect().right; // a drawing is wider than its place, so scrollWidth of a row says nothing
+    const isFitting = () => this.el.scrollWidth <= this.el.clientWidth + 1 && [...this.el.querySelectorAll('.set')].every((el) => rightOf(el.lastElementChild) <= rightOf(el) + 1) && [...this.el.querySelectorAll('i')].every((el) => el.offsetWidth >= NARROWEST);
     delete header.dataset.room;
-    if (!this.el.hidden) for (const step of ['arrow', 'where', 'faces']) { if (isFitting()) break; header.dataset.room = `${header.dataset.room ?? ''} ${step}`; }
+    if (!this.el.hidden) for (const step of ['arrow', 'short', 'faces', 'where']) { if (isFitting()) break; header.dataset.room = `${header.dataset.room ?? ''} ${step}`; }
   }
 
   // Asks for what the pieces alone don't tell, once for each position and only while someone is reading.

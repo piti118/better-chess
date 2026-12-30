@@ -1169,7 +1169,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => (line ? closeLine() : open(summaryScreen(game))),
       get leaveTo() { return line ? 'Review' : 'Summary'; },
       mood: () => { if (isHeld) return 'think'; const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
-      where: () => { const at = highlights.findIndex((x) => x.ply === ply); const number = moveNumber(game, ply); return at >= 0 && !forward && !isHeld ? [`Highlight ${at + 1} of ${highlights.length}`, h('span', {}, `, move ${number}`)] : `Move ${number}`; },
+      where: () => { const at = highlights.findIndex((x) => x.ply === ply); const number = moveNumber(game, ply); return at >= 0 && !forward && !isHeld ? [h('span', { class: 'long' }, 'Highlight '), `${at + 1} of ${highlights.length}`, h('span', {}, `, move ${number}`)] : h('span', { class: 'long' }, `Move ${number}`); },
       view: () => {
         if (line) return { ...line.boardView(), flip: game.side === 1 };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
