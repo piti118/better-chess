@@ -9,7 +9,6 @@ export const fine = (svg) => `<g class="fine">${svg}</g>`;
 export const flat = (svg) => `<g class="flat">${svg}</g>`;
 export const tilted = (turn, x, y, svg) => `<g transform="rotate(${turn} ${x} ${y})">${svg}</g>`;
 export const moved = (x, y, svg) => `<g transform="translate(${x} ${y})">${svg}</g>`;
-export const scaled = (size, x, y, svg) => `<g transform="translate(${x} ${y}) scale(${size}) translate(${-x} ${-y})">${svg}</g>`;
 // Parts of a face, drawn with the classes of the shared feelings.
 export const dot = (x, y, r = 8.5) => `<ellipse class="fill" cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.35}"/><circle class="shine" cx="${x - r * 0.35}" cy="${y - r * 0.6}" r="${r * 0.42}"/>`;
 export const gaze = (x, y, r) => pupil(dot(x, y, r));
@@ -17,3 +16,5 @@ export const blush = (x, y, r = 11) => [x, 240 - x].map((cx) => `<ellipse class=
 export const stroke = (d) => at(d, 'thick');
 export const wideEye = (x, y, r, inner = 4) => `<circle class="paper" cx="${x}" cy="${y}" r="${r}"/>${pupil(`<circle class="fill" cx="${x}" cy="${y + 1}" r="${inner}"/>`)}`;
 export const stream = (x, y, length, width = 15) => at(`M${x - width / 2} ${y}h${width}v${length}q${-width / 2} 9 ${-width} 0z`, 'drop');
+// A thing that slides into its place, from `far` below it, or above it with a minus. The way it moves is in style.css.
+export const slides = (svg, far) => `<g class="slides" style="--far:${far}px">${svg}</g>`;
