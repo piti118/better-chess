@@ -169,13 +169,13 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 
 - Whatever opens on top of the walk-through (a line that plays, trying a move, finishing a position) has **Back to review** at the left end of the bottom row, always in the same place and the same size.
 - The walk-through has one bottom row, and it stays: Previous, Next, the big button, More. While a line plays, only Previous and Next make room for the way back.
-- In the walk-through the coach's buttons stand in one row right above it. **Play it out** is always first and plays what the coach's words are about. Opening "Why?" or playing a line never moves or hides them (`tests/e2e/walk.js`).
+- In the walk-through the coach's buttons stand in one row right above it. The one with the ▶ is always first and plays what the coach's words are about. Opening "Why?" or playing a line never moves or hides them (`tests/e2e/walk.js`).
 - The top left corner is the way out. An arrow names the screen it goes back to. A cross leaves something that has no screen behind it, like a game.
 - The bottom row beside a board has one height, with tools or with buttons, and the board stays where it is when a game starts (`tests/e2e/layout.js`).
 - On a menu, the next step and the way back are as wide as the page. A button inside a section is as wide as its words. The two buttons that end a form share one row.
 - In a question the safe answer comes first and is the bright one.
 - A list never scrolls inside a page. A long one starts short, with "Show all".
-- One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. **Play it out** shows a line on the board, on every card of the coach. The line has arrows without words, **Pause**, **Continue** and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
+- One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. **Show …** plays moves on the board to watch, and says which: **Show mistake**, **Show better move**. **Let me find it** is the player's turn to look for that better move, so it stands right behind the button that shows it. Never write "it" on a button when the button before it doesn't say what "it" is. A line that plays has arrows without words, **Pause**, **Continue** and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
 - A screen goes back to where it was opened from, and its tab stays lit: a game from the list under Progress is still Progress after its review.
 - A side step from the review doesn't repeat what the review explains already.
 

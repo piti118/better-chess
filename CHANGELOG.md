@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-30
 
+- The coach's buttons now say if you watch a move or find it yourself.
 - On Marks only and Silent, Pon stays out of your game until you ask.
 - Help asks first when it would stop a game from changing your level.
 - A warning about stalemate no longer counts as help.
