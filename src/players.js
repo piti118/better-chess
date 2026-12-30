@@ -22,13 +22,13 @@ export function newId(players) {
   }
 }
 
-// Reads a saved list. Without one there is a single player who hasn't picked a name.
+// Reads a saved list. Whoever plays alone and has no name never picked a face either, so they get the first one. Without one there is a single player who hasn't picked a name.
 export function cleanPlayers(raw) {
   const players = [];
   for (const entry of Array.isArray(raw?.players) ? raw.players : []) {
     if (typeof entry?.id !== 'string' || !/^[a-z0-9]{1,12}$/.test(entry.id) || players.some(({ id }) => id === entry.id) || players.length === MAX_PLAYERS) continue;
-    const free = freeFaces(players), face = free.includes(entry.face) ? entry.face : free[0], isAlone = raw.players.length === 1;
-    players.push({ id: entry.id, name: isAlone && !cleanName(entry.name) ? '' : nameFor(entry.name, face, players), face });
+    const free = freeFaces(players), isNameless = raw.players.length === 1 && !cleanName(entry.name), face = !isNameless && free.includes(entry.face) ? entry.face : free[0];
+    players.push({ id: entry.id, name: isNameless ? '' : nameFor(entry.name, face, players), face });
   }
   if (!players.length) players.push({ id: FIRST, name: '', face: nextFace([]) });
   const playing = players.some(({ id }) => id === raw?.playing) ? raw.playing : players[0].id;

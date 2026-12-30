@@ -1,6 +1,7 @@
 // The player's own figure in a game: the friend they picked, with every feeling. player-faces.js has the still picture for
 // the header and the lists. A friend keeps their colors in every look, so they are always the same person.
 import { both, pupil } from './draw.js';
+import { drawFace } from './cast.js';
 import { FEELINGS, AROUND, PERKS, HAS_ARMS_UP } from './expressions.js';
 
 const INK = '#14213d', WHITE = '#fff', YELLOW = '#ffc91f', RED = '#f04438', BLUE = '#2f7de1';
@@ -171,8 +172,9 @@ export function drawFriend(face, mood) {
   return `<svg viewBox="${-room / 2} ${-room} ${size} ${size}" class="friend" style="--face:${friend.wood}"><g class="costume">${behind}</g>${FEELINGS[mood]}<g class="costume">${inner}${front}</g>${AROUND[mood] ?? ''}</svg>`;
 }
 
-// Whoever is playing now, like the look that is worn.
-const FIRST_FRIEND = 'fox';
-let picked = FIRST_FRIEND;
-export const pickFriend = (face) => { picked = Object.hasOwn(FRIENDS, face ?? '') ? face : FIRST_FRIEND; };
-export const drawYou = (mood) => drawFriend(picked, mood);
+// Whoever is playing now, like the look that is worn. Pon has his own drawing, because he teaches too.
+const PON = 'pon';
+let picked = PON;
+export const pickFriend = (face) => { picked = Object.hasOwn(FRIENDS, face ?? '') ? face : PON; };
+export const isPon = () => picked === PON;
+export const drawYou = (mood, options) => (isPon() ? drawFace(mood, options) : drawFriend(picked, mood));

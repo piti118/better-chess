@@ -20,7 +20,7 @@ const look = () => page.evaluate(async () => {
   const box = (el) => { const { left, top, width, height } = document.querySelector(el).getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
   const panel = document.querySelector('.panel');
   return { still: { strip: box('.timeline'), board: box('.board'), row: box('.actions') }, ply: Number(document.querySelector('#ply').value), hidden: panel.scrollHeight - panel.clientHeight,
-    balloon: box('.says, .why'), face: document.querySelector('.pon') ? box('.pon') : null, scroll: [scrollY, panel.scrollTop], selected: String(getSelection()),
+    balloon: box('.says, .why'), face: document.querySelector('.cast .you') ? box('.cast .you') : null, scroll: [scrollY, panel.scrollTop], selected: String(getSelection()),
     extras: document.querySelectorAll('.taken, .scene, .streaks, .arrow, .stamp:not([hidden])').length };
 });
 

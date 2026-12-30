@@ -29,7 +29,7 @@ await page.locator('.leave').click(); await tap('Save it for later'); await titl
 await chip.click(); await title('Players'); await shot('1-players');
 await tap('Add a player'); await title('First, who are you?'); await page.locator('#player-name').fill('Ann'); await shot('2-first');
 await tap('Next'); await title('Who else plays?'); await shot('3-new');
-assert.equal(await page.getByRole('button', { name: 'Zuzu', exact: true }).count(), 0, "a face that is taken can't be picked");
+assert.equal(await page.getByRole('button', { name: 'Pon', exact: true }).count(), 0, "a face that is taken can't be picked");
 await tap('Peg'); await tap('Add player');
 await title('Have you played chess?'); assert.match(await chip.innerText(), /Peg/); await shot('4-newcomer');
 await tap("I've played a little");
@@ -98,10 +98,10 @@ const old = join(folder, 'old.json'), { 'better-chess': mine } = await read();
 writeFileSync(old, JSON.stringify({ ...mine, player: { rating: 777, spread: 90, games: 5, history: [] }, current: null }));
 await restore(old); await title('Whose backup is this?'); await shot('13-old-backup'); await tap('Add as a new player');
 await page.locator('dialog[open]').waitFor({ state: 'detached' });
-assert.deepEqual(await levels(), [...before, ['Blub', 777]]); assert.match(await chip.innerText(), /Blub/);
+assert.deepEqual(await levels(), [...before, ['Zuzu', 777]]); assert.match(await chip.innerText(), /Zuzu/);
 await chip.click(); await tap('Peg'); await page.locator('.leave').click(); await tap('Save it for later');
 await restore(old); await tap('Replace what Peg has here'); await page.locator('dialog[open]').waitFor({ state: 'detached' });
-assert.deepEqual(await levels(), [before[0], ['Peg', 777], ['Blub', 777]]);
+assert.deepEqual(await levels(), [before[0], ['Peg', 777], ['Zuzu', 777]]);
 
 await browser.close();
 console.log('Two players keep their progress apart, the app asks after a break, and deleting and restoring touch only what they name');
