@@ -167,7 +167,7 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
 .word{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-4deg);font-size:14.5cqw;line-height:1;font-weight:900;letter-spacing:-.02em;color:#fff;text-shadow:0 .05em 0 #b3260a,0 .12em .3em #000}.won .word{color:#ffd666;text-shadow:0 .05em 0 #8a5a00,0 .12em .3em #000}
 .offstage .pc{visibility:hidden}.actor{position:absolute;width:12.5%;height:12.5%;transform:translate(-50%,-50%)}.twinkle{position:absolute;width:15%;height:15%;background:#fff;clip-path:polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%)}
 .staged .arrows{opacity:0}.staged .fallen .pc{transform:none}.staged .covered:not(.lit){box-shadow:none}.staged .light.check:not(.lit){background:var(--light)}.staged .dark.check:not(.lit){background:var(--dark)}
-.lit{animation:lit .25s ease-out}@keyframes lit{from{filter:brightness(1.9)}}.flying{z-index:6}.grid:has(.flying){overflow:visible}
+.lit{animation:lit .25s ease-out}@keyframes lit{from{filter:brightness(1.9)}}.flying{z-index:6}.grid:has(.flying){overflow:visible}.sliding{z-index:2}
 .staging .panel>*{visibility:hidden}.focus{overflow-x:clip}
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
   html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -227,3 +227,15 @@ label[for=player-name]{font-weight:700;margin-bottom:-8px}
 
 /* Parts that only some looks use. */
 .cast,.rival,.form,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}
+/* Small touches: src/touches.js, and a press on everything that can be pressed. */
+.touch{position:absolute;inset:0;pointer-events:none;z-index:7;container-type:size}.touch i{position:absolute;opacity:0}
+.puff{width:calc(3.1%*var(--size));aspect-ratio:1;border-radius:50%;background:#fffc;box-shadow:0 0 0 1px #14293b40}
+.chip{width:calc(2.3%*var(--size));aspect-ratio:1.25;border-radius:1px;background:#fff;box-shadow:0 0 0 1.5px #14293b}.chip.black{background:#14293b;box-shadow:0 0 0 1.5px #fff}
+.twinkle{--glint:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);width:calc(7%*var(--size));aspect-ratio:1;background:#14293b;clip-path:var(--glint)}.twinkle::before{content:"";position:absolute;inset:17%;background:#ffd666;clip-path:var(--glint)}
+.party{position:fixed;z-index:20;width:9px;height:6px;pointer-events:none;background:#ffd666;box-shadow:0 0 0 1px #14293b}.party.c1{background:#7cc4f5}.party.c2{background:#ff8463}.party.c3{background:#fff}
+.level{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+  .sq.selected .pc:not(.dragging){transform:translateY(-5%) scale(1.08);transition:transform .1s steps(3)}
+  .tool:enabled:active,:is(.choice,.games,.people,nav,.promo) button:active{transform:translateY(2px)}
+  .sheet[open]{animation:sheet .16s steps(5)}.sheet[open]::backdrop{animation:shade .16s}@keyframes sheet{from{transform:translateY(28px);opacity:.4}}
+}

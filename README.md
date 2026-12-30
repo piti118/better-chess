@@ -26,6 +26,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/news.js      # the list of what is new, and the dot that goes away once it was seen
     node tools/check-news.js    # before a release: does CHANGELOG.md say what is new?
     node tests/e2e/taken.js     # taken pieces fly to the pile, and the last one can be seen again
+    node tests/e2e/touches.js   # the small touches show, leave nothing behind and hold nobody up
 
 ## How it fits together
 

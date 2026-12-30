@@ -6,6 +6,7 @@ import { Sound } from './sound.js';
 import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { gameGraph, chancesOf, sign, KINDS } from './graph.js';
 import { CapturedRow } from './captured.js';
+import { shakeHead, twinkle, countUp, BACK_MS } from './touches.js';
 import { Taken } from './taken.js';
 import { reducedMotion } from './drama.js';
 import { Rival, RIVAL_FORMS, drawRival } from './rival.js';
@@ -45,6 +46,7 @@ const UPSET_PAUSE_MS = 1300, FACE_HEIGHT = 58; // time to read what an upset riv
 const JUST_ARRIVED_MS = 500; // a tap this soon after the moves stopped was still aimed at "Skip ahead"
 const ALONE_EVERY = 3; // after this many games with the coach holding their hand, suggest one that counts
 const FIRST_GAMES = 5; // how many games Progress lists before "Show all"
+const LEVEL_UP = 'Your level went up.', SETTLED_AFTER = 3; // a new best means something after this many games that count
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
 export function startApp({ root, workerSource, news, offline, installer }) {
@@ -194,6 +196,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     if (!rule) return;
     refusal = { rule, key: pos.fen() };
     say(rule.text); draw(); toTop();
+    shakeHead(board.squares.get(from < 0 ? to : from).firstElementChild, isTap ? 0 : BACK_MS);
   };
   addEventListener('pointerdown', (e) => {
     if (!refusal || readMore.contains(e.target)) return;
@@ -905,6 +908,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
   const openSummary = (game, tab) => { summaryTab = tab; open(summaryScreen(game)); };
   function summaryScreen(game) {
     let done = 0, moments = null, note = '';
+    const level = h('b', { class: 'level' }); // stays while the page is drawn again, so it can count
     const total = game.moves.length + 1;
     const me = {
       tab: summaryTab, plain: true, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
@@ -929,9 +933,13 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       },
     };
     async function work() {
+      const { rating, history } = store.data.player ?? {};
       note = await reviewGame(game, () => { done++; if (done % 3 === 0) draw(me); });
       moments = momentsOf(game);
+      const now = store.data.player?.rating, isUp = note === LEVEL_UP;
+      if (isUp) { level.textContent = now; note = ['Your level went up to ', level, '.']; }
       draw(me);
+      if (isUp && isOpen(me)) countUp(level, rating, now, history.length >= SETTLED_AFTER && now > Math.max(...history));
     }
     return me;
   }
@@ -954,7 +962,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     store.data.player = updatePlayer(store.data.player, played);
     const change = store.data.player.rating - before;
     store.data.helped = moveHelped(store.data.helped, change);
-    return change > 5 ? 'Your level went up.' : change < -5 ? 'Your next opponent will go a little easier on you.' : 'Your level stays about the same.';
+    return change > 5 ? LEVEL_UP : change < -5 ? 'Your next opponent will go a little easier on you.' : 'Your level stays about the same.';
   }
 
   function countBad(game) {
@@ -1072,6 +1080,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       attempt.review = judged;
       const solved = m !== original && !isDrop(attempt.review);
       sound.play(solved ? 'right' : 'wrong');
+      if (solved) twinkle(board, moveTo(m));
       if (solved) { stage = 'right'; grade(clean); }
       else { stage = 'wrong'; clean = false; const [proof] = attempt.review.proofs; if (proof?.kind === 'bad') show(proof); } // a better move is only shown on request
       say(attempt.review.why.title);
@@ -1348,7 +1357,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
       },
     };
     function tryMove(m) {
-      if (m === answer) { settle(clean); stage = 'right'; last = m; pos.make(m); sound.play('right'); say('Yes!'); }
+      if (m === answer) { settle(clean); stage = 'right'; last = m; pos.make(m); sound.play('right'); twinkle(board, moveTo(m)); say('Yes!'); }
       else { clean = false; feedback = `${capital(describeMove(pos, m))}: ${puzzleFeedback(pos, m, puzzles[index].kind)} Try again.`; sound.play('wrong'); say(feedback); }
       draw(me); if (feedback && stage === 'try') toTop();
     }

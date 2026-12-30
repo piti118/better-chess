@@ -2,9 +2,11 @@ import { h, s } from './dom.js';
 import { pieceSvg } from './pieces.js';
 import { slideIn } from './looks.js';
 import { castleOnto } from './rules.js';
-import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, isCastle, castledRook, squareName, parseSquare } from './chess.js';
+import { landPiece, glideBack, popIn, twinkle } from './touches.js';
+import { ALL_SQUARES, QUEEN, moveFrom, moveTo, movePromo, isCastle, castledRook, squareName, parseSquare, lastCapture } from './chess.js';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+const SLIDE_MS = 230; // about how long a piece slides to its square
 const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', okay: '–', hard: '…', book: '✓', slip: '?', missed: '?!', mistake: '?', blunder: '??' };
 
 export class Board {
@@ -85,12 +87,16 @@ export class Board {
     this.stamp.hidden = !stamp;
     if (!stamp) { this.stamped = ''; return; }
     const key = `${stamp.verdict}${stamp.square}`;
-    if (key !== this.stamped && stamp.verdict === 'brilliant') this.onBrilliant?.(stamp.square);
+    const isFresh = key !== this.stamped && !this.view.isPassing;
     this.stamped = key;
     const [x, y] = this.center(stamp.square);
     this.stamp.className = `stamp ${stamp.verdict}`; this.stamp.disabled = !stamp.onOpen; this.stamp.ariaLabel = `Explain the mark: ${stamp.label}`;
     this.stamp.textContent = STAMPS[stamp.verdict];
     this.stamp.style.left = `${Math.min(x + 40, 750) / 8}%`; this.stamp.style.top = `${Math.max(y - 40, 28) / 8}%`;
+    if (!isFresh) return;
+    popIn(this.stamp);
+    if (stamp.verdict === 'brilliant') this.onBrilliant?.(stamp.square);
+    if (stamp.verdict === 'brilliant' || stamp.verdict === 'great') twinkle(this, stamp.square);
   }
 
   drawArrows(arrows) {
@@ -108,8 +114,10 @@ export class Board {
   slide(m) {
     const svg = this.squares.get(moveTo(m)).firstElementChild;
     if (isCastle(m)) { const rook = castledRook(m); slideIn(this, this.squares.get(moveTo(rook)).firstElementChild, rook); }
-    if (!svg || this.dropped) { this.dropped = false; return; }
-    slideIn(this, svg, m);
+    if (!svg) { this.dropped = false; return; }
+    if (!this.dropped) slideIn(this, svg, m);
+    landPiece(this, svg, moveTo(m), this.dropped ? 0 : SLIDE_MS, lastCapture(this.view.pos));
+    this.dropped = false;
   }
 
   showTargets() {
@@ -178,7 +186,7 @@ export class Board {
       if (!moved) { if (wasSelected) { this.selected = -1; this.showTargets(); } return; }
       const to = this.squareOf(document.elementFromPoint(ev.clientX, ev.clientY) ?? document.body);
       this.dropped = true;
-      if (ev.type !== 'pointerup' || !this.tryMove(from, to)) { this.dropped = false; if (ev.type === 'pointerup' && to >= 0 && to !== from) this.onRefused?.(from, to); }
+      if (ev.type !== 'pointerup' || !this.tryMove(from, to)) { this.dropped = false; glideBack(svg, ev.clientX - startX, ev.clientY - startY); if (ev.type === 'pointerup' && to >= 0 && to !== from) this.onRefused?.(from, to); }
     };
     addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
   }
