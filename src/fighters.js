@@ -1,4 +1,4 @@
-// The pieces as fighters for the battle scenes, seen from the side. Every fighter stands in a square of 240 by 240 and
+// The pieces as fighters for the battles. Every fighter stands in a square of 240 by 240 and
 // looks to the right, on the base of a real chess piece: they have no legs, so they hop. What each side wears is in
 // its own color, because white and black don't say whose piece it is.
 import { at } from './draw.js';
@@ -20,16 +20,13 @@ const PAWN_HEAD = `${circle(120, 78, 51, 'rim')}${circle(120, 78, 51, 'body')}${
 const KERCHIEF = `${solid('M78 120q42 20 84 0l6 15q-48 25-96 0z', 'team')}${solid('M80 128q-26-6-38 8 10 4 12 11-9 6-9 14 27 4 44-22z', 'team')}`;
 const LID = `${oval(100, 166, 28, 34, 'rim')}${oval(100, 166, 28, 34, 'steel')}${oval(100, 166, 17, 22, 'steel-line')}${circle(100, 166, 7, 'body')}`;
 const PAWN_FACES = {
-  ready: `${eye(118, 78, 15, [5, 1], 7)}${eye(154, 78, 13, [4, 1], 6.5)}${at('M100 56l24 8M168 60l-20 6', 'ink bold')}${at('M126 106q12-7 24-1', 'ink bold')}`,
   scared: `${eye(116, 74, 19, [2, -10], 5)}${eye(154, 74, 17, [2, -9], 5)}${at('M98 46q10-8 20-7M150 38q10 0 18 8', 'ink')}${at('M124 110q3-10 13-9 10 0 11 10-12 6-24-1z', 'mouth')}${at('M74 56q-14 18-1 22 13-3 1-22z', 'drop')}`,
 };
 const PANCAKE = `${solid('M20 214q-22-6-16-18 14-6 28 8zM220 214q22-6 16-18-14-6-28 8z')}${solid('M10 218q2-28 110-28t110 28q0 18-110 18T10 218z')}${solid('M60 229q60 10 120 0l4 6q-64 9-128 0z', 'team')}${swirl(100, 209)}${swirl(142, 209)}${at('M112 227q9-6 18 0', 'ink')}`;
-const WHITE_FLAG = `${solid('M196 204L190 122h7l7 82z', 'steel')}${solid('M190 122q-20-12-36 0t-32-2l4 38q16 10 32 0t36 0z', 'flag')}`;
 const pawn = {
-  ready: `${FORK(8)}${PAWN_BODY}${KERCHIEF}${PAWN_HEAD}${PAWN_FACES.ready}${LID}${circle(178, 160, 12, 'rim')}${circle(178, 160, 12, 'body')}`,
   scared: `${FORK(38)}${PAWN_BODY}${KERCHIEF}${PAWN_HEAD}${PAWN_FACES.scared}${LID}${circle(178, 160, 12, 'rim')}${circle(178, 160, 12, 'body')}`,
   // Hit from above: a pancake with a face.
-  flat: PANCAKE, flag: `${WHITE_FLAG}${PANCAKE}`,
+  flat: PANCAKE,
 };
 
 // ---------- the knight: jumps in an L, sits down on whoever is there ----------
@@ -39,7 +36,6 @@ const PLUME = (lift) => solid(`M100 46Q92 ${18 - lift} 62 ${12 - lift} 30 ${10 -
 const BRIDLE = at('M178 92Q170 122 184 156M172 104Q136 102 108 128', 'strap');
 const knightWith = (face, lift = 0) => `${solid(MANE, 'hair')}${solid(HORSE)}${solid(BASE)}${at('M88 34q10 6 14 20', 'shade')}${at('M72 220h34', 'shade')}${BRIDLE}${PLUME(lift)}${oval(207, 124, 5, 7, 'nose')}${face}`;
 const knight = {
-  ready: knightWith(`${eye(138, 88, 17, [6, 2], 8)}${at('M114 66l38 10', 'ink bold')}${at('M176 146q14 2 24-6', 'ink')}${at('M224 116q10-4 9-14M230 132q12 1 17-6', 'puff')}`),
   leap: knightWith(`${eye(138, 88, 19, [4, 7], 8)}${at('M112 62q16-8 32 0', 'ink bold')}${at('M168 140q22 10 40 0-6 18-20 17-16 0-20-17z', 'mouth')}`, -14),
   proud: knightWith(`${at('M120 92q18-20 36 0', 'ink bold')}${at('M164 138q22 14 44-4-2 24-20 24-18-2-24-20z', 'teeth')}${at('M176 148l24-6', 'ink')}`, 6),
 };

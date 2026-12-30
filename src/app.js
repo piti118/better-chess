@@ -107,7 +107,7 @@ export function startApp({ root, workerSource, news, offline, installer }) {
     if (kind === 'promotion') board.onTaken(pos, wasDropped);
     if (isWaiting) { taken.stop(); captured.wait(true); }
     sceneOver = new Promise((resolve) => {
-      scene = playScene(kind, { board, sound, m, wasDropped, isMine: pos.turn !== screen.side, onCaught: () => { isWaiting = false; board.onTaken(pos, true); }, isAgain: hasPromoted(pos), isQuick: kind === 'battle' && !isImportantCapture(pos), form: screen.form ?? 'challenging', onEnd: () => {
+      scene = playScene(kind, { board, sound, m, wasDropped, isMine: pos.turn !== screen.side, onCaught: () => { isWaiting = false; board.onTaken(pos, true); }, isAgain: hasPromoted(pos), form: screen.form ?? 'challenging', onEnd: () => {
         scene = null; resolve();
         if (kind === 'battle') board.onTaken(pos, true); // back on the board, the piece leaves its square like any other
         else if (isWaiting) { captured.wait(false); captured.land(); }

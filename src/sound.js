@@ -23,7 +23,6 @@ const TUNES = {
   twinkle: [[0, 1568, 0.1, 0.08, 'triangle'], [0.08, 2093, 0.36, 0.09, 'triangle']],
   // A battle.
   bonk: [[0, 560, 0.2, 0.28, 'triangle', 300], [0.16, 260, 0.12, 0.12, 'triangle', 400]],
-  flag: [[0, 880, 0.09, 0.08, 'triangle', 1320], [0.11, 1175, 0.12, 0.08, 'triangle', 1760]],
   promotion: [[0, 523, 0.1, 0.13, 'triangle'], [0.07, 784, 0.1, 0.13, 'triangle'], [0.14, 1047, 0.3, 0.15, 'triangle']],
   draw: [[0, 440, 0.2, 0.14, 'triangle'], [0.16, 440, 0.34, 0.14, 'triangle']],
 };

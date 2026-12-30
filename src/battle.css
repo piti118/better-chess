@@ -1,21 +1,10 @@
-/* The battle scenes (battle.js, fighters.js): a page in side view, in every look. */
-.scene.battle{--mine:var(--scarf,#1767d6);--theirs:var(--cape,#e0359a);--edge:var(--pen,#14213d);--rim:var(--paper,#fffdf4);background:var(--edge);
-  .page{position:absolute;inset:0;width:100%;height:100%}
-  .page path,.page circle,.page rect{stroke:none;fill:none}
-  .page .sky{fill:var(--battle-sky,#8fd4ff)}.page .crowd{fill:var(--battle-crowd,#64b9f0)}.page .rays{fill:var(--battle-rays,#c9ecff)}
-  .page .tile{fill:#fbf4dc}.page .tile.odd{fill:var(--battle-tile,#58aee6)}.page .rim-line{stroke:var(--edge);stroke-width:9}
-  .page .shadow{fill:var(--edge);opacity:.32}
-  .page .way{stroke:var(--edge);stroke-width:25;stroke-linejoin:round}.page .way.top{stroke:#fff;stroke-width:12;stroke-dasharray:22 18}
-  .page .hit-star{fill:#fff;stroke:var(--edge);stroke-width:9;stroke-linejoin:round}.page .hit-star.inner{fill:#ffd42e;stroke:none}
-  .stand{position:absolute;width:46%;height:46%;transform-origin:50% 97%}.stand>.turn{position:absolute;inset:0}.stand>.turn.left{transform:scaleX(-1)}
-  .plate{position:absolute;bottom:3.5%;max-width:46%;padding:.5cqw 2.6cqw .9cqw;border:.7cqw solid var(--edge);color:#fff;font:400 4.3cqw/1.15 "Dela Gothic One",sans-serif;text-transform:uppercase;white-space:nowrap}
-  .plate.mine{left:3%;background:var(--mine);transform:rotate(-2deg)}.plate.theirs{right:3%;background:var(--theirs);transform:rotate(2deg)}
-  .plate i{position:absolute;left:-3%;top:42%;width:106%;height:1.5cqw;background:var(--blood,#d8220f);outline:.55cqw solid #fff;border-radius:1cqw;transform-origin:0 50%;rotate:-4deg}
-  .word{color:#fff}
+/* The fighters on the board (battle.js, fighters.js), in every look. */
+.scene.battle{--mine:var(--scarf,#1767d6);--theirs:var(--cape,#e0359a);--edge:var(--pen,#14213d);--rim:var(--paper,#fffdf4);overflow:visible;z-index:8;
+  .actor{transform-origin:50% 92%}.actor>div{position:absolute;inset:0}.turn{transform:scaleX(-1)}
 }
-.fighter{position:absolute;inset:0;width:100%;height:100%;overflow:visible;
-  path,circle,ellipse{stroke:var(--edge);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
-  .rim{fill:var(--rim);stroke:var(--rim);stroke-width:17}
+.fighter{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:8;
+  path,circle,ellipse{stroke:var(--edge);stroke-width:9;stroke-linejoin:round;stroke-linecap:round}
+  .rim{fill:var(--rim);stroke:var(--rim);stroke-width:26}
   .body{fill:var(--skin)}.shade{fill:none;stroke:var(--shade);stroke-width:7}.hair{fill:var(--hair)}.nose{fill:var(--mark);stroke:none}
   .team{fill:var(--team)}.steel{fill:#c9d3e3}.steel-line{fill:none;stroke:#8492ad;stroke-width:4}.strap{fill:none;stroke:var(--team);stroke-width:8}
   .white{fill:#fff;stroke-width:5}.black{fill:var(--edge);stroke:none}.glint{fill:#fff;stroke:none}

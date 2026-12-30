@@ -24,9 +24,8 @@ export const COMIC_SOUNDS = {
   castled: { knocks: [[0, 90, 0.9], [0.04, 65, 0.7]], notes: [[0, 392, 0.14, 0.09, 'brass'], [0.15, 523, 0.55, 0.1, 'brass'], [0.15, 659, 0.55, 0.08, 'brass'], [0.15, 784, 0.55, 0.08, 'brass'], [0, 110, 0.4, 0.3, 'sine', 40]] },
   launch: { notes: [[0, 260, 0.75, 0.12, 'triangle', 2300]], brushes: [[0, 0.7, 0.25, 900, 6000]] },
   twinkle: { notes: [[0, 2093, 0.12, 0.1, 'triangle'], [0.08, 2637, 0.45, 0.11, 'triangle'], [0.08, 3136, 0.45, 0.05, 'triangle']] },
-  // A battle: a hollow knock on the head with a wobble after it, and the squeak of a small white flag.
+  // A battle: a hollow knock on the head with a wobble after it.
   bonk: { knocks: [[0, 240, 0.9]], notes: [[0, 640, 0.2, 0.34, 'triangle', 330], [0, 150, 0.26, 0.3, 'sine', 48], [0.16, 260, 0.11, 0.16, 'triangle', 430], [0.28, 430, 0.12, 0.1, 'triangle', 290]], brushes: [[0, 0.08, 0.2, 2600, 700]] },
-  flag: { notes: [[0, 880, 0.09, 0.12, 'triangle', 1320], [0.11, 1175, 0.12, 0.12, 'triangle', 1760]] },
   triumph: {
     knocks: [[0, 80, 0.7]],
     notes: [[0, 392, 0.12, 0.1, 'brass'], [0, 523, 0.12, 0.09, 'brass'], [0.16, 392, 0.1, 0.09, 'brass'], [0.16, 523, 0.1, 0.08, 'brass'],
