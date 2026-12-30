@@ -56,6 +56,8 @@
   .focus .actions .btn:not(.main){background:var(--sky);color:var(--ink)}
   .btn:active{transform:translate(2px,2px)}
   .choice button{border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.choice [aria-pressed=true]{background:var(--chosen);color:var(--on-chosen);box-shadow:inset 0 0 0 1.5px var(--pen)}.choice [aria-pressed=true] span{color:inherit}
+  /* A picked choice also gets a tick, like a sign on the board. */
+  .choice button{position:relative}.choice [aria-pressed=true]::before{content:"";position:absolute;z-index:1;right:-7px;top:-9px;width:22px;height:22px;border-radius:50%;background:var(--pop);box-shadow:0 0 0 2.5px var(--pen)}.choice [aria-pressed=true]::after{content:"";position:absolute;z-index:1;right:1px;top:-5px;width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(42deg)}
   .people button{background:var(--paper);border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.people :is([aria-current],[aria-pressed=true]){background:var(--chosen);color:var(--on-chosen);box-shadow:inset 0 0 0 1.5px var(--pen)}#player-name{border:2.5px solid var(--pen);border-radius:0;background:#fff}
   .games button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}
   .icon{stroke-width:2.4;stroke-linecap:square;stroke-linejoin:miter}.i-more{stroke-width:4.5;stroke-linecap:round}.tool{color:var(--ink);font-weight:700}
@@ -86,6 +88,18 @@
   .banner h2{position:relative;z-index:1;justify-self:start;font-size:21px;background:var(--tag);color:var(--on-tag);padding:7px 14px 8px;transform:rotate(-3deg) skewX(-6deg);box-shadow:5px 5px 0 var(--slip,var(--blood))}.banner h2 em{color:inherit}
   .banner .cast{position:absolute;inset:0;margin:0;z-index:0}.banner .pon{height:142px;bottom:-20px;right:6px}.banner .cast::before,.banner .tail{display:none}
   .banner .cast::after{inset:0;background:repeating-conic-gradient(from 3deg at calc(100% - 76px) 55%,var(--banner-rays) 0 .9deg,#0000 1.1deg 5deg,var(--banner-rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 76px) 55%,#0000 70px,#000 150px)}
+
+  /* What opens over a screen is a panel of the same comic: a strip with the title and a face, then balloons and tiles on the color behind the coach. */
+  .sheet{background:radial-gradient(circle,color-mix(in srgb,var(--rays) 30%,var(--field)) 1.1px,#0000 1.4px) 0 0/6px 6px var(--field)}.sheet .extras{padding-top:14px;gap:14px}
+  .sheet>.banner{height:92px;margin:0;padding:0 130px 0 20px}.sheet>.banner>h2{padding:7px 14px 8px;font-size:22px}
+  .sheet>.banner::before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 3deg at calc(100% - 72px) 60%,var(--banner-rays) 0 .9deg,#0000 1.1deg 5deg,var(--banner-rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 72px) 60%,#0000 56px,#000 120px)}
+  .sheet>.banner.theirs{background:var(--rival-field);--banner-rays:color-mix(in srgb,var(--cape) 60%,var(--rival-field))}
+  .guest{display:block;position:absolute;right:16px;bottom:-12px;width:100px;height:100px}.guest svg{display:block;width:100%;height:100%;overflow:visible}
+  .extras>:is(.choice,.stack)>:is(legend,h3),.extras>label{color:light-dark(var(--pen),#f6f1e4)}
+  .sheet .btn:not(.main),.sheet .choice [aria-pressed=false]{background:var(--paper)}
+  .extras>.says,.extras>:is(.standing,.why){position:relative;width:auto;background:var(--paper);border:2.5px solid var(--pen);border-radius:26px 30px 24px 32px/28px 24px 32px 26px;padding:12px 18px}
+  .extras>.moves{background:var(--paper);border:2.5px solid var(--pen);padding:6px 10px}
+  .sheet .done{background:var(--field);border-top:3px solid var(--pen)}
 
   /* Big moments on the board */
   .streaks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.streaks path{stroke:var(--pen);fill:none;stroke-linecap:round}

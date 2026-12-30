@@ -52,7 +52,7 @@ await Promise.all([
     await page.getByRole('button', { name: 'More', exact: true }).click();
     const choice = page.getByRole('group', { name: 'Battle scenes' });
     assert.equal(await choice.getByRole('button', { name: 'Important only' }).getAttribute('aria-pressed'), 'true');
-    await choice.getByRole('button', { name: 'Off' }).click(); await page.getByRole('button', { name: 'Close' }).click();
+    await choice.getByRole('button', { name: 'Off' }).click(); await page.getByRole('button', { name: 'Keep playing' }).click();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')).battles), 'off');
     await watch(page); await play('c3', 'd5'); await hasReplied(); assert.equal(await scenes(page), 0);
   },

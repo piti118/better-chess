@@ -166,7 +166,7 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
 .btn.play{display:inline-flex;gap:5px}.btn.play .icon{width:17px;height:17px;fill:currentColor;flex:none}.foot .btn.play:not(:only-child){flex:0 0 36%}
 .looks{gap:6px;width:100%}.looks .btn{flex:1 1 auto;padding:8px 6px;font-size:14px;white-space:nowrap}
 .sheet{width:min(100%,460px);max-height:min(86vh,760px);max-height:min(86dvh,760px);border:0;border-radius:20px;padding:0;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}.sheet::backdrop{background:#06121ca0}
-.extras{display:grid;gap:18px;padding:20px 20px 4px}.extras:has(+[hidden]){padding-bottom:calc(20px + env(safe-area-inset-bottom))}.extras section{display:grid;gap:8px}.extras .standing{border:0;padding:0}.extras .why h2{font-size:19px}.done{position:sticky;bottom:0;background:var(--card);padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
+.extras{display:grid;gap:18px;padding:20px 20px 4px}.extras:has(+[hidden]){padding-bottom:calc(20px + env(safe-area-inset-bottom))}.extras section{display:grid;gap:8px}.extras .standing{border:0;padding:0}.extras .why h2{font-size:19px}.done{position:sticky;bottom:0;z-index:2;background:var(--card);padding:12px 20px calc(12px + env(safe-area-inset-bottom));flex-wrap:nowrap}.done[hidden]{display:none}.done .btn{flex:1 1 auto;min-height:52px}.done .main{flex-grow:2}.sheet>.banner>h2{padding:20px 20px 0}
 /* Big moments: a layer over the board (drama.js). While the checkmate scene plays, what it is about to reveal stays hidden. */
 .fallen .pc{transform:rotate(90deg)}
 .drama{position:absolute;inset:0;pointer-events:none;z-index:7}.scene{container-type:size;overflow:hidden}.drama svg,.shade{position:absolute;inset:0;width:100%;height:100%}
@@ -191,7 +191,7 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
   #app.focus{padding-left:0;padding-right:0}.focus header{padding:0 16px 3px}
   .focus main{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,calc(100vh - 230px));width:min(100%,calc(100dvh - 230px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 298px - var(--edge,0px)));width:min(100%,calc(100dvh - 298px - var(--edge,0px)))}.grid{border-radius:0}
   .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}html .focus .actions{--tool:55px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
-  .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}
+  .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}.sheet::backdrop{background:linear-gradient(var(--sky) var(--head,0px),#06121ca0 0)}
 }
 @media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:650px){
   .board{width:min(100%,calc(100vh - 258px));width:min(100%,calc(100dvh - 258px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 290px - var(--edge,0px)));width:min(100%,calc(100dvh - 290px - var(--edge,0px)))}
@@ -236,7 +236,7 @@ label[for=player-name]{font-weight:700;margin-bottom:-8px}
 .day,.news{display:grid;gap:8px}.news{padding-left:20px}
 
 /* Parts that only some looks use. */
-.cast,.rival,.form,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}
+.cast,.rival,.form,.guest,.halo,.stroke,.edge{display:none}.says,.banner{display:contents}em{font-style:normal}
 /* Small touches: src/touches.js, and a press on everything that can be pressed. */
 .touch{position:absolute;inset:0;pointer-events:none;z-index:7;container-type:size}.touch i{position:absolute;opacity:0}
 .puff{width:calc(3.1%*var(--size));aspect-ratio:1;border-radius:50%;background:#fffc;box-shadow:0 0 0 1px #14293b40}

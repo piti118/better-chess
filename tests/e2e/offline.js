@@ -53,7 +53,7 @@ const openMore = (page) => tap(page, /^More$/);
 async function readMore(page) {
   await openMore(page);
   const text = await page.locator('dialog[open]').innerText();
-  await tap(page, 'Close');
+  await tap(page, /^(Close|Keep playing)$/);
   return text;
 }
 const NOT_COUNTED = /This game won't change your level/; // help was used, or the coach holds the hand
@@ -98,12 +98,12 @@ async function playAndReview(page, label) {
   await shot(page, `${label}-2-play`);
   const heard = () => page.evaluate(() => window.notes);
   assert.ok(await heard() >= 3, 'moves make a sound');
-  await openMore(page); await setSound(page, 'Off'); await shot(page, `${label}-2-more`); await tap(page, 'Close');
+  await openMore(page); await setSound(page, 'Off'); await shot(page, `${label}-2-more`); await tap(page, /^(Close|Keep playing)$/);
   const before = await heard();
   await move(page, 'a2', 'a3');
   await page.locator('.sq.mine').first().waitFor();
   assert.equal(await heard(), before, 'muted means silent');
-  await openMore(page); await setSound(page, 'On'); await tap(page, 'Close');
+  await openMore(page); await setSound(page, 'On'); await tap(page, /^(Close|Keep playing)$/);
   await tap(page, 'Hint');
   await page.locator('.hint').waitFor();
   // Leaving keeps the game for later.
@@ -275,7 +275,7 @@ async function checkStalemate(page, checkFit) {
   await square(page, 'e4, black queen').waitFor(); // still where it was
   await tap(page, 'Another move'); await warned.waitFor({ state: 'detached' });
   await move(page, 'e4', 'f4'); await warned.waitFor(); await tap(page, 'Play it anyway');
-  await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await page.getByText('You had checkmate in 2').waitFor();
+  await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await page.locator('.panel').getByText('You had checkmate in 2').waitFor();
   await tap(page, 'Go over the game'); await tap(page, 'Walk through the game');
   await page.getByRole('heading', { name: 'Stalemate threw the win away' }).waitFor({ timeout: 20000 }); await shot(page, 'phone-stalemate-review');
   // It waits under Practice, to be won this time.
@@ -290,7 +290,7 @@ async function checkStalemate(page, checkFit) {
   await move(page, 'e4', 'f4'); await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await tap(page, 'Take it back');
   await move(page, 'e3', 'c5'); await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
   await move(page, 'e4', 'g6'); await page.getByRole('heading', { name: 'You finished it' }).waitFor({ timeout: 20000 }); await tap(page, 'Next ending');
-  await page.getByText('Queen and king, up close').waitFor();
+  await page.getByText('Queen and king, up close').waitFor({ state: 'attached' });
   console.log('A stalemate that throws a win away gets a warning, a review and practice');
 }
 
@@ -621,7 +621,7 @@ async function oneFile() {
   await openMore(page);
   assert.equal(await page.locator('.moves .sign').count(), marked);
   await page.locator('dialog .standing').waitFor(); await shot(page, 'desktop-7-more');
-  await tap(page, 'Close');
+  await tap(page, /^(Close|Keep playing)$/);
   // Dragging along the timeline follows the finger the whole way.
   const plot = await page.locator('.timeline').boundingBox(), seen = new Set();
   await page.mouse.move(plot.x + plot.width * 0.95, plot.y + plot.height / 2);

@@ -14,7 +14,7 @@ const warning = (page) => page.getByRole('heading', { name: 'Watch your knight' 
 const pick = async (page, name) => {
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.locator('dialog').getByRole('button', { name }).click();
-  await page.locator('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.locator('dialog').getByRole('button', { name: 'Keep playing' }).click();
 };
 // Gives up and waits until the game is counted.
 async function resign(page) {
