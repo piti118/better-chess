@@ -59,7 +59,8 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/looks.js` | The looks the app can wear. The rules are in [DESIGN.md](DESIGN.md) |
 | `src/comic-scene.js`, `src/comic-moments.js`, `src/comic.css`, `src/comic-colors.css`, `src/cast.js`, `src/draw.js` | The comic look: big moments, everything else, its color sets, Pon the coach, and helpers for drawing the characters |
 | `src/feelings.js`, `src/rival.js`, `src/banter.js` | How the coach and the rival feel about a move, the rival's face, and what he says |
-| `src/sound.js`, `src/comic-sounds.js` | Plays the sounds, and the sets for Classic and the comic look |
+| `src/sound.js`, `src/wood-sounds.js`, `src/sounds.mp3` | Plays the sounds, what each one is made of, and the recordings |
+| `src/comic-sounds.js` | Simpler sounds for when the recordings can't be read |
 | `tools/make-icons.js` | Draws the app icons from the coach's face |
 | `src/sw.js` | Stores the whole app for offline use as one unit |
 

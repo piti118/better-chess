@@ -49,12 +49,13 @@ const FIRST_GAMES = 5; // how many games Progress lists before "Show all"
 const LEVEL_UP = 'Your level went up.', SETTLED_AFTER = 3; // a new best means something after this many games that count
 const EASY_CHECKS = 3; // danger checks that show the answer straight away, before the player has to look first
 
-export function startApp({ root, workerSource, news, offline, installer }) {
+export function startApp({ root, workerSource, sounds, news, offline, installer }) {
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, removeItem: () => {}, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
   const captured = new CapturedRow(() => showCapture()), taken = new Taken(board, captured);
   wearLook(store.data.look);
+  sound.load(sounds);
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true); // browsers differ in which of these count
   document.addEventListener('visibilitychange', () => (document.hidden ? sound.sleep() : sound.wake()));
   board.onShown = (pos, m) => {

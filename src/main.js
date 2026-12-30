@@ -58,5 +58,5 @@ const installer = new Installer(findPlace({
   userAgent: navigator.userAgent, touchPoints: navigator.maxTouchPoints, protocol: location.protocol,
   isStandalone: navigator.standalone === true || matchMedia('(display-mode: standalone)').matches,
 }));
-startApp({ root: document.getElementById('app'), workerSource: document.getElementById('worker').textContent, news: JSON.parse(document.getElementById('news').textContent), offline, installer });
+startApp({ root: document.getElementById('app'), workerSource: document.getElementById('worker').textContent, sounds: document.getElementById('sounds').textContent, news: JSON.parse(document.getElementById('news').textContent), offline, installer });
 prepareOffline();

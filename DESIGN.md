@@ -107,13 +107,15 @@ A capture can be a short fight on the board itself (`src/battle.js`, the fighter
 
 ## Sound
 
-Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` has the comic set, and Classic keeps its own in `src/sound.js`. Silent mode on an iPhone mutes it, and the app respects that.
+Recorded sounds, one family for every look: warm wooden toys on a wooden board, close by, in a dry quiet room. Melodies are played on a marimba, note by note, from three recorded bars (`src/wood-sounds.js`). They travel inside the page as one packed recording (`src/sounds.mp3`), so they work offline, and are read when the app opens, before the first tap. Until then, or where a browser can't read them, the app makes simpler ones itself: `src/comic-sounds.js` for the comic look, and Classic in `src/sound.js`. A new sound needs both. Silent mode on an iPhone mutes everything, and the app respects that.
 
-- An ordinary move is a pen tap: the shortest sound there is, under a tenth of a second.
-- A capture is a small punch. Check and promotion get a short brass call.
+The recordings were made with ElevenLabs, whose terms don't allow handing them out as loose sound files. So only the packed file is here, and it is not free to reuse. `tools/pack-sounds.js` cuts, evens out and packs the takes.
+
+- An ordinary move is one soft knock of wood, the shortest and softest sound there is. It has three takes, and never plays the same one twice in a row. So does a capture.
+- A capture is a firmer clack with a small thud. Check and promotion climb on the marimba.
 - Good news sparkles upward, bad news sinks.
 - Castling and a lost queen have their own sounds, smaller than checkmate's.
-- Only checkmate gets the biggest sounds: a slam, a swish, pen strokes for each way out, then a fanfare or a dark chord.
+- Only checkmate gets the biggest sounds: a slam, a swish, a click for each way out, then a fanfare or a dark chord.
 - Every sound goes with something visible, so nothing is lost with the sound off.
 
 ## App icon

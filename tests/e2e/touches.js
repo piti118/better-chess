@@ -10,7 +10,9 @@ const watch = (page) => page.evaluate(() => {
   window.seen = [];
   new MutationObserver((all) => all.flatMap((x) => [...x.addedNodes]).forEach((el) => { for (const bit of [el, ...(el.querySelectorAll?.('i') ?? [])]) if (/puff|chip|twinkle|party/.test(bit.className ?? '')) window.seen.push(bit.className); })).observe(document.body, { childList: true, subtree: true });
 });
-const seen = (page) => page.evaluate(() => window.seen), isClean = async (page) => { await page.waitForTimeout(900); assert.equal(await page.locator(LEFTOVERS).count(), 0, 'nothing is left behind'); };
+const seen = (page) => page.evaluate(() => window.seen), isGone = (page) => page.waitForFunction((bits) => !document.querySelector(bits), LEFTOVERS, { timeout: 5000 });
+// The computer's next move may be landing just then. That clears too; something left behind never does.
+const isClean = async (page) => { await page.waitForTimeout(900); await isGone(page).catch(() => assert.fail('something is left behind')); };
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 
 await Promise.all([
@@ -24,7 +26,7 @@ await Promise.all([
     await play('b1', 'c3'); assert.ok((await seen(page)).includes('puff')); await isClean(page);
   }),
   async () => { // no time to wait for: the next move can start while the last one still lands
-    const { page, play } = await game({ fen: OPEN, coach: 'off', reply: replyTo(OPEN, 'g1f3', 'g8f6') });
+    const { page, play } = await game({ fen: OPEN, coach: 'off', reply: replyTo(OPEN, 'g1f3', 'g8f6'), repliesOnce: true });
     await play('g1', 'f3'); await square(page, 'f6, black knight').waitFor(); await play('b1', 'c3'); await square(page, 'c3, white knight').waitFor(); await isClean(page);
   },
   async () => { // dropped where it can't go: back on its square, and the reason is there

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sound, CLASSIC_SOUNDS } from '../src/sound.js';
+import { CLIPS } from '../src/sound-clips.js';
+import { WOOD_SOUNDS, barFor } from '../src/wood-sounds.js';
 
 // Just enough of Web Audio. `mode`: 'fine', 'asleep' never starts, 'frozen' says it runs while its clock stands still.
 let mode, made, clock;
@@ -12,7 +14,7 @@ class FakeContext {
   suspend() { this.state = 'suspended'; return Promise.resolve(); }
   close() { this.isClosed = true; return Promise.resolve(); }
   createBuffer(_, length) { return { getChannelData: () => new Float32Array(length) }; }
-  createOscillator() { return node(); } createGain() { return node(); } createBufferSource() { return node(); } createBiquadFilter() { return node(); }
+  createOscillator() { return node(); } createGain() { return node(); } createBufferSource() { return { ...node(), playbackRate: {}, connect: (to) => to, start: () => { this.started++; }, stop() {} }; } createBiquadFilter() { return node(); }
 }
 globalThis.AudioContext = FakeContext;
 function setUp(kind) { mode = kind; made = []; clock = 1000; return new Sound(() => true, () => CLASSIC_SOUNDS, () => clock); }
@@ -51,4 +53,39 @@ test('it sleeps in the background, wakes up after, and an old sound is not playe
   sound.play('right'); clock += 60000;
   sound.wake(); await settle();
   assert.ok(sound.isRunning); assert.equal(made.length, 1); assert.equal(made[0].started, 0);
+});
+
+test('every recorded sound uses clips and notes that exist, and notes stay near a recorded one', () => {
+  for (const name of Object.keys(CLASSIC_SOUNDS)) assert.ok(WOOD_SOUNDS[name], `no recording for ${name}`);
+  for (const [name, hits] of Object.entries(WOOD_SOUNDS)) {
+    assert.equal(hits[0][0], 0, `${name} starts late`);
+    for (const [, what] of hits) for (const one of [what].flat()) {
+      if (CLIPS[one]) continue;
+      const { clip, speed } = barFor(one);
+      assert.ok(CLIPS[clip], `${name}: ${one}`); assert.ok(speed >= 0.45 && speed <= 2, `${name}: ${one} is too far from a recorded note`);
+    }
+  }
+  assert.deepEqual(barFor('C5'), { clip: 'bar5', speed: 1 });
+});
+
+test('recordings are played once they are read, and the simple sounds until then or when that fails', async () => {
+  const sound = setUp('fine'), tape = new Float32Array(8000);
+  tape[800] = 0.8;
+  globalThis.OfflineAudioContext = class { decodeAudioData(_, done) { done({ sampleRate: 8000, getChannelData: () => tape }); } };
+  sound.unlock(); await settle();
+  await sound.load('');
+  assert.equal(sound.tape.start, 0.1);
+  sound.play('right');
+  assert.equal(made[0].started, WOOD_SOUNDS.right.length);
+  globalThis.OfflineAudioContext = class { decodeAudioData(_, done, fail) { fail(new Error('cannot read this')); } };
+  await sound.load('');
+  assert.equal(sound.tape, null);
+  clock += 1000; sound.play('right');
+  assert.equal(made[0].started, WOOD_SOUNDS.right.length + CLASSIC_SOUNDS.right.notes.length);
+});
+
+test('the same move sound never comes twice in a row', () => {
+  const sound = setUp('fine');
+  let last = null;
+  for (let i = 0; i < 50; i++) { const now = sound.pick(['a', 'b', 'c']); assert.notEqual(now, last); last = now; }
 });
