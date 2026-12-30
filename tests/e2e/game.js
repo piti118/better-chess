@@ -37,7 +37,12 @@ export async function game({ fen, coach, delays = {}, reply = null, repliesOnce 
   await page.locator('.sq.mine').first().waitFor();
   return {
     page, note: page.locator('.panel .note'), stamp: page.locator('.stamp'),
-    play: async (from, to) => { for (const name of [from, to]) await page.locator(`.sq[aria-label^="${name}"]`).click(); },
+    // A marked square (src/unsafe.js) only answers the first tap with the reason, so it takes one more to go there.
+    play: async (from, to) => {
+      for (const name of [from, to]) await page.locator(`.sq[aria-label^="${name}"]`).click();
+      const marked = page.locator(`.sq.unsafe[aria-label^="${to}"]`);
+      if (await marked.count()) await marked.click();
+    },
     moves: () => page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length),
     hasReplied: () => page.waitForFunction(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length === 2 && document.querySelector('.sq.mine')),
   };

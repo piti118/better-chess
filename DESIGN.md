@@ -138,6 +138,8 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 
 - **Holds your hand** is the coach setting for learning (`full` in saved data). The coach stops at big moments, and points out danger before the player moves (`src/danger.js`). **Marks only** and **Silent** leave the player to it.
 - He says what is in danger and what attacks it, never what to do about it. Only a checkmate they have ready, or a piece that is lost for real when the line is played out. A loose pawn is not worth an interruption.
+- When the player picks up a piece, the squares where it would be lost get a warning sign on red (`src/unsafe.js`). On a piece they could take, the sign sits in the corner. The first tap on such a square says who takes the piece there, with one red arrow, and the second tap goes there. Dragging shows the same on the way and never stops the move.
+- A sign has to be true. A fair trade, bait that wins something back and a known gambit get none, pawns count too, and a good square is never pointed out. A piece that loses its guard when another one leaves is not shown yet; the coach stops for that after the move.
 - Each danger is said once, with one red arrow. If it is still there on the next move, only the red square stays.
 - The level means "what I can do alone", so these games never change it, also when the setting is turned off halfway. A game counts if the coach was switched off before he helped with anything.
 - A second estimate, never shown, finds a fair opponent for these games (`updateHelped` in `src/player.js`). It moves along when the level changes, and starts over after a new placement test.

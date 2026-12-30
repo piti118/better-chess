@@ -14,6 +14,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/lesson.js    # goes through the whole first lesson on a phone screen
     node tests/e2e/layout.js    # looks for anything cut off, on every screen at desktop and phone sizes (add `classic` for the other look), and
                                 # for text that is hard to read, in every look, day and night
+    node tests/e2e/unsafe.js  # squares where a piece would be lost are marked, explained and still allowed
     node tests/e2e/hand-holding.js  # danger is pointed out once, and such a game leaves the level alone
     node tests/e2e/coach-timing.js  # the coach's words stay until the next move, however slow the engine is
     node tests/e2e/scenes.js    # the castling, queen, promotion and en passant scenes are short, can be skipped and leave nothing behind
@@ -40,6 +41,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/coachbox.js` | The only place that draws the coach's words, always with a button that plays the proof |
 | `src/review.js`, `src/gamelog.js` | Goes over a whole game and picks the highlights, and writes a game with what the coach said as text to paste. A game a player reports goes into `tests/games/`, with the words the coach must not say again in a `Wrong` tag |
 | `src/danger.js` | What the coach points out by himself in the hand-holding mode: a checkmate they have ready, or a piece that is really about to be lost |
+| `src/unsafe.js` | The squares where a picked-up piece would be lost, marked in the same mode |
 | `src/opponent.js`, `src/player.js` | Adaptive opponent and the estimate of the player's level |
 | `src/placement.js` | Placement test |
 | `src/lesson.js`, `src/lesson-screen.js` | The first lesson, for someone who has never played: the steps and their rules, and the screens |

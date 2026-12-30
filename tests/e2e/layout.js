@@ -216,6 +216,8 @@ const journeys = [
     // The coach points out a danger by himself: a guarded piece has the longest words.
     const page = await playing('r1bqk2r/pp1p1p1p/n5pb/P1p1p3/2P2BnP/3P3N/1P2PPP1/RN1QKB1R w KQkq - 3 8');
     await page.getByRole('heading', { name: 'Watch your bishop' }).waitFor(); await look(page, 'danger pointed out');
+    await page.locator('.sq[aria-label^="f4,"]').click(); await page.locator('.sq.unsafe').first().waitFor(); await look(page, 'unsafe squares');
+    await page.locator('.sq.unsafe').first().click(); await page.getByRole('heading', { name: 'They can take your' }).waitFor(); await look(page, 'why a square is unsafe');
   },
   async () => {
     // What is about installing only shows on a real address, and depends on what the browser says it is.

@@ -587,7 +587,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       form: RIVAL_FORMS.includes(game.feel) ? game.feel : null,
       feelings: () => {
         const both = feelingsOf({ pos, side: game.side, coach: store.data.coach, verdict: note?.review.verdict, isSettled: settledPly === pos.ply }), isTalking = note && (looking || pos.turn === game.side && settledPly === pos.ply && hasRemark());
-        return { rival: both.rival, you: both.you, teacher: warning || isWarning() ? { mood: 'gulp', power: 2 } : check || hint >= 0 ? { mood: 'think' } : isTalking || (answer && note) ? { mood: moodOf(note.review.verdict) } : { mood: 'calm' } };
+        return { rival: both.rival, you: both.you, teacher: risk || warning || isWarning() ? { mood: 'gulp', power: 2 } : check || hint >= 0 ? { mood: 'think' } : isTalking || (answer && note) ? { mood: moodOf(note.review.verdict) } : { mood: 'calm' } };
       },
       isTeaching: () => !isOver && (isExplaining() || (!thinking && pos.inCheck() && store.data.coach !== 'off')),
       // What counting the pieces leaves out, for a player whose hand the coach holds. On the other settings a look at the
@@ -735,7 +735,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           : inCheck ? null : h('p', {}, 'Nothing can be taken for a gain right now, on either side.'),
         theirs.length ? h('p', { class: 'quiet' }, 'Before you take, look once more: a free piece can be a trap.') : null);
     }
-    const isExplaining = () => Boolean(isWarning() || answer || warning || looking || check || hint >= 0 || hasRemark() || rareNote() || lessonTip());
+    const isExplaining = () => Boolean(risk || signTip() || isWarning() || answer || warning || looking || check || hint >= 0 || hasRemark() || rareNote() || lessonTip());
     // For someone who took the lesson: each rule it left out, once a game.
     function lessonTip() {
       if (thinking || !store.data.lesson.isDone || store.data.coach === 'off') return null;
