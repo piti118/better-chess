@@ -76,7 +76,14 @@ Three characters share the page, and each has one job. The **teacher** is Pon (`
 
 ### The players
 
-Everyone starts as Pon. People who share a device each pick a face of their own: Pon or one of his friends (`src/player-faces.js`). They are pawns too, each of another wood, and each is dressed as what they would like to be in things from around the house: a paper bag, a saucepan, two socks. A friend needs one joke that shows without words (the owl costume is awake, the one inside is asleep), an outline of their own that stands out over the disc, and a pawn's base or something else to sit in. Never a horse or a castle, because those are the teacher and the rival. `src/player-faces.js` has the still picture for the header and the lists, `src/friends.js` the figure with every feeling. Change both together. The saved keys (`fox`, `frog`…) never change. A face keeps its own colors in every look, since it stands for a person, and nobody shares one.
+Everyone starts as Pon. People who share a device each pick a face of their own: Pon or one of his friends (`src/player-faces.js`). They are pawns too, each dressed as what they would like to be in things from around the house: a toaster, a swim ring, two socks. Pon is the standard, and a new friend has to stand next to him. That takes:
+
+- a shape of their own, body and all, that can be told by its shadow and at the size of the header. Another hood on the same body is not enough;
+- one flaw that makes them lovable and is there in every feeling: a tail that gives everything away, a hood that slides over one eye, someone who sleeps through it all;
+- their own way to rest, to cry and to be shocked. The feelings in between may be the shared ones;
+- a few bold colors, with one that stands out from the rest.
+
+ Never a horse or a castle, because those are the teacher and the rival. `src/friend-costumes.js` has the drawings, and the disc in the header and the lists is made from the calm one. The saved keys (`fox`, `frog`…) never change. A face keeps its own colors in every look, since it stands for a person, and nobody shares one.
 
 - With several players, the header shows who is playing on every screen with tabs, and the button that starts a game says their name.
 - After a break of five minutes the app asks "Who is playing?" before anything else. The question has no way around it, and one tap answers it. It never interrupts a lesson, a puzzle or a review.
