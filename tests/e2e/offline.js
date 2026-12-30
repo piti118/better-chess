@@ -57,6 +57,7 @@ async function readMore(page) {
   return text;
 }
 const NOT_COUNTED = /This game won't change your level/; // help was used, or the coach holds the hand
+const setSound = (page, value) => page.getByRole('group', { name: 'Sound' }).getByRole('button', { name: value, exact: true }).click();
 const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`);
 const noSidewaysScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page scrolls sideways');
 
@@ -97,12 +98,12 @@ async function playAndReview(page, label) {
   await shot(page, `${label}-2-play`);
   const heard = () => page.evaluate(() => window.notes);
   assert.ok(await heard() >= 3, 'moves make a sound');
-  await openMore(page); await tap(page, 'Turn sound off'); await shot(page, `${label}-2-more`); await tap(page, 'Close');
+  await openMore(page); await setSound(page, 'Off'); await shot(page, `${label}-2-more`); await tap(page, 'Close');
   const before = await heard();
   await move(page, 'a2', 'a3');
   await page.locator('.sq.mine').first().waitFor();
   assert.equal(await heard(), before, 'muted means silent');
-  await openMore(page); await tap(page, 'Turn sound on'); await tap(page, 'Close');
+  await openMore(page); await setSound(page, 'On'); await tap(page, 'Close');
   await tap(page, 'Hint');
   await page.locator('.hint').waitFor();
   // Leaving keeps the game for later.
@@ -354,16 +355,16 @@ async function checkOtherCheckmate(page) {
   console.log('Any checkmate counts as the best move');
 }
 
-// The look can be changed under Progress, and is remembered.
+// The look can be changed in Settings, and is remembered. What is set there is set in a game too.
 async function checkLooks(page) {
   const worn = () => page.evaluate(() => [document.documentElement.dataset.look, document.documentElement.dataset.colors].filter(Boolean).join(' '));
-  await goToTab(page, 'Progress');
+  await goToTab(page, 'Progress'); await tap(page, 'Settings');
   assert.equal(await worn(), 'comic sky');
   await tap(page, /^Forest/); assert.equal(await worn(), 'comic forest');
   await tap(page, /^Classic/); assert.equal(await worn(), 'classic');
   await page.reload(); assert.equal(await worn(), 'classic');
   assert.ok(await page.locator('.cast').first().isHidden());
-  await goToTab(page, 'Progress'); await tap(page, /^Clear sky/);
+  await goToTab(page, 'Progress'); await tap(page, 'Settings'); await tap(page, /^Clear sky/);
   assert.ok(await page.locator('.cast').first().isVisible());
   console.log('Looks: changed, remembered and changed back');
 }
