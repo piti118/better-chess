@@ -54,7 +54,8 @@ export function startApp({ root, workerSource, news, offline, installer }) {
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
   const captured = new CapturedRow(() => showCapture()), taken = new Taken(board, captured);
   wearLook(store.data.look);
-  for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => sound.unlock(), true);
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true); // browsers differ in which of these count
+  document.addEventListener('visibilitychange', () => (document.hidden ? sound.sleep() : sound.wake()));
   board.onShown = (pos, m) => {
     const isPromotion = movePromo(m) > 0;
     sound.play(pos.inCheck() ? 'check' : isPromotion ? 'promotion' : pos.undoCaptured[pos.ply - 1] ? 'capture' : 'move');
