@@ -11,7 +11,7 @@ const STAMPS = { brilliant: '!!', great: '!', best: '★', good: '✓', okay: '�
 
 export class Board {
   constructor() {
-    this.selected = -1; this.view = null; this.pieces = new Map(); this.flip = null;
+    this.selected = -1; this.asked = 0; this.view = null; this.pieces = new Map(); this.flip = null;
     this.grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Chess board' });
     this.arrows = s('svg', { class: 'arrows', viewBox: '0 0 800 800', 'aria-hidden': 'true' });
     this.stamp = h('button', { type: 'button', class: 'stamp', onclick: () => this.view.stamp?.onOpen?.() });
@@ -30,12 +30,17 @@ export class Board {
   // isLive: a game that is being played, where big moves get a scene. isSacrifice: the queen was given up on purpose.
   // isPassing: the board only passes by here, on the way to another move, so nothing slides, flies or sounds.
   // mate: { won, checkers, king, covered } once the game has ended in checkmate; the king lies down.
+  // unsafe: moves that lose the piece. Their squares are marked while it is picked up. The first tap on one only asks
+  // why, with onAsk(m, isTap), and the second goes there. Dragging asks on the way (0 when it leaves the square) and never stops the move.
+  // onSelect tells that another piece, or none, was picked up.
   // danger, free, picks, covered and stars are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
     const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [], stars = [], mate = null } = view;
     this.view = view; this.promo.hidden = true;
     this.legal = canMove ? pos.legalMoves() : [];
+    this.unsafe = canMove ? view.unsafe ?? [] : [];
     if (!this.legal.some((m) => moveFrom(m) === this.selected)) this.selected = -1;
+    if (moveFrom(this.asked) !== this.selected) this.asked = 0;
     if (flip !== this.flip) {
       this.flip = flip;
       const order = [...ALL_SQUARES].sort((a, b) => (flip ? (a >> 4) - (b >> 4) || (b & 7) - (a & 7) : (b >> 4) - (a >> 4) || (a & 7) - (b & 7)));
@@ -120,11 +125,22 @@ export class Board {
     this.dropped = false;
   }
 
+  unsafeMove(from, to) { return this.unsafe.find((m) => moveFrom(m) === from && moveTo(m) === to) ?? 0; }
+  ask(m, isTap = false) { if (m !== this.asked) { this.asked = m; this.view.onAsk?.(m, isTap); } }
+  select(q) {
+    const isNew = q !== this.selected;
+    this.selected = q; this.showTargets();
+    if (isNew) { this.asked = 0; this.view.onSelect?.(q); }
+  }
+
   showTargets() {
     const targets = new Set(this.legal.filter((m) => moveFrom(m) === this.selected).map(moveTo));
     for (const [q, el] of this.squares) {
       el.classList.toggle('selected', q === this.selected);
+      const isUnsafe = targets.has(q) && this.unsafeMove(this.selected, q) !== 0;
       el.classList.toggle('target', targets.has(q));
+      el.classList.toggle('unsafe', isUnsafe);
+      if (isUnsafe) el.setAttribute('aria-description', 'Not safe'); else el.removeAttribute('aria-description');
       el.classList.toggle('mine', this.legal.some((m) => moveFrom(m) === q));
     }
   }
@@ -132,10 +148,10 @@ export class Board {
   tap(q) {
     if (q >= 0 && this.view.onPick) return this.view.onPick(q);
     if (q < 0 || !this.legal?.length) return;
-    const from = this.selected;
+    const from = this.selected, risk = this.unsafeMove(from, q);
+    if (risk && risk !== this.asked) return this.ask(risk, true);
     if (from >= 0 && this.tryMove(from, q)) return;
-    this.selected = q !== from && this.legal.some((m) => moveFrom(m) === q) ? q : -1;
-    this.showTargets();
+    this.select(q !== from && this.legal.some((m) => moveFrom(m) === q) ? q : -1);
     if (from !== q) this.onRefused?.(from, q, true); // from is -1 when nothing was selected
   }
 
@@ -169,7 +185,7 @@ export class Board {
     const wasSelected = this.selected === from;
     const before = this.selected;
     if (before >= 0 && !wasSelected && this.tryMove(before, from)) return;
-    this.selected = from; this.showTargets();
+    this.select(from);
     if (before >= 0 && !wasSelected) this.onRefused?.(before, from);
     const svg = this.squares.get(from).firstElementChild, startX = e.clientX, startY = e.clientY;
     let moved = false;
@@ -179,14 +195,15 @@ export class Board {
       moved = true;
       svg.classList.add('dragging');
       svg.style.transform = `translate(${dx}px, ${dy}px) scale(1.15)`;
+      this.ask(this.unsafeMove(from, this.squareOf(document.elementFromPoint(ev.clientX, ev.clientY) ?? document.body)));
     };
     const stop = (ev) => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop);
       svg.classList.remove('dragging'); svg.style.transform = '';
-      if (!moved) { if (wasSelected) { this.selected = -1; this.showTargets(); } return; }
+      if (!moved) { if (wasSelected) this.select(-1); return; }
       const to = this.squareOf(document.elementFromPoint(ev.clientX, ev.clientY) ?? document.body);
       this.dropped = true;
-      if (ev.type !== 'pointerup' || !this.tryMove(from, to)) { this.dropped = false; glideBack(svg, ev.clientX - startX, ev.clientY - startY); if (ev.type === 'pointerup' && to >= 0 && to !== from) this.onRefused?.(from, to); }
+      if (ev.type !== 'pointerup' || !this.tryMove(from, to)) { this.dropped = false; this.ask(0); glideBack(svg, ev.clientX - startX, ev.clientY - startY); if (ev.type === 'pointerup' && to >= 0 && to !== from) this.onRefused?.(from, to); }
     };
     addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
   }

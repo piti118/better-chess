@@ -23,6 +23,7 @@ import { writeGameLog } from './gamelog.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, capital, HABITS, VERDICTS } from './coach.js';
 import { realDangers } from './danger.js';
+import { whyUnsafe } from './unsafe.js';
 import { standing } from './standing.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, updateHelped, moveHelped, matchedPlayer, opponentRating, skillForRating } from './player.js';
@@ -573,6 +574,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     // check: the danger check. First the player looks for the danger ('spot'), then the answer is shown ('shown').
     let warning = null; // a move that would throw the win away by stalemate, held back until the player decides
     let dangers = []; // what the coach points out by himself while he holds the player's hand
+    // unsafe: the moves that lose the moved piece, marked while it is picked up. picked: its square. risk: the one that was asked about.
+    let unsafe = [], picked = -1, risk = null;
     const toldAt = new Map(); // since which move each danger has been pointed out. The words come once, the red squares stay
     let check = null, isOver = false, looking = false, settledPly = pos.ply; // settledPly: the faces are done reacting to this move; looking: a line about the last move is on the board, the game waits behind it
     const me = {
@@ -598,14 +601,14 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       playAgain: () => { record(0, 'you resigned'); if (isKept(game)) countLater(game); startGame(); },
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
-        pos, last, flip: game.side === 1, isLive: true, isSacrifice: Boolean(note && isSpecial(note.review)), danger: (check?.found.mine ?? (hint < 0 && !warning ? dangers : [])).map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || warning || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay,
-        marks: warning ? [squareName(warning.king)] : hint >= 0 ? hints[hint].squares : [], arrows: warning ? [{ from: moveFrom(warning.m), to: moveTo(warning.m), kind: 'bad' }] : hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : isWarning() ? [{ from: dangers[0].by, to: dangers[0].to, kind: 'bad' }] : [],
+        pos, last, flip: game.side === 1, isLive: true, isSacrifice: Boolean(note && isSpecial(note.review)), danger: (check?.found.mine ?? (hint < 0 && !warning ? dangers : [])).map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || warning || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay, unsafe: unsafe.map(({ m }) => m), onSelect: pickUp, onAsk: askRisk,
+        marks: warning ? [squareName(warning.king)] : hint >= 0 ? hints[hint].squares : [], arrows: warning ? [{ from: moveFrom(warning.m), to: moveTo(warning.m), kind: 'bad' }] : risk ? [{ from: risk.by, to: risk.to, kind: 'bad' }] : hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : isWarning() ? [{ from: dangers[0].by, to: dangers[0].to, kind: 'bad' }] : [],
       }),
       panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : warning ? [h('h2', {}, warning.title), h('p', {}, warning.text), actions(button('Another move', () => { warning = null; draw(me); }, 'main'), button('Play it anyway', () => play(warning.m)))] : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
         // One thing at a time: what was asked for, else what the coach has to say, else whose move it is.
-        hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? (!thinking && pos.inCheck() ? [h('h2', { class: 'turn' }, 'You are in check'), h('p', {}, checkReason(pos)), coachNote()]
+        risk ? [h('h2', { class: 'turn' }, lettered(risk.title)), h('p', {}, risk.text, risk.isTap ? ' Tap again to go there anyway.' : '')] : hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : checkResult() ?? (!thinking && pos.inCheck() ? [h('h2', { class: 'turn' }, 'You are in check'), h('p', {}, checkReason(pos)), coachNote()]
           : isWarning() ? [h('h2', { class: 'turn' }, lettered(dangers[0].title)), h('p', {}, dangers[0].text), coachNote() ?? lossNote()]
-          : hasRemark() ? [coachNote(), lossNote()] : rareNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), lossNote() ?? lessonTip() ?? castleTip()]),
+          : hasRemark() ? [coachNote(), lossNote()] : rareNote() ?? [h('h2', { class: 'turn' }, me.rivalSays() ?? (thinking ? 'They are thinking' : 'Your move')), signTip() ?? lossNote() ?? lessonTip() ?? castleTip()]),
         actions(
           tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, thinking || hint >= 2),
           tool('danger', 'Danger check', startCheck, thinking || check || pos.turn !== game.side),
@@ -617,7 +620,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         h('section', {}, last && pos.turn === game.side ? h('p', {}, `They played ${lastWords()}.`) : null, standingLine(pos, game.side),
           h('p', { class: 'quiet' }, `You play ${sideName(game.side)}. ${FEELS[game.feel]?.name ?? ''} game.${game.isGuided || game.takebacks || store.data.coach === 'full' || game.feel === 'gentle' ? ` ${NOT_COUNTED}` : ''}`)),
         game.moves.length ? moveList(game) : null,
-        playChoices((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; dangers = []; draw(me); lookForDanger(); }),
+        playChoices((value) => { store.data.coach = value; store.save(); if (value === 'off') note = null; forgetDangers(); draw(me); lookForDanger(); }),
         h('div', { class: 'row' }, button('Resign', () => askResign(me)), game.moves.length ? copyLogButton(() => logOf(game, { reviews: note ? { [note.ply]: note.review } : {}, viewing: note?.ply ?? game.moves.length - 1 })) : null),
       ],
     };
@@ -636,9 +639,33 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const isNew = ({ key }) => toldAt.get(key) === pos.ply;
     // Is the coach pointing at a danger right now? Something the player asked for goes first.
     const isWarning = () => dangers.length > 0 && isNew(dangers[0]) && !isOver && !thinking && !answer && !warning && !looking && !check && hint < 0;
+    const forgetDangers = () => { dangers = []; unsafe = []; picked = -1; risk = null; };
+    async function findUnsafe() {
+      const { ply } = pos, found = await brain.run({ kind: 'unsafe', startFen: game.startFen, moves: [...game.moves] }, true);
+      if (!isOpen(me) || isOver || pos.ply !== ply || pos.turn !== game.side || store.data.coach !== 'full') return;
+      unsafe = found;
+      if (hasSigns()) holdHand();
+      draw(me);
+    }
+    const hasSigns = () => unsafe.some(({ m }) => moveFrom(m) === picked);
+    function pickUp(square) {
+      const isShown = risk || signTip();
+      picked = square; risk = null;
+      if (hasSigns()) holdHand();
+      if (isShown || signTip()) draw(me);
+    }
+    // The player taps a marked square, or drags the piece over it. `m` is 0 when they leave it again.
+    function askRisk(m, isTap) {
+      risk = m ? { ...whyUnsafe(pos, unsafe.find((x) => x.m === m)), isTap } : null;
+      if (risk) { say(`${risk.title}. ${risk.text}`); store.data.knowsSigns = true; store.save(); }
+      draw(me); toTop();
+    }
+    // What the signs mean, until the player has asked about one.
+    const signTip = () => (!thinking && hasSigns() && !store.data.knowsSigns ? h('p', { class: 'tip' }, "The warning sign means you'd lose the piece there. Tap one to see why.") : null);
     async function lookForDanger() {
       const { ply } = pos;
       if (store.data.coach !== 'full' || isOver || pos.turn !== game.side || pos.outcome()) return;
+      findUnsafe();
       if (note?.review.why.mate) return; // they are about to give checkmate, and nothing else matters now
       const found = await realDangers(pos, (taken) => brain.run({ kind: 'analyze', startFen: taken.fen(), moves: [] }, true));
       await sceneOver;
@@ -804,12 +831,12 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     function tryPlay(m) {
       warning = store.data.coach === 'off' ? null : stalemateWarning(pos, m);
       if (!warning) return play(m);
-      game.takebacks++; hint = -1; check = null; store.save();
+      game.takebacks++; hint = -1; check = null; risk = null; store.save();
       sound.play('wrong'); say(warning.title);
       draw(me); toTop();
     }
     function play(m) {
-      warning = null; dangers = [];
+      warning = null; forgetDangers();
       if (pos.turn === game.side) { note = null; if (store.data.coach === 'full') game.isGuided = true; if (isCastle(m)) store.data.hasCastled = true; }
       check = null;
       game.moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null;
@@ -853,7 +880,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     function takeBack() {
       const count = pos.turn === game.side ? 2 : 1;
       game.moves.splice(-count); game.takebacks++;
-      pos = replay(game.startFen, game.moves); last = 0; settledPly = pos.ply; hint = -1; hints = null; note = null; check = null; following = false; thinking = false; dangers = [];
+      pos = replay(game.startFen, game.moves); last = 0; settledPly = pos.ply; hint = -1; hints = null; note = null; check = null; following = false; thinking = false; forgetDangers();
       for (const [key, ply] of toldAt) if (ply >= pos.ply) toldAt.delete(key);
       store.save(); next();
     }

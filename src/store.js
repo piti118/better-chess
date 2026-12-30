@@ -14,7 +14,7 @@ export const INTERVALS = [1, 3, 7, 21];
 export const DEFAULT_LOOK = 'sky', LOOK_NAMES = ['sky', 'festival', 'forest', 'ink', 'classic'];
 // Which captures are played as a battle.
 export const BATTLES = ['all', 'important', 'off'];
-export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, battles: 'all', player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, battles: 'all', player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, knowsSigns: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -76,6 +76,7 @@ export function cleanData(raw) {
   // `at` is the step to carry on with, by name, so steps can be added later.
   if (isObject(raw.lesson)) data.lesson = { at: isText(raw.lesson.at, 40) ? raw.lesson.at : '', isDone: raw.lesson.isDone === true };
   if (raw.hasCastled === true) data.hasCastled = true;
+  if (raw.knowsSigns === true) data.knowsSigns = true;
   if (Array.isArray(raw.games)) data.games = raw.games.slice(0, MAX_GAMES).map(cleanGame).filter(Boolean);
   if (Array.isArray(raw.cards)) data.cards = raw.cards.slice(0, MAX_CARDS).map(cleanCard).filter(Boolean);
   data.current = cleanGame(raw.current);

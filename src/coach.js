@@ -108,15 +108,23 @@ export function threatenedSquares(pos) {
     .sort((a, b) => b.gain - a.gain));
 }
 
+// Every way to take on this square that pays off for the side to move, the cheapest taker first.
+export const goodCaptures = (pos, square) => capturesOn(pos, square).filter((m) => [0, QUEEN].includes(movePromo(m)) && exchangeAfter(pos, m) > 0)
+  .sort((a, b) => RISK[typeAt(pos, moveFrom(a))] - RISK[typeAt(pos, moveFrom(b))]);
+
+// Says that `m` takes a piece, and what the other side can do about it. `owner` and `taker` are 'Your' and 'their', or the other way around.
+export function captureWords(pos, m, owner, taker) {
+  const square = moveTo(m), by = moveFrom(m), guarded = withMoves(pos, [m], () => capturesOn(pos, square).length > 0);
+  const held = guarded ? null : noTakingBack(pos, m, taker === 'your');
+  return { guarded, text: `${owner} ${nameAt(pos, square)} on ${squareName(square)} can be taken by ${taker} ${nameAt(pos, by)} on ${squareName(by)}${guarded
+    ? '. It is protected, but taking still pays off.' : held ? `. ${held.text}` : ', and nothing can take back.'}` };
+}
+
 // Every piece that can be taken for a gain right now: `mine` belong to the side to move, `theirs` to the opponent.
 export function dangerCheck(pos) {
   const us = pos.turn, inCheck = pos.inCheck();
   const list = (side, owner, taker) => ALL_SQUARES.filter((s) => pos.board[s] && colorAt(pos, s) === side && exchangeGain(pos, s) > 0).map((square) => {
-    const m = cheapestCapture(pos, square), by = moveFrom(m);
-    const guarded = withMoves(pos, [m], () => capturesOn(pos, square).length > 0);
-    const held = guarded ? null : noTakingBack(pos, m, taker === 'your');
-    const text = `${owner} ${nameAt(pos, square)} on ${squareName(square)} can be taken by ${taker} ${nameAt(pos, by)} on ${squareName(by)}${guarded
-      ? '. It is protected, but taking still pays off.' : held ? `. ${held.text}` : ', and nothing can take back.'}`;
+    const m = cheapestCapture(pos, square), by = moveFrom(m), { guarded, text } = captureWords(pos, m, owner, taker);
     return { square, name: squareName(square), by, gain: exchangeGain(pos, square), guarded, text };
   }).sort((a, b) => b.gain - a.gain);
   // In check there is no "if it were their turn": the king comes first.

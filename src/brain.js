@@ -3,6 +3,7 @@
 import { Engine, replay } from './engine.js';
 import { chooseMove } from './opponent.js';
 import { Position } from './chess.js';
+import { unsafeMoves } from './unsafe.js';
 
 // A normal look at a position, and the longer one before the coach criticises.
 export const REVIEW_NODES = 150000, CARE_NODES = 450000;
@@ -12,6 +13,7 @@ export function handleJob({ kind, startFen, moves, skill, nodes }) {
   engine ??= new Engine();
   const pos = replay(startFen, moves);
   if (kind === 'play') return chooseMove(engine, pos, skill);
+  if (kind === 'unsafe') return unsafeMoves(engine, pos);
   const outcome = pos.outcome();
   if (outcome && outcome.winner === null) return { score: 0, pv: [] };
   const { score, pv } = engine.search(pos, { nodes: nodes ?? REVIEW_NODES });
