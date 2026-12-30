@@ -251,7 +251,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     pickFriend(store.me.face);
     // There is only one Pon. Whoever plays as him is taught by himself.
     if (isPon() && speaker === 'teacher') return cast.show({ teacher: '', you: drawYou(mood, { isTeaching: isPointing }), other: beside, speaker: 'you', mood, power });
-    return cast.show({ teacher: drawFace(teacher.mood, { isTeaching: isPointing }), you: drawYou(you.mood), other: beside, speaker, mood, power });
+    const figure = other ? { win: 'champion', lose: 'beaten' }[you.mood] : null; // the end of a game against someone
+    return cast.show({ teacher: drawFace(teacher.mood, { isTeaching: isPointing }), you: drawYou(figure ?? you.mood), other: beside, speaker, mood, power });
   }
   // Both glance at the square of the last move, and look back a moment later.
   function glanceAt(square) {

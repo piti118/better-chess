@@ -18,6 +18,7 @@ The app shows this list under Progress, so it is written for players. How to add
 - Peg the bunny has two matching ears.
 - Each friend now has a way of their own to celebrate castling.
 - So they do for a promotion, en passant and a lost queen.
+- And for checkmate: for once everyone does what never works for them.
 - The top of the screen says in words if you are ahead or behind.
 - Tap those words to see why, and whether the game is a draw.
 - New sounds: real wood for the pieces, and a marimba for the big moments.

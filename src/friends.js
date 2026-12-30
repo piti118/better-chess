@@ -15,7 +15,7 @@ export function drawFriend(face, mood) {
   const moment = MOMENTS[mood]?.[face] ?? { mood }, feeling = moment.mood;
   const { wood, behind, head, front = [], over, tilt, place, size = '', whole = 1, face: own = sharedFace(feeling) } = COSTUMES[face]({ mood: feeling, perk: PERKS[feeling], arms: armsOf(feeling) });
   const figure = `${layer(behind)}<g transform="${size} rotate(${tilt} 120 176)">${layer(head)}<g transform="${place}">${own}</g>${layer([moment.inside ?? '', ...front])}</g>${layer(over)}`;
-  return `<svg viewBox="0 0 240 240" class="friend" style="--face:${wood}">${layer([moment.behind ?? ''])}<g transform="translate(120 228) scale(${whole}) translate(-120 -228)">${figure}</g>${AROUND[feeling] ?? ''}${layer([moment.front ?? ''])}</svg>`;
+  return `<svg viewBox="0 0 240 240" class="friend" style="--face:${wood}">${layer([moment.behind ?? ''])}<g transform="translate(120 ${228 + (moment.lift ?? 0)}) scale(${whole}) translate(-120 -228)">${figure}</g>${AROUND[feeling] ?? ''}${layer([moment.front ?? ''])}</svg>`;
 }
 
 // Whoever is playing now, like the look that is worn. Pon has his own drawing, because he teaches too.
@@ -26,6 +26,6 @@ export const isPon = () => picked === PON;
 function drawPonWith(mood, options) {
   const moment = MOMENTS[mood]?.[PON];
   if (!moment) return drawFace(mood === 'castled' ? 'cool' : mood, options); // safe behind a wall, he puts on sunglasses
-  return drawFace(moment.mood, { ...options, ...moment.options }).replace(/<\/svg>$/, `${layer([moment.front])}</svg>`);
+  return drawFace(moment.mood, { ...options, ...moment.options }).replace('</defs>', `</defs>${layer([moment.behind ?? ''])}`).replace(/<\/svg>$/, `${layer([moment.front])}</svg>`);
 }
 export const drawYou = (mood, options) => (isPon() ? drawPonWith(mood, options) : drawFriend(picked, mood));
