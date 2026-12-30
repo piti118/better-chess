@@ -150,8 +150,11 @@ header{position:relative}.tally{border:0;background:none;min-height:44px;padding
 .tally{gap:2px;padding-block:0}.tally .row{flex-wrap:nowrap;justify-content:end;gap:0;height:18px;max-width:100%}.tally .set{display:flex;min-width:0;background:light-dark(#d5e4ee,#8299a9);border-radius:6px;padding:0 9px 0 5px}.tally i{flex:0 1 auto;width:13px;min-width:2px;height:18px}.tally .again{width:8px}.tally small{font-size:12px;font-weight:700;line-height:18px;margin:0 4px 0 1px}.tally i:has(+small){flex:none;width:17px}.tally .new{flex:none;width:18px;height:18px;border-radius:50%;background:var(--newest,#ffd666);display:grid;place-items:center}.tally .new svg{width:15px;height:15px;margin:0}.waiting .new{visibility:hidden}
 .taken{position:fixed;z-index:20;pointer-events:none}.taken svg{display:block;width:100%;height:100%;filter:drop-shadow(0 4px 5px #0007)}
 .loss .btn{min-height:34px;padding:2px 10px;margin-left:2px}
-.tally{grid-template-columns:minmax(0,1fr) 14px;column-gap:4px}.tally .row{grid-column:1}.tally>.icon{grid-area:1/2/span 2;align-self:center;width:14px;height:14px;margin:0;opacity:.8}
-.tally svg{width:18px;height:18px;padding:0;margin-left:-2px}.tally b{font-size:13px;margin-left:7px;flex:none}
+.tally{grid-template-columns:minmax(0,1fr) 50px 14px;column-gap:4px}.tally .row{grid-column:1}.tally>:is(b,.icon){grid-row:1/span 2;align-self:center}.tally>b{grid-column:2;justify-self:start;margin-left:4px;line-height:1.15;text-align:left}
+.tally .taker{flex:none;width:18px;height:18px;margin-right:4px}.tally .taker svg{margin:0}
+/* The narrowest phones have no room for the arrow. The words are still a button. */
+@media(max-width:359px){.tally{grid-template-columns:minmax(0,1fr) 46px;padding-left:0}.tally>.icon{display:none}.focus header{gap:4px}.tally .set{padding:0 4px 0 3px}.tally .taker{margin-right:1px}}
+.tally svg{width:18px;height:18px;padding:0;margin-left:-2px}.tally>b{font-size:13px;color:var(--ink)}.tally>.icon{grid-column:3;width:14px;height:14px;margin:0}
 /* No empty box while the first piece is still on its way. */
 .tally.waiting .set:not(:has(i:not(.new))){visibility:hidden}
 .tally-note{position:absolute;right:0;top:calc(100% - 2px);z-index:9;width:min(320px,100%);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;box-shadow:0 6px 20px #0006}.focus header .tally-note{right:0}.tally-note p{margin:6px 0 0}.tally-note .quiet{font-size:13px}

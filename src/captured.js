@@ -15,7 +15,9 @@ export function capturedSoFar(positions, side) {
   return { yours: taken[side], theirs: taken[side ^ 1], lead: total[side] - total[side ^ 1] };
 }
 
-const leadWords = (lead) => (lead ? `+${Math.abs(lead)} only counts pieces: a pawn is 1, a knight or bishop 3, a rook 5, a queen 9.` : '');
+// The points are only for someone who asks. Beside the pieces there are words, because a number doesn't say whose lead it is.
+const leadWords = (lead) => (lead ? `A pawn counts 1, a knight or bishop 3, a rook 5, a queen 9. That puts ${lead > 0 ? 'you' : 'them'} ${Math.abs(lead)} ahead.` : '');
+const leadLabel = (lead) => (lead > 0 ? "You're ahead" : lead < 0 ? "You're behind" : 'Even');
 
 // The whole row in words, for someone who can't see it.
 export function capturedWords(positions, side) {
@@ -57,20 +59,24 @@ export class CapturedRow {
   }
 
   // `positions` is null where there is no game to follow. `sight` resolves to what the coach adds, or null.
-  show(positions, side, sight = null) {
+  // `faces` ({ you, them }) are drawings of who took the pieces in each row, for looks that have characters.
+  show(positions, side, { sight = null, faces = {} } = {}) {
     const sum = positions && capturedSoFar(positions, side), isEmpty = !sum || !sum.yours.length && !sum.theirs.length && !sum.lead;
     this.el.hidden = isEmpty;
     if (isEmpty) { this.note.hidden = true; return; }
-    const newest = lastCapture(positions.at(-1))?.piece ?? 0, pos = positions.at(-1), row = (list, color, lead) => {
+    const newest = lastCapture(positions.at(-1))?.piece ?? 0, pos = positions.at(-1), row = (list, color, face) => {
       const isMany = list.length >= MANY, shown = isMany ? [...new Set(list)] : list;
       const pieces = shown.flatMap((type, i) => {
         const isNew = (type | color << 3) === newest && type !== shown[i + 1], el = h('i', { class: `${type === PAWN && shown[i - 1] === PAWN ? 'again' : ''} ${isNew ? 'new' : ''}` }), count = list.filter((x) => x === type).length;
         el.innerHTML = pieceSvg(type | color << 3);
         return isMany && count > 1 ? [el, h('small', {}, String(count))] : [el];
       });
-      return !pieces.length && lead <= 0 ? null : h('span', { class: 'row' }, pieces.length ? h('span', { class: 'set' }, pieces) : null, lead > 0 ? h('b', {}, `+${lead}`) : null);
+      if (!pieces.length) return null;
+      const taker = h('span', { class: 'taker' });
+      taker.innerHTML = face ?? '';
+      return h('span', { class: 'row' }, h('span', { class: 'set' }, face ? taker : null, pieces));
     };
-    this.el.replaceChildren(...[row(sum.theirs, side, -sum.lead), row(sum.yours, side ^ 1, sum.lead)].filter(Boolean), icon('down'));
+    this.el.replaceChildren(...[row(sum.theirs, side, faces.them), row(sum.yours, side ^ 1, faces.you)].filter(Boolean), h('b', {}, leadLabel(sum.lead)), icon('down'));
     const key = `${side} ${pos.fen()} ${Boolean(sight)}`;
     if (key !== this.key) this.more = this.asked = null;
     Object.assign(this, { key, sight, stands: standing(pos, side), count: leadWords(sum.lead) });

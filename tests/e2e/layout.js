@@ -254,7 +254,7 @@ const journeys = [
     const [text, bar] = await page.evaluate(() => [document.querySelector('.why').getBoundingClientRect().bottom, document.querySelector('.actions').getBoundingClientRect().top]);
     assert.ok(text <= bar + 1, `the last line is ${text - bar} px behind the buttons`);
     await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('#ply').fill('4');
-    assert.match(await page.locator('.tally').getAttribute('aria-label'), /You took a queen, a knight and a pawn\. They took a pawn\. \+22/);
+    assert.match(await page.locator('.tally').getAttribute('aria-label'), /You took a queen, a knight and a pawn\. They took a pawn\. .* 22 ahead/);
     await page.locator('.tally').click(); await look(page, 'pieces taken');
     await page.mouse.click(10, 400); assert.ok(await page.locator('.tally-note').isHidden());
   },

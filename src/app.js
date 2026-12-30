@@ -219,7 +219,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     if (rule) view = { ...view, marks: rule.squares.map(squareName), arrows: rule.arrows.map(attack) };
     else if (isChecked) view = { ...view, arrows: [...checkArrows(view.pos).map(attack), ...(view.arrows ?? [])] };
     board.set(view);
-    captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, screen.sight);
+    captured.show(screen.side === undefined ? null : view.history ? [view.history, view.pos] : [view.pos], screen.side, { sight: screen.sight, faces: smallFaces(screen.form) });
     drawWords(rule);
     if (sheet.open && isMoreOpen) fill(more, screen.more());
   }
@@ -376,6 +376,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
 
   // ---------- small shared pieces ----------
   const endBox = (pos, side) => { const { title, text } = explainEnd(pos, side); return h('div', { class: 'why' }, h('h2', {}, lettered(title)), h('p', {}, text)); };
+  // Who is who, small: beside the taken pieces and beside the timeline.
+  const smallFaces = (form) => (hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(form) ? form : 'challenging', 'calm') } : {});
   function rivalPicture(form) {
     const el = h('span', { class: 'form', 'aria-hidden': 'true' });
     el.innerHTML = drawRival(form, form === store.data.feel ? 'smug' : 'calm');
@@ -1121,7 +1123,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
     const goTo = (p) => { forward?.stop(); forward = null; arrivedAt = 0; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
     const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo, onHold: (is) => { isHeld = is; goTo(ply); },
-      faces: hasCharacters() ? { you: drawFace('calm'), them: drawRival(RIVAL_FORMS.includes(game.feel) ? game.feel : 'challenging', 'calm') } : {} });
+      faces: smallFaces(game.feel) });
     // These stay the same elements while the moves play, so a tap on them is never lost.
     const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {});
     // One short line for the move on the board, while the moves play and while a finger is on the timeline.

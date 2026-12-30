@@ -18,6 +18,7 @@ await Promise.all([
     await page.setViewportSize({ width, height });
     const note = page.locator('.tally-note'), before = await boxes(page);
     assert.equal(await note.isVisible(), false, 'it never opens by itself');
+    assert.equal(await page.locator('.tally > b').innerText(), "You're ahead", 'whose lead it is shows without a tap');
     await shoot(page, `closed-${coach}`);
     await page.locator('.tally').click();
     await note.getByText('Not a draw, but hard to win').waitFor(); await note.getByText('If the rooks are swapped').waitFor();

@@ -4,7 +4,8 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-30
 
-- Tap the taken pieces to see how the game stands, and if it is a draw.
+- The top of the screen says in words if you are ahead or behind.
+- Tap those words to see why, and whether the game is a draw.
 - New sounds: real wood for the pieces, and a marimba for the big moments.
 - Taking a piece is now a short fight on the board. Choose how often in More.
 - Sound comes back more reliably after a break from the app.
