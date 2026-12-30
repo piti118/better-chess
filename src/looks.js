@@ -3,6 +3,7 @@
 import { MateScene, CastleScene, QueenScene, PromotionScene, PassingScene, accent, slide, reducedMotion } from './drama.js';
 import { ComicScene, comicAccent, comicCutIn, comicSlide } from './comic-scene.js';
 import { ComicCastle, ComicQueen, ComicPromotion, ComicPassing } from './comic-moments.js';
+import { BattleScene } from './battle.js';
 import { COMIC_SOUNDS } from './comic-sounds.js';
 import { CLASSIC_SOUNDS } from './sound.js';
 import { DEFAULT_LOOK } from './store.js';
@@ -26,8 +27,8 @@ export function wearLook(name) {
   document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = worn.page[i]; });
 }
 export const hasCharacters = () => Boolean(current().hasCharacters);
-// kind: mate, castle, queen, promotion or passing.
-export const playScene = (kind, options) => new (current().scenes[kind])(options);
+// kind: mate, castle, queen, promotion, passing or battle, which is the same page in every look.
+export const playScene = (kind, options) => new (kind === 'battle' ? BattleScene : current().scenes[kind])(options);
 export const lookSounds = () => current().sounds;
 export const slideIn = (board, svg, m) => { if (!reducedMotion()) current().slide(board, svg, m); };
 // A close-up of the rival, for looks that have one.

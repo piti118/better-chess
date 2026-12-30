@@ -24,10 +24,15 @@ function takenBack(pos) {
   return promoted && gain > 0 ? Math.max(0, gain - POINTS[promoted] + POINTS[PAWN]) : gain;
 }
 
-// Did the last move win a queen for real? In a trade both sides lose about the same.
-export function isQueenLost(pos) {
-  const taken = pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0;
-  return taken === QUEEN && lastExchange(pos, pos.turn ^ 1) - takenBack(pos) >= REAL_GAIN;
+const lastTaken = (pos) => (pos.ply ? pos.undoCaptured[pos.ply - 1] & 7 : 0);
+// Did the last move win a piece for real? In a trade both sides lose about the same.
+const isRealGain = (pos) => lastTaken(pos) > 0 && lastExchange(pos, pos.turn ^ 1) - takenBack(pos) >= REAL_GAIN;
+export const isQueenLost = (pos) => lastTaken(pos) === QUEEN && isRealGain(pos);
+
+// Is the last capture worth a battle of its own? A piece that is really lost is, and so is a queen, but not the move that only takes back for her.
+export function isImportantCapture(pos) {
+  const isTakingBack = pos.ply > 1 && pos.undoCaptured[pos.ply - 2] > 0 && moveTo(pos.undoMove[pos.ply - 2]) === moveTo(pos.undoMove[pos.ply - 1]);
+  return isRealGain(pos) || lastTaken(pos) === QUEEN && !isTakingBack;
 }
 
 function afterMine(pos, verdict) {

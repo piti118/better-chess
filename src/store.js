@@ -12,7 +12,9 @@ const DAY = 24 * 60 * 60 * 1000, BREAK_MS = 5 * 60 * 1000;
 export const INTERVALS = [1, 3, 7, 21];
 
 export const DEFAULT_LOOK = 'sky', LOOK_NAMES = ['sky', 'festival', 'forest', 'ink', 'classic'];
-export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
+// Which captures are played as a battle.
+export const BATTLES = ['all', 'important', 'off'];
+export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, battles: 'important', player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -69,6 +71,7 @@ export function cleanData(raw) {
     for (const key of ['days', 'free', 'mate']) if (Number.isInteger(raw.daily[key]) && isNumber(raw.daily[key], 0, 1e6)) data.daily[key] = raw.daily[key];
   }
   if (LOOK_NAMES.includes(raw.look)) data.look = raw.look;
+  if (BATTLES.includes(raw.battles)) data.battles = raw.battles;
   if (raw.sound === false) data.sound = false;
   // `at` is the step to carry on with, by name, so steps can be added later.
   if (isObject(raw.lesson)) data.lesson = { at: isText(raw.lesson.at, 40) ? raw.lesson.at : '', isDone: raw.lesson.isDone === true };

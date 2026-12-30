@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Position, START_FEN } from '../src/chess.js';
-import { feelingsOf, isQueenLost, lastExchange } from '../src/feelings.js';
+import { feelingsOf, isQueenLost, isImportantCapture, lastExchange } from '../src/feelings.js';
 import { MOODS } from '../src/cast.js';
 import { RIVAL_MOODS } from '../src/rival.js';
 import { VERDICTS } from '../src/coach.js';
@@ -81,4 +81,14 @@ test('castling pleases whoever did it', () => {
   const fen = 'r3k2r/pppqbppp/2n2n2/3pp3/3PP3/2N2N2/PPPQBPPP/R3K2R w KQkq - 0 1';
   assert.equal(feelings(after('e1g1', fen)).coach.mood, 'grin');
   assert.equal(feelings(after('a2a3 e8c8', fen)).rival.mood, 'gloat');
+});
+
+test('a battle is for a piece that is really lost, and for a queen', () => {
+  const free = (piece) => after('e8e4', `4r1k1/8/8/8/4${piece}3/8/8/6K1 b - - 0 1`), guarded = (piece) => after('e8e4', `4r1k1/8/8/8/4${piece}3/3P4/8/6K1 b - - 0 1`);
+  assert.deepEqual(['P', 'N', 'B', 'R', 'Q'].map((piece) => isImportantCapture(free(piece))), [false, true, true, true, true]);
+  assert.deepEqual(['P', 'N', 'R', 'Q'].map((piece) => isImportantCapture(guarded(piece))), [false, false, false, true]);
+  // Queens are traded: the first one counts, and taking back does not.
+  const trade = '3qk3/8/8/8/8/8/8/3QK3 w - - 0 1';
+  assert.deepEqual([isImportantCapture(after('d1d8', trade)), isImportantCapture(after('d1d8 e8d8', trade))], [true, false]);
+  assert.equal(isImportantCapture(after('e2e4')), false);
 });

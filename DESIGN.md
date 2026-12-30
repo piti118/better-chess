@@ -90,6 +90,17 @@ People who share a device each pick one of Pon's friends (`src/player-faces.js`)
 - The game waits for a scene, a tap ends it, and the words beside the board stay as they are.
 - Nothing flashes, and nothing loops except a blink. With reduced motion everything is still.
 
+## Battles
+
+A capture can be played as a short battle in side view (`src/battle.js`, the fighters in `src/fighters.js`). It is a layer over the true board like every other scene.
+
+- Each piece strikes the way it moves: a knight goes up, over, and sits down. The joke has to work without words.
+- Fighters are the board's own pieces with a face. They stand on their base and hop, because pieces have no legs.
+- The player's piece is always on the left. What a fighter wears and its name plate are in its side's color, since white and black don't say whose it is. The loser's plate is crossed off, and back on the board the piece still flies to the pile.
+- **Battle scenes** is a setting of the player, under More in a game and under Progress. **Important only** is where it starts: a queen, or a piece that is really lost, never an even trade or taking back. **Every capture** plays the others without the stand-off, in under a second and a half. **Off** also switches off the scene of a lost queen. Castling, promotion, en passant and checkmate stay, because they are not about taking.
+- One scene for one move, and one tap ends it.
+- `hasBattle` says which pairs are drawn. The rest are captured as usual.
+
 ## Sound
 
 Made in the page with Web Audio, so there are no files. `src/comic-sounds.js` has the comic set, and Classic keeps its own in `src/sound.js`.
