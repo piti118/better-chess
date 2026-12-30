@@ -103,8 +103,8 @@ const ATTACKS = {
     });
     scene.at(above, () => trail(`${me.x} ${roof}`, `${other.x} ${roof}`));
     // The pancake lies in front, so its face can be seen.
-    scene.at(hit, () => { sound.play('stomp'); sound.play('capture'); other.pose('flat'); me.pose('proud'); scene.layer.append(other.el); scene.strike(other.x, FLOOR - 120, 'BONK!'); });
-    if (!isQuick) scene.at(hit + 480, () => other.pose('flag'));
+    scene.at(hit, () => { sound.play('bonk'); other.pose('flat'); me.pose('proud'); scene.layer.append(other.el); scene.strike(other.x, FLOOR - 120, 'BONK!'); });
+    if (!isQuick) scene.at(hit + 480, () => { sound.play('flag'); other.pose('flag'); });
     scene.act(me, hit, 260, [[0, across, 40, 0, 1.2, 0.72], [0.45, across, 74, 0, 0.95, 1.08], [1, across, 46]]);
     scene.act(other, hit, 260, [[0, 0, 0, 0, 0.8, 1], [0.5, 0, 0, 0, 1.18, 0.9], [1, 0, 0]]);
     return hit + (isQuick ? 420 : 900);
