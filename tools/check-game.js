@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Engine, replay } from '../src/engine.js';
-import { REVIEW_NODES } from '../src/brain.js';
+import { REVIEW_NODES, lookNodes } from '../src/brain.js';
 import { parsePgn } from '../src/chess.js';
 import { VERDICTS, describeMove, lineResult } from '../src/coach.js';
 import { moveLoss } from '../src/player.js';
@@ -18,20 +18,20 @@ const LOSES = /(?:gives away your|^Your) (pawn|knight|bishop|rook|queen) (?:on|w
 // A few reported moves get the looks they had in the app. A whole game gets shorter ones, to stay quick.
 export async function checkGame(text, options = {}) {
   const { startFen, moves, tags } = parsePgn(text), { nodes = moves.length < 10 ? REVIEW_NODES : 40000 } = options, side = tags.PlayerSide === 'Black' ? 1 : 0, engine = new Engine(), judgeEngine = new Engine();
-  const look = (ply, n) => {
+  const look = (ply, isLong) => {
     const pos = replay(startFen, moves.slice(0, ply)), end = pos.outcome();
     if (end?.winner === null) return { score: 0, pv: [] };
-    const { score, pv } = engine.search(pos, { nodes: n });
+    const { score, pv } = engine.search(pos, { nodes: lookNodes(pos, nodes, isLong) });
     return { score, pv: pv.slice(0, 12) };
   };
   const isWin = tags.Result === (side ? '0-1' : '1-0'), game = { startFen, moves, side, result: isWin ? 1 : 0, reason: tags.Ended };
-  const { scores, reviews } = await reviewMoves(game, { look: async (ply, isLong) => look(ply, isLong ? nodes * 3 : nodes) }), highlights = pickHighlights(Object.assign(game, { scores }), reviews), remarks = [], problems = [];
+  const { scores, reviews } = await reviewMoves(game, { look: async (ply, isLong) => look(ply, isLong) }), highlights = pickHighlights(Object.assign(game, { scores }), reviews), remarks = [], problems = [];
   const wrong = (tags.Wrong ?? '').split('|').map((x) => x.trim().match(/^(\d+)([wb]) (.+)$/)).filter(Boolean);
   // What really comes of `line` when both sides play on from its first move, with a longer look.
   const outcomeOf = (pos, m) => {
     const after = pos.clone(); after.make(m);
     if (after.outcome()) return { score: after.inCheck() ? 30000 : 0, change: lineResult(pos, [m], side).change };
-    const { score, pv } = judgeEngine.search(after, { nodes: nodes * 5 }), line = [m, ...pv];
+    const { score, pv } = judgeEngine.search(after, { nodes: lookNodes(after, nodes, true) * 2 }), line = [m, ...pv];
     return { score: -score, changes: [LOOK_ON, LOOK_ON - 1, LOOK_ON - 2].map((n) => lineResult(pos, line.slice(0, n), side).change) };
   };
   moves.forEach((uci, ply) => {

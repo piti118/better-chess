@@ -16,7 +16,7 @@ import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookS
 import { Cast, drawFace, moodOf } from './cast.js';
 import { levelChart, showsSearch, resultTag, shortDate } from './level-chart.js';
 import { drawYou, isPon, pickFriend } from './friends.js';
-import { Brain, CARE_NODES } from './brain.js';
+import { Brain } from './brain.js';
 import { Workload, LOOK_COST, CARE_COST } from './workload.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
@@ -380,7 +380,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return entry.answer;
   }
   const lookKey = (startFen, moves, isLong) => `${isLong ? 'long' : ''}${startFen}|${moves.join(' ')}`;
-  const analyze = (startFen, moves, urgent = false, isLong = false, isSpare = false) => askEngine(lookKey(startFen, moves, isLong), { kind: 'analyze', startFen, moves, nodes: isLong ? CARE_NODES : undefined }, urgent, isSpare);
+  const analyze = (startFen, moves, urgent = false, isLong = false, isSpare = false) => askEngine(lookKey(startFen, moves, isLong), { kind: 'analyze', startFen, moves, isLong }, urgent, isSpare);
   // Judges a move away from the page, because that takes long enough to freeze it.
   const judgeAway = async (request, isSpare = false) => {
     const { startFen, moves, before, after, inBook } = request, judgement = await askEngine(`judge ${inBook} ${before.score} ${after.score} ${lookKey(startFen, moves)}`, { kind: 'judge', ...request }, false, isSpare);
@@ -1023,7 +1023,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     if (isNew || !reviewsByGame.has(game)) {
       const { scores, ...result } = await reviewMoves(game, { look, judge: judgeAway, load });
       // The summary and the background may be at it together. Whoever is first settles it.
-      if (!game.isChecked || !game.scores) Object.assign(game, { scores, isChecked: true });
+      if (!game.isChecked || !game.scores) Object.assign(game, { scores, isChecked: true, knowsRepeats: true });
       if (isNew || !reviewsByGame.has(game)) reviewsByGame.set(game, result);
     }
     if (isNew) { game.looks = null; if (store.data === data) saveSoon(); }

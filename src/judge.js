@@ -1,8 +1,9 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { NAMES, comesSoon, countMaterial, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { NAMES, comesSoon, countMaterial, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, FAR_AHEAD, POINTS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
 import { mateIn } from './engine.js';
+import { moveFrom, moveTo, squareName } from './chess.js';
 import { winChance } from './player.js';
 import { standing } from './standing.js';
 import { isStalemating } from './mate.js';
@@ -45,6 +46,9 @@ function isFullStory(pos, m, { best, reply, ...scores }) {
   return good.outcome === 'checkmate' || bad.outcome === 'checkmate' || good.change - bad.change >= costOf(scores) * EXPLAINS;
 }
 
+// Does what goes after the move itself make up most of the drop?
+const isMostlyLoss = (pos, m, { reply, ...scores }) => -lineResult(pos, [m, ...reply], pos.turn).change >= costOf(scores) * EXPLAINS;
+
 const STILL_AHEAD = 150, PIECE = 3;
 const unclear = (pos, best) => ({ tag: 'unclear', title: 'Nothing clear to learn here', squares: [], side: 'best',
   text: `${capital(describeMove(pos, best[0]))} is a little better, but there is no simple reason I can show you. Don't worry about this move.` });
@@ -67,11 +71,14 @@ export function judgeMove(pos, m, before, after, options) {
   // Without a proof there is no criticism. But a big drop is on the graph for everyone to see, so then the coach says
   // that something went wrong and that it can't show why. Only a small one is waved away.
   if (isBad(review) && !isProven(pos, m, review)) {
-    if (isCostly(review)) Object.assign(review, { verdict: 'hard', why: hardToSee(pos, best[0]) });
+    if (isCostly(review) && review.scoreAfter < FAR_AHEAD) Object.assign(review, { verdict: 'hard', why: hardToSee(pos, best[0]) });
     else Object.assign(review, { verdict: 'okay', why: better.length ? unclear(pos, best) : { ...why, tag: 'unclear' } });
   }
   // True, but too small to be the whole story: say that too.
   if (isBad(review) && isCostly(review) && why.tag !== 'stalemate' && !isFullStory(pos, m, review)) why.text = `${why.text} ${why.side === 'best' ? 'It was worth more' : 'It hurts more'} than the pieces alone show.`;
+  // Most of the drop is what the better move would have won, so that is said as well.
+  const missed = isBad(review) && isCostly(review) && why.side === 'reply' && !isMostlyLoss(pos, m, review) && !why.text.includes(`${capital(describeMove(pos, best[0]))} is better`) ? forcingNote(pos, best[0]) : null;
+  if (missed) why.text = `${why.text} You also missed something bigger. ${missed}`;
   // General advice is for small things. explainLoss never gives it for a big drop.
   if (isBad(review) && why.tag === 'quiet') review.verdict = 'slip';
   // A whole piece for nothing is a mistake, also when the game stays won.
@@ -118,9 +125,32 @@ export async function judgeWithCare(pos, moves, look, options) {
   return needsCare(first) || first.why.tag === 'lostmate' ? judgeMove(pos, m, ...await views(true), options) : first;
 }
 
+// The one whole piece that is lost after a bad move, by the square it stood on, or null when it isn't about just one.
+export function lostPiece(judgement) {
+  if (!isBad(judgement) || judgement.why.side !== 'reply') return null;
+  const pos = judgement.base.clone(), side = pos.turn, home = new Map(), lost = [];
+  for (const move of [judgement.m, ...judgement.reply]) {
+    const from = moveFrom(move), to = moveTo(move);
+    if (pos.turn !== side && POINTS[capturedType(pos, move)] >= PIECE) lost.push(home.get(to) ?? to);
+    if (pos.turn === side) { home.set(to, home.get(from) ?? from); home.delete(from); }
+    pos.make(move);
+  }
+  return lost.length === 1 ? lost[0] : null;
+}
+
+// The same piece on the same `square` was lost already after the move of `earlier`, and nobody noticed. That is a
+// reminder and no new mistake.
+export function judgeAgain(judgement, earlier, square) {
+  const { base, verdict, why } = judgement, piece = NAMES[base.board[square] & 7];
+  return { ...judgement, verdict: verdict === 'blunder' ? verdict : 'slip', why: { ...why, isRepeat: true, title: `Your ${piece} on ${squareName(square)} is in danger again`, text: `It was the same after ${describeMove(earlier.base, earlier.m)} on move ${earlier.base.full}. ${why.text}` } };
+}
+
 // The opponent gave something away: what could be done about it? null if there is no gain to show.
 export function judgeChance(pos, { pv }) {
-  const side = pos.turn, moves = trimLine(pos, pv, side), end = endOf(pos, moves, side);
+  const side = pos.turn, whole = trimLine(pos, pv, side), prize = capturedType(pos, whole[0] ?? 0);
+  // One piece that can simply be taken is the chance, also when a little more could follow.
+  const isPlain = whole.length > 1 && prize && findIdea(pos, whole, "your opponent's")?.tag === 'free' && lineResult(pos, whole, side).change <= POINTS[prize] * 2 && endOf(pos, whole.slice(0, 1), side).won && !isAvoidable(pos, whole.slice(0, 1), side);
+  const moves = isPlain ? whole.slice(0, 1) : whole, end = endOf(pos, moves, side);
   if (!moves.length || !end.isLegal || !(end.won || end.wins)) return null;
   // They can sidestep it, so it is not a chance to point at.
   if (!end.wins && isAvoidable(pos, moves, side)) return null;

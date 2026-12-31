@@ -139,8 +139,9 @@ export class Engine {
   }
 
   // Returns { score, depth, pv, nodes }. Score is centipawns for the side to move; see mateIn().
-  search(pos, { nodes = 100000, maxDepth = MAX_DEPTH } = {}) {
-    this.nodes = 0; this.limit = nodes;
+  // `avoidsRepeats` is for whoever plays the move: no position of the game comes up twice.
+  search(pos, { nodes = 100000, maxDepth = MAX_DEPTH, avoidsRepeats = false } = {}) {
+    this.nodes = 0; this.limit = nodes; this.start = avoidsRepeats ? 0 : pos.ply;
     this.reset();
     const base = pos.ply;
     let result = { score: 0, depth: 0, pv: [], nodes: 0 };
@@ -172,7 +173,7 @@ export class Engine {
 
   // Scores every legal move to a fixed depth, best first. Moves far behind the best get a rough score only.
   scoreMoves(pos, depth, margin = 500) {
-    this.nodes = 0; this.limit = 80000;
+    this.nodes = 0; this.limit = 80000; this.start = 0;
     this.reset();
     const base = pos.ply;
     let scored = pos.legalMoves().map((move) => ({ move, score: 0 }));
@@ -199,10 +200,13 @@ export class Engine {
 
   countNode() { if (++this.nodes > this.limit) throw STOP; }
 
+  // Coming back to a position within the search leads nowhere. Coming back to one from earlier in the game is no draw yet,
+  // so a review waits for the third time. The computer avoids the second already, or it would go in circles.
   isDraw(pos) {
     if (pos.half >= 100) return true;
+    let seen = 0;
     for (let i = pos.ply - 2, end = pos.ply - pos.half; i >= 0 && i >= end; i -= 2) {
-      if (pos.undoLo[i] === pos.lo && pos.undoHi[i] === pos.hi) return true;
+      if (pos.undoLo[i] === pos.lo && pos.undoHi[i] === pos.hi && (i >= this.start || ++seen === 2)) return true;
     }
     return false;
   }

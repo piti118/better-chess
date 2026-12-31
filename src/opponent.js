@@ -42,7 +42,7 @@ export function isDecided(pos, canHavePawns = true) {
   }
   return lead >= ENOUGH;
 }
-const finish = (engine, pos) => mateInOne(pos) ?? engine.search(pos, { nodes: FINISH_NODES }).pv[0];
+const finish = (engine, pos) => mateInOne(pos) ?? engine.search(pos, { nodes: FINISH_NODES, avoidsRepeats: true }).pv[0];
 
 const isHardToSee = (pos, m) => {
   const rows = (moveTo(m) >> 4) - (moveFrom(m) >> 4), files = (moveTo(m) & 7) - (moveFrom(m) & 7);

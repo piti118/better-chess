@@ -1,9 +1,9 @@
 // Goes over a finished game with the coach: every move of the player, and the moves worth going back to.
 // `game` needs { startFen, moves, side, scores }, where `scores` holds what the engine saw before each move and at the end.
-import { Position, START_FEN } from './chess.js';
+import { Position, START_FEN, squareName } from './chess.js';
 import { findOpening } from './openings.js';
 import { moveLoss } from './player.js';
-import { judgeMove, judgeChance, isBad, isSpecial, needsCare } from './judge.js';
+import { judgeMove, judgeChance, judgeAgain, lostPiece, isBad, isSpecial, needsCare } from './judge.js';
 import { replay } from './engine.js';
 import { Workload, JUDGE_COST, MOVE_GUESS } from './workload.js';
 
@@ -27,7 +27,20 @@ export function judgeLast({ startFen, moves, before, after, inBook }) {
 export function judgeGame(game) {
   const opening = openingOf(game), { startFen, moves, scores } = game, reviews = [];
   for (const ply of myPlies(game)) reviews[ply] = judgeLast({ startFen, moves: moves.slice(0, ply + 1), before: scores[ply], after: scores[ply + 1], inBook: ply < opening.known });
-  return { reviews, opening: opening.name };
+  return { reviews: tellOnce(game, reviews), opening: opening.name };
+}
+
+// A piece that stays in danger for many moves is one lesson, told in full where it began. After that it is a reminder.
+function tellOnce(game, reviews) {
+  let first = null;
+  return reviews.map((review, ply) => {
+    const square = lostPiece(review), name = first && squareName(first.square);
+    if (first && game.moves.slice(first.ply + 1, ply + 1).some((uci) => uci.slice(0, 2) === name || uci.slice(2, 4) === name)) first = null;
+    if (square === null) return review;
+    if (first?.square === square) return judgeAgain(review, first.review, square);
+    first = { square, ply, review };
+    return review;
+  });
 }
 
 // Judges the move at `ply`, and once more after a second, longer look if it seems to cost something. Nothing about
@@ -50,7 +63,7 @@ export async function reviewMoves(game, { look, judge, load = new Workload() }) 
     reviews[ply] = review; settled[ply] = before; settled[ply + 1] = after;
   }));
   const scores = (await Promise.all(quick)).map((view, ply) => settled[ply] ?? view);
-  return { scores, reviews, opening: openingOf(game).name };
+  return { scores, reviews: tellOnce(game, reviews), opening: openingOf(game).name };
 }
 
 // How much the move at `ply` cost the side that played it.
@@ -63,7 +76,7 @@ export const chanceAfter = (game, ply, after) => (lossAt(game, ply) >= BIG_CHANC
 // are worth a stop once, not each time they come up, and the checkmate itself always is.
 export function pickHighlights(game, reviews) {
   const bad = [], great = [], told = new Set();
-  const isNew = ({ why }) => { const news = why.tag === 'quiet' ? why.title : why.mate ? 'mate' : null, isRepeat = told.has(news); if (news) told.add(news); return !isRepeat; };
+  const isNew = ({ why }) => { if (why.isRepeat) return false; const news = why.tag === 'quiet' ? why.title : why.mate ? 'mate' : null, isRepeat = told.has(news); if (news) told.add(news); return !isRepeat; };
   let end = null;
   reviews.forEach((review, ply) => {
     if (isBad(review)) { if (isNew(review)) bad.push({ ply, kind: review.verdict === 'missed' ? 'missed' : 'bad', review }); return; }

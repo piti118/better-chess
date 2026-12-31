@@ -2,19 +2,24 @@
 // on the page itself if a browser refuses to start workers.
 import { Engine, replay } from './engine.js';
 import { chooseMove } from './opponent.js';
-import { Position } from './chess.js';
+import { Position, PAWN, KING } from './chess.js';
+import { countPieces } from './coach.js';
 import { unsafeMoves } from './unsafe.js';
 import { judgeLast } from './review.js';
 
-// A normal look at a position, and the longer one before the coach criticises.
-export const REVIEW_NODES = 150000, CARE_NODES = 450000;
+// A normal look at a position, and the longer one before the coach criticises. With hardly a piece left, what counts is
+// many moves away, so the longer look goes further there.
+export const REVIEW_NODES = 150000;
+const LONGER = 3, ENDING_NODES = 1500000, FEW_PIECES = 2;
+const isEnding = (pos) => [0, 1].flatMap((side) => countPieces(pos, side).slice(PAWN + 1, KING)).reduce((sum, n) => sum + n) <= FEW_PIECES;
+export const lookNodes = (pos, nodes, isLong) => (!isLong ? nodes : isEnding(pos) ? ENDING_NODES : nodes * LONGER);
 
 // The longest look takes a few seconds, also on an old phone. A worker still silent this long after the app came back is gone.
 export const STUCK_MS = 20000;
 
 let engine = null;
 export function handleJob(request) {
-  const { kind, startFen, moves, skill, nodes } = request;
+  const { kind, startFen, moves, skill, isLong } = request;
   if (kind === 'judge') { const { base, ...judgement } = judgeLast(request); return judgement; } // a board does not travel
   engine ??= new Engine();
   const pos = replay(startFen, moves);
@@ -22,7 +27,7 @@ export function handleJob(request) {
   if (kind === 'unsafe') return unsafeMoves(engine, pos);
   const outcome = pos.outcome();
   if (outcome && outcome.winner === null) return { score: 0, pv: [] };
-  const { score, pv } = engine.search(pos, { nodes: nodes ?? REVIEW_NODES });
+  const { score, pv } = engine.search(pos, { nodes: lookNodes(pos, REVIEW_NODES, isLong) });
   return { score, pv: pv.slice(0, 12) };
 }
 

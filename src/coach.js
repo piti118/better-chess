@@ -299,7 +299,7 @@ export function whyNotTake(pos, m, isMe = true) {
         return { kind: 'trade', text: `If ${their} ${taker} takes the ${piece}, ${mine} ${back} takes back, and ${end}.` };
       }
     }
-    if (won && gained >= cost) return { kind: 'paid', text: `${capital(their)} ${taker} can take the ${piece}, but ${isMe ? 'you' : 'they'} already got ${aPiece(won)} for it${gained > cost ? '' : ', so that is even'}.` };
+    if (won && gained >= cost) return { kind: 'paid', text: `${capital(their)} ${taker} can take the ${piece}, but ${isMe ? 'you' : 'they'} already got ${aPiece(won)} for it.` };
     return punishTaking(pos, c, { us, gained, isMe, start: `If ${their} ${taker} takes the ${piece}, ` }) ?? { kind: 'unclear', text: `${capital(their)} ${taker} can take the ${piece}. I still think this move is best, but I can't show you a simple reason.` };
   });
 }
@@ -428,14 +428,19 @@ export function findIdea(pos, line, ownerOfVictim) {
 }
 
 // Does `line` win something within three moves of `side`, not counting its checks, because those have to be answered?
-// A gain that needs more than that is too far away to ask of a beginner.
+// A gain that needs more than that is too far away to ask of a beginner, and so is one that gives up a piece first and
+// takes more than three moves with the checks. What is taken straight back is no gain yet.
 const IN_SIGHT = 3;
 export function comesSoon(pos, line, side) {
-  for (let n = 1, calm = 0; n <= line.length; n++) {
-    const isMine = withMoves(pos, line.slice(0, n), () => pos.turn !== side && !pos.inCheck());
-    if (isMine && ++calm > IN_SIGHT) return false;
+  let calm = 0, mine = 0, isDown = false;
+  for (let n = 1; n <= line.length; n++) {
+    const moved = withMoves(pos, line.slice(0, n), () => (pos.turn === side ? null : pos.inCheck() ? 'check' : 'calm'));
+    if (moved) mine++;
+    if (moved === 'calm') calm++;
+    if (calm > IN_SIGHT || isDown && mine > IN_SIGHT) return false;
     const { outcome, change } = lineResult(pos, line.slice(0, n), side);
-    if (pos.turn === side && n % 2 && (outcome || change > 0)) return true;
+    if (change <= -POINTS[KNIGHT]) isDown = true;
+    if (pos.turn === side && n % 2 && (outcome || change > 0 && (n === line.length || lineResult(pos, line.slice(0, n + 1), side).change > 0))) return true;
   }
   return false;
 }
@@ -468,7 +473,7 @@ function discoveredCheck(pos, line, isMe) {
   else text.push(`${they} must answer that first${takes ? `, so ${isMe ? 'they' : 'you'} can't take the ${piece}` : ''}.`);
   const next = c === undefined ? null : withMoves(pos, [m, r], () => (capturedType(pos, c) || movePromo(c) ? describeMove(pos, c) : null));
   if (next) text.push(`If ${isMe ? 'they' : 'you'} answer with ${withMoves(pos, [m], () => describeMove(pos, r))}, ${mine} ${next}.`);
-  return { tag: 'opencheck', text: text.join(' '), squares: mark(to, checker, king), line: [checker, king].map(squareName), isCovered: takes };
+  return { tag: 'opencheck', text: text.join(' '), squares: mark(to, checker, king), line: [checker, king].map(squareName), isCovered: takes || r !== undefined && moveTo(r) === to };
 }
 
 // One move to prepare, then the piece that was loose all along falls: chase a guard away, take a guard, or check first.
@@ -700,7 +705,8 @@ function explainLoss(pos, m, best, reply, before, after, isBig) {
     if (idea) {
       const title = { fork: 'Now one piece attacks two of yours', pin: 'Your pieces are lined up', discovered: 'Now a hidden piece attacks you', opencheck: 'Now they have a hidden check', promotion: 'A pawn gets through', attack: `Your ${idea.prey} can't be saved` }[idea.tag] ?? `This ends up costing ${afterMove(() => lineWinnings(pos, reply, us ^ 1)) ?? 'something'}`;
       const tag = idea.tag === 'fork' || idea.tag === 'pin' ? idea.tag : 'line';
-      return { ...out(tag, title, `Your opponent plays ${afterMove(() => describeMove(pos, r))}. ${idea.text}`, idea.squares), ...ideaExtras(idea) };
+      const total = idea.tag === 'opencheck' ? afterMove(() => lineWinnings(pos, reply, us ^ 1)) : null;
+      return { ...out(tag, title, `Your opponent plays ${afterMove(() => describeMove(pos, r))}. ${idea.text}${total ? ` In all, they win ${total}.` : ''}`, idea.squares), ...ideaExtras(idea) };
     }
   }
   if (b !== undefined && moveTo(b) === to && moveFrom(b) !== moveFrom(m) && capturedType(pos, m)) {
@@ -808,8 +814,9 @@ export const hardToSee = (pos, better) => ({ tag: 'hard', title: 'This one is ha
   text: `Your chances dropped here, but the reason is many moves away and I can't show you a simple one.${better === undefined ? '' : ` The best move was ${describeMove(pos, better)}.${forcingNote(pos, better) ? ` ${forcingNote(pos, better)}` : ''}`}` });
 
 // Praise has to be earned. "Great" is the best move with a tactic behind it that still needs following through.
+export const FAR_AHEAD = 500;
 const TACTICS = ['mate', 'backrank', 'fork', 'pin', 'discovered', 'opencheck', 'attack'];
-const DECIDED = 900, FAR_AHEAD = 500, NEAR_MATE = 3;
+const DECIDED = 900, NEAR_MATE = 3;
 // "Brilliant" is the best move when it offers a piece on purpose and the player still stands at least level.
 function offersPiece(pos, m, scoreAfter) {
   const given = -exchangeAfter(pos, m);
@@ -846,7 +853,9 @@ export function reviewMove(pos, m, before, after, { inBook = false } = {}) {
   // who stays far ahead is told off for a checkmate that was a long way off.
   const isRich = scoreAfter >= DECIDED && Math.min(taken, played) >= POINTS[KNIGHT] && why.tag !== 'missedmate';
   const isFarMate = mate > NEAR_MATE && scoreAfter >= FAR_AHEAD && played > -POINTS[KNIGHT];
-  if (verdict === 'slip' && why.side === 'best' && (isRich || isFarMate)) {
+  // The same goes for a drop without a reason: nobody's chances dropped who is still winning by far.
+  const isStillWon = why.tag === 'hard' && scoreAfter >= FAR_AHEAD;
+  if (verdict === 'slip' && why.side === 'best' && (isRich || isFarMate) || isStillWon) {
     verdict = 'good'; isBad = false;
     why = explainGood(pos, m, trimLine(pos, [m, ...after.pv], pos.turn));
   }

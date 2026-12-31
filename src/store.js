@@ -29,17 +29,20 @@ function cleanGame(game) {
   if (!isObject(game) || !isUciList(game.moves) || !isText(game.startFen, 100)) return null;
   try { replay(game.startFen, game.moves); } catch { return null; }
   const text = (x, max = 80) => (isText(x, max) ? x : '');
+  // Engine results are recomputed rather than trusted when they do not fit the game.
+  const scores = Array.isArray(game.scores) && game.scores.length === game.moves.length + 1 && game.scores.every(isAnalysis) ? game.scores : null;
+  // Reviews used to call every position that came up before a draw, a plain 0. Those games are gone over again when opened.
+  const knowsRepeats = game.knowsRepeats === true, isStale = scores !== null && !knowsRepeats && game.isChecked === true && scores.slice(1, -1).some(({ score }) => score === 0);
   return {
     id: text(game.id, 40) || crypto.randomUUID(), date: isNumber(game.date, 0, 1e14) ? game.date : Date.now(),
     startFen: game.startFen, moves: game.moves, side: game.side === 1 ? 1 : 0,
     kind: game.kind === 'import' ? 'import' : 'play', feel: FEELS[game.feel] ? game.feel : null,
     opponent: isNumber(game.opponent, 0, MAX_RATING) ? game.opponent : null, title: text(game.title),
     result: [0, 0.5, 1].includes(game.result) ? game.result : null, reason: text(game.reason),
-    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, help: cleanHelp(game.help), isGuided: game.isGuided === true, counted: game.counted === true, isChecked: game.isChecked === true,
+    takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, help: cleanHelp(game.help), isGuided: game.isGuided === true, counted: game.counted === true, isChecked: game.isChecked === true && !isStale, knowsRepeats,
     // The player's level before and after, where this game changed it.
     level: Array.isArray(game.level) && game.level.length === 2 && game.level.every((x) => isNumber(x, 0, MAX_RATING)) ? game.level : null,
-    // Engine results are recomputed rather than trusted when they do not fit the game.
-    scores: Array.isArray(game.scores) && game.scores.length === game.moves.length + 1 && game.scores.every(isAnalysis) ? game.scores : null,
+    scores: isStale ? null : scores,
     looks: cleanLooks(game.looks, game.moves.length),
   };
 }
@@ -243,4 +246,4 @@ export class Store {
   }
 }
 
-export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, help: [], isGuided: false, counted: false, isChecked: false, level: null, scores: null, looks: null, ...fields });
+export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, help: [], isGuided: false, knowsRepeats: false, counted: false, isChecked: false, level: null, scores: null, looks: null, ...fields });

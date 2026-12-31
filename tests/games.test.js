@@ -6,42 +6,67 @@ import { checkGame } from '../tools/check-game.js';
 import { parsePgn, Position, START_FEN } from '../src/chess.js';
 import { judgeGame, pickHighlights } from '../src/review.js';
 import { judgeChance } from '../src/judge.js';
+import { Engine, replay } from '../src/engine.js';
+import { cleanData, emptyData, freshGame } from '../src/store.js';
 import { writeGameLog } from '../src/gamelog.js';
 
-const folder = new URL('./games/', import.meta.url);
+const folder = new URL('./games/', import.meta.url), checked = new Map();
+// Every game is gone over once, however many tests ask about it.
+const check = (file) => { if (!checked.has(file)) checked.set(file, checkGame(readFileSync(new URL(file, folder), 'utf8'))); return checked.get(file); };
 for (const file of readdirSync(folder)) {
   test(`${file}: what the coach says holds`, async () => {
-    const { problems, remarks } = await checkGame(readFileSync(new URL(file, folder), 'utf8'));
+    const { problems, remarks } = await check(file);
     assert.deepEqual(problems, []);
     assert.ok(remarks.length);
   });
 }
 
 test('trading while ahead is called a sound idea, and what was better is shown', async () => {
-  const { remarks } = await checkGame(readFileSync(new URL('knight-trade.pgn', folder), 'utf8'));
+  const { remarks } = await check('knight-trade.pgn');
   assert.match(remarks[0], /\[Missed chance\] A fair trade, but you could win more\. Trading pieces while you are ahead is a good idea.*pawn to d2.*win a bishop for a pawn/);
 });
 
 test('a pawn that was just taken is not called missed, and what the move costs is told', async () => {
-  const { remarks } = await checkGame(readFileSync(new URL('pawn-already-won.pgn', folder), 'utf8'));
+  const { remarks } = await check('pawn-already-won.pgn');
   assert.match(remarks[0], /This ends up costing a bishop for a pawn\. You won the pawn on h2, but it costs more than it gives\. They can start with bishop to g5/);
 });
 
 test('a won game: no slip for taking a piece, and a missed checkmate is a missed chance', async () => {
-  const { remarks } = await checkGame(readFileSync(new URL('queens-left-hanging.pgn', folder), 'utf8')), of = (name) => remarks.find((said) => said.startsWith(`${name} `));
+  const { remarks } = await check('queens-left-hanging.pgn'), of = (name) => remarks.find((said) => said.startsWith(`${name} `));
   assert.match(of('5w'), /Your knight attacks that queen, but it gets away by taking your pawn with check\..* leaves it in danger too, but it wins a pawn and attacks their rook on h8\./);
   assert.equal(of('9w'), undefined);
   assert.match(of('12w'), /\[Missed chance\] You missed checkmate\..*You are still ahead, so nothing is lost\./);
 });
 
 test('a lost knight counts more than general advice, which is given once, and the checkmate is always a highlight', async () => {
-  const { remarks } = await checkGame(readFileSync(new URL('knight-given-away.pgn', folder), 'utf8')), of = (name) => remarks.find((said) => said.startsWith(`${name} `));
+  const { remarks } = await check('knight-given-away.pgn'), of = (name) => remarks.find((said) => said.startsWith(`${name} `));
   assert.match(of('9b'), /That only swaps the pawns, and your knight is still gone\./);
   assert.match(of('12b'), / is better: if their bishop takes it then, you answer with \w+ takes knight on d4/);
-  const { remarks: [left] } = await checkGame(readFileSync(new URL('knight-left-behind.pgn', folder), 'utf8'));
+  const { remarks: [left] } = await check('knight-left-behind.pgn');
   assert.match(left, /^36b \* .*\[Mistake\] Your knight was already in danger/);
   assert.equal(remarks.filter((said) => / \* .*A new piece could join in/.test(said)).length, 1);
   assert.equal(remarks.filter((said) => / \* .*more moves!/.test(said)).length, 1);
+});
+
+test('a won rook ending: no chances dropped, one danger is told once, and a chance is one piece', async () => {
+  const { remarks } = await check('rook-ending-won.pgn'), of = (name) => remarks.find((said) => said.startsWith(`${name} `));
+  assert.match(of('16b'), /\[(Mistake|Blunder)\] This ends up costing a knight for a pawn/);
+  for (const name of ['20b', '21b']) assert.match(of(name) ?? `${name} in danger again`, /in danger again/);
+  assert.match(of('25b'), /In all, they win a pawn\..* You also missed something bigger\. Knight to e3 attacks their rook/);
+  assert.equal(remarks.filter((said) => Number.parseInt(said, 10) > 49 && /Hard to see/.test(said)).length, 0);
+});
+
+test('going back to an earlier position of the game is no draw yet, except for whoever plays the move', () => {
+  const { startFen, moves } = parsePgn(readFileSync(new URL('rook-ending-won.pgn', folder), 'utf8')), engine = new Engine();
+  const score = (options) => engine.search(replay(startFen, moves.slice(0, 104)), { nodes: 40000, ...options }).score; // before 53. Rb7+
+  assert.ok(score() < -200); assert.equal(Math.abs(score({ avoidsRepeats: true })), 0);
+});
+
+test('a review that took a repeated position for a draw is done again, any other is kept', () => {
+  const view = (score) => ({ score, pv: [] }), saved = (scores, fields) => cleanData({ ...emptyData(), games: [{ ...freshGame({ moves: ['e2e4', 'e7e5'], result: 1, counted: true, isChecked: true }), scores: scores.map(view), ...fields }] }).games[0];
+  const stale = saved([20, 0, 30]);
+  assert.deepEqual([stale.scores, stale.isChecked, stale.counted], [null, false, true]);
+  assert.ok(saved([20, 15, 0]).isChecked); assert.ok(saved([20, 0, 30], { knowsRepeats: true }).scores);
 });
 
 test('a chance that needs a long line is not offered', () => {

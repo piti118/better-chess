@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-31
 
+- In long endings, the coach no longer says you slipped when you didn't.
 - The level graph has numbers. Tap or drag on it to see one game.
 - Won, lost and drawn games have their own colors under Progress.
 - The review is ready much sooner after a game, and its bar really moves.
