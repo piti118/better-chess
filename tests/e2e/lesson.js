@@ -95,7 +95,7 @@ async function savedProgress() {
   const page = await newPage({ version: 1, player: { rating: 340, spread: 120, games: 6, history: [300, 340] }, feel: 'hard', side: 1, current: game, games: [{ ...game, id: 'h', result: 0, counted: true }], cards: [] });
   await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Save it for later');
   assert.equal(await page.locator('.panel').getByText('New to chess?').count(), 0);
-  await tap(page, 'Practice'); await shot(page, 'practice'); await tap(page, 'Open the lesson'); await shot(page, 'parts');
+  await tap(page, 'Practice'); await shot(page, 'practice'); await tap(page, 'How the pieces move'); await shot(page, 'parts');
   await tap(page, 'Knight'); await page.getByRole('heading', { name: 'The knight jumps' }).waitFor();
   while (!await page.getByRole('heading', { name: 'You can play chess!' }).isVisible()) await tap(page, 'Skip');
   await tap(page, 'Back to your game');

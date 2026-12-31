@@ -41,7 +41,7 @@ const tap = (name) => page.getByRole('button', { name }).first().click();
 const watched = async () => { await page.getByRole('button', { name: 'Walk through the game' }).waitFor(); return page.evaluate(() => ({ seen: window.seen, freeze: Math.round(window.freeze), took: Math.round(window.took ?? 0) })); };
 
 // A game from somewhere else: everything still has to be worked out.
-await page.goto(url); await tap('I know the rules'); await tap('Progress'); await tap('Bring in a game'); await page.locator('#pgn').fill(text);
+await page.goto(url); await tap('I know the rules'); await tap('Progress'); await tap('Settings'); await tap('Bring in a game'); await page.locator('#pgn').fill(text);
 await page.evaluate(() => window.watch()); await tap('Review this game');
 const brought = await watched(), stands = brought.seen.map(({ ms }, i) => ms - (brought.seen[i - 1]?.ms ?? 0)), steps = brought.seen.map(({ at }, i) => at - (brought.seen[i - 1]?.at ?? 0));
 console.log(`Brought in: ${brought.took} ms, longest stand ${Math.round(Math.max(...stands))} ms, biggest step ${Math.max(...steps)}%, longest freeze ${brought.freeze} ms`);

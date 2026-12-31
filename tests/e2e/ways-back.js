@@ -17,18 +17,18 @@ await page.goto(APP);
 await tap('Take the placement test'); await leaveTo(''); await title('Have you played chess?');
 await tap('I know the rules');
 
-await tap('Progress'); await tap('Take the placement test'); await leaveTo('Progress'); await title('Your progress');
-await tap('Bring in a game'); assert.equal(await tab(), 'Progress'); await tap('Cancel'); await title('Your progress');
+await tap('Progress'); await tap('Settings'); await tap('Take the placement test'); await leaveTo('Settings'); await title('Settings');
+await tap('Bring in a game'); assert.equal(await tab(), 'Progress'); await tap('Cancel'); await title('Settings'); await tap('Back to progress'); await title('Your progress');
 await tap("What's new"); assert.equal(await tab(), 'Progress'); await tap('Back to progress'); await title('Your progress');
-await tap('Practice'); await tap('Bring in a game'); assert.equal(await tab(), 'Practice'); await tap('Cancel'); await title('Daily 5');
+await tap('Practice'); await title('Practice');
 
-await tap('Open the lesson'); await tap('Start from the beginning'); await leaveTo('Lessons');
-await title('How the pieces move'); await tap('Back to practice'); await title('Daily 5');
-await tap('Play an ending'); await leaveTo('Practice'); await title('Daily 5');
-await tap("Start today's puzzles"); await leaveTo('Practice'); await title('Daily 5');
+await tap('How the pieces move'); await tap('Start from the beginning'); await leaveTo('Lessons');
+await title('How the pieces move'); await tap('Back to practice'); await title('Practice');
+await tap('Endings'); await leaveTo('Practice'); await title('Practice');
+await tap('Daily 5'); await leaveTo('Practice'); await title('Practice');
 
 // A game from the list stays under Progress all the way through its review.
-await tap('Progress'); await tap('Bring in a game'); await page.locator('#pgn').fill('1. e4 e5 2. Qh5 Nf6 3. Qxe5+ Be7'); await tap('Review this game');
+await tap('Progress'); await tap('Settings'); await tap('Bring in a game'); await page.locator('#pgn').fill('1. e4 e5 2. Qh5 Nf6 3. Qxe5+ Be7'); await tap('Review this game');
 await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 60000 }); assert.equal(await tab(), 'Progress');
 await tap('Walk through the game'); await leaveTo('Summary'); assert.equal(await tab(), 'Progress');
 await tap('Back to your games'); await title('Your progress');

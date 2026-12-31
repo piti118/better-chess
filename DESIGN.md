@@ -41,7 +41,9 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 - What opens over a screen (More, Leave, Resign, any question) is a panel of the comic too, never a plain form: a strip with the slanted title and one face, then balloons for text and paper tiles for choices, on the color behind the coach. During a game the rival waits on the strip, in a review Pon, anywhere else the player's friend. All of them go through `openSheet` in `src/app.js`.
 - On a phone the strip above the board is empty while a sheet is open, in the color of the page, so it matches the bar with the clock.
 - A picked choice has its color and a tick.
-- On a phone a menu is one sheet of paper from edge to edge, down to the tabs. On a wider screen the board and the words beside it have the same frame, and their edges line up.
+- A menu lies on the color of the look (`--page`), day and night, from edge to edge on a phone and down to the tabs. Never on blank paper: black words on white look like another app. Three things lie on it, and nothing else: what is said is in a balloon, what is listed is in a paper box with a slanted title (`.box`), and what someone picks is a tile or a button.
+- A page that leads to different things to do is made of tiles (`src/tiles.js`): a color, a picture of its own, a name and at most one short fact. The whole tile is the button. The page fits a phone without scrolling.
+- On a wider screen the board and the words beside it have the same frame, and their edges line up.
 - No soft shadows, gradients or see-through panels. Depth is a flat shade, lines or a solid offset.
 
 ## The faces
@@ -173,7 +175,7 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - In the walk-through the coach's buttons stand in one row right above it. The one with the ▶ is always first and plays what the coach's words are about. Opening "Why?" or playing a line never moves or hides them (`tests/e2e/walk.js`).
 - The top left corner is the way out. An arrow names the screen it goes back to. A cross leaves something that has no screen behind it, like a game.
 - The bottom row beside a board has one height, with tools or with buttons, and the board stays where it is when a game starts (`tests/e2e/layout.js`).
-- On a menu, the next step and the way back are as wide as the page. A button inside a section is as wide as its words. The two buttons that end a form share one row.
+- On a menu, the next step and the way back are as wide as the page. A button inside a box is as wide as the box. Two buttons side by side have one size. The two that end a form share one row.
 - In a question the safe answer comes first and is the bright one.
 - A list never scrolls inside a page. A long one starts short, with "Show all".
 - One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. **Show …** plays moves on the board to watch, and says which: **Show mistake**, **Show better move**. **Let me find it** is the player's turn to look for that better move, so it stands right behind the button that shows it. Never write "it" on a button when the button before it doesn't say what "it" is. A line that plays has arrows without words, **Pause**, **Continue** and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
@@ -192,14 +194,14 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 
 - The level graph (`src/level-chart.js`) has quiet lines at round levels and a dot for each game that counted. A tap or a sideways drag reads one game, in a line that has its room before anyone taps, and a second tap opens it. What isn't known about an old game is left out. The first games are dashed: the app was finding the level, the player wasn't climbing.
 - Won is the good color of the look, lost is red, a draw stays plain, on the dots and as a tag in the list. The word is always there too.
-- Progress is about the player and their games: the level, the games, and keeping them safe. What changes how the app behaves is in **Settings**, one tap from Progress.
+- Progress is about the player and their games: the level, the games, and keeping them safe. What changes how the app behaves, and what is rarely needed, is in **Settings**, one tap from Progress: the placement test, restoring a backup, bringing in a game. Progress keeps one line that the games are only on this device, with the backup beside it.
 - The order is what people change most first: coach, sound, battle scenes, look. More in a game shows the first three with the same words and controls (`playChoices` in `src/app.js`). Add a new setting there, not in a place of its own.
 - A setting is always a row of choices with the current one marked, never a button whose words change.
 
 ## Installing
 
 - The guide shows one picture for each step, with a red ring around what to tap. The pictures look like the phone, not like the comic, because they have to be recognized.
-- It is offered before the first game, when there is nothing to carry over, and below the setup after the first game until someone says "Not now". It always stays under Progress, and never shows during a game or in the installed app.
+- It is offered before the first game, when there is nothing to carry over, and below the setup after the first game until someone says "Not now". It always stays under Progress, and in the installed app Settings has the way to move games over. It never shows during a game.
 - On an iPhone, an iPad and in Safari on a Mac the installed app can't see what was saved in the browser. The guide says so by starting with "Copy my games". Copying takes nothing away, and pasting asks before it replaces anything.
 - Safari moves its buttons between versions. The steps for each are in `src/install.js`; check them after every new iOS.
 

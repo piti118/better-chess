@@ -57,6 +57,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/graph.js` | The graph of who was ahead, and the way through the game |
 | `src/mate.js` | Exact answers from the legal moves: is it stalemate, is there a checkmate in one or two |
 | `src/mistakes.js` | Which of the player's own mistakes are worth practicing, and where the ones saved by older versions go |
+| `src/tiles.js` | The tiles on the Practice page and their drawings |
 | `src/endings.js` | Won endings to practice, and which one is next |
 | `src/rules.js` | Why a move is not allowed: castling, checks and pins |
 | `src/captured.js` | The pieces each side has taken, and the lead |

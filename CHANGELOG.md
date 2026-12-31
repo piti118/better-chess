@@ -4,6 +4,8 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-31
 
+- Every page has the comic's colors now, and Practice is made of pictures.
+- Backups, bringing in games and the placement test moved to Settings.
 - In long endings, the coach no longer says you slipped when you didn't.
 - The level graph has numbers. Tap or drag on it to see one game.
 - Won, lost and drawn games have their own colors under Progress.

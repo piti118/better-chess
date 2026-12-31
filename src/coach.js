@@ -246,18 +246,19 @@ export function puzzleReason(pos, m, kind) {
   return dangerCheck(pos).theirs.find(({ square }) => square === moveTo(m)).text;
 }
 
+// What it is called, what to do about it, and the same in one line.
 export const HABITS = {
-  hanging: ['Leaving a piece unprotected', 'Before you let go of a piece, ask: "Can anything take it? Is anything I just left alone now free?"'],
-  ignored: ['Missing what was attacked', 'After every move your opponent makes, ask: "What does that attack?" before thinking about your own plan.'],
-  badtrade: ['Giving up more than you get', 'Before you capture, count it out: what do I take, what takes back, and which is worth more?'],
-  fork: ['Walking into double attacks', 'Look for squares where one enemy piece, often a knight, could hit two of yours at once.'],
-  pin: ['Pieces stuck in a line', 'Watch for your pieces standing in a row with an enemy bishop, rook or queen looking down that row.'],
-  mated: ['Leaving the king open', 'Before each move, check every way your opponent could give check next.'],
-  backrank: ['King stuck on the back row', 'Once you castle, give your king an escape square by moving one pawn in front of it when you have time.'],
-  stalemate: ['Stalemate in a won game', 'If they have no move and are not in check, it is a draw. When you are far ahead, ask before every move: is it check, or can they still move?'],
-  missedmate: ['Missing checkmate', 'When the enemy king is short of squares, look at every check you have first.'],
-  missedwin: ['Missing free pieces', 'Each turn, scan for enemy pieces that nobody is protecting.'],
-  line: ['Not looking ahead', 'Before each move, look at the checks first, then at what can be taken, then at what can be attacked. Yours and theirs.'],
+  hanging: ['Leaving a piece unprotected', 'Before you let go of a piece, ask: "Can anything take it? Is anything I just left alone now free?"', 'Before you let go of a piece, ask: can anything take it?'],
+  ignored: ['Missing what was attacked', 'After every move your opponent makes, ask: "What does that attack?" before thinking about your own plan.', 'After each of their moves, ask: what does it attack?'],
+  badtrade: ['Giving up more than you get', 'Before you capture, count it out: what do I take, what takes back, and which is worth more?', 'Before you take something, count what you lose for it.'],
+  fork: ['Walking into double attacks', 'Look for squares where one enemy piece, often a knight, could hit two of yours at once.', 'Look for squares where one piece could hit two of yours.'],
+  pin: ['Pieces stuck in a line', 'Watch for your pieces standing in a row with an enemy bishop, rook or queen looking down that row.', 'Keep your pieces out of line with their rooks, bishops and queen.'],
+  mated: ['Leaving the king open', 'Before each move, check every way your opponent could give check next.', 'Before each move, look for ways they could give check.'],
+  backrank: ['King stuck on the back row', 'Once you castle, give your king an escape square by moving one pawn in front of it when you have time.', 'Give your castled king a way out: move a pawn in front of it.'],
+  stalemate: ['Stalemate in a won game', 'If they have no move and are not in check, it is a draw. When you are far ahead, ask before every move: is it check, or can they still move?', 'Far ahead? Give check, or leave them a move.'],
+  missedmate: ['Missing checkmate', 'When the enemy king is short of squares, look at every check you have first.', 'Look at every check you have first.'],
+  missedwin: ['Missing free pieces', 'Each turn, scan for enemy pieces that nobody is protecting.', 'Each turn, look for pieces that nobody protects.'],
+  line: ['Not looking ahead', 'Before each move, look at the checks first, then at what can be taken, then at what can be attacked. Yours and theirs.', 'Look at the checks first, then at what can be taken.'],
 };
 
 const mark = (...squares) => squares.filter((s) => s !== undefined && s >= 0).map(squareName);

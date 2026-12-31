@@ -12,24 +12,24 @@ page.setDefaultTimeout(60000);
 page.on('pageerror', (error) => { throw error; });
 const tap = (name) => page.getByRole('button', { name }).first().click(), saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')).cards);
 const shot = async (name) => { if (shots) await page.screenshot({ path: join(shots, `mistakes-${name}.png`) }); };
-const says = (words) => page.getByRole('heading', { name: words }).waitFor();
+const left = (words) => page.locator('.tile', { hasText: 'Your mistakes' }).getByText(words).waitFor();
 const openTab = async (name) => { const leave = page.locator('header .leave'); while (await leave.isVisible()) await leave.click(); await page.getByRole('navigation').getByRole('button', { name }).click(); };
 
 await page.goto(url); await tap('I know the rules');
-await openTab('Practice'); await says('Nothing to fix'); await shot('none');
-await openTab('Progress'); await tap('Bring in a game'); await page.locator('#pgn').fill(pgn); await tap('Review this game');
+await openTab('Practice'); await left('None waiting'); await shot('none');
+await openTab('Progress'); await tap('Settings'); await tap('Bring in a game'); await page.locator('#pgn').fill(pgn); await tap('Review this game');
 await page.getByRole('button', { name: 'Practice just the 3 mistakes' }).waitFor();
-await openTab('Practice'); await says('3 mistakes to fix'); await shot('some');
+await openTab('Practice'); await left('3 left'); await shot('some');
 assert.ok(!/\d/.test(await page.getByRole('navigation').innerText()), 'no number on the tab');
 
 await openTab('Progress'); await page.locator('.games button').first().click();
 await page.locator('.highlights button').filter({ hasText: 'Move 9' }).click();
 await page.getByRole('button', { name: 'Let me find it' }).waitFor();
-await openTab('Practice'); await says('2 mistakes to fix');
+await openTab('Practice'); await left('2 left');
 assert.equal((await saved()).length, 3, 'nothing is deleted');
 
 // As an older version saved it.
 await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); for (const card of d.cards) delete card.place; localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {}; });
-await page.reload(); await openTab('Practice'); await says('3 mistakes to fix');
+await page.reload(); await openTab('Practice'); await left('3 left');
 await browser.close();
 console.log('Only real mistakes are to fix, and one that was looked at leaves the list');

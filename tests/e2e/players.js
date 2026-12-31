@@ -68,7 +68,7 @@ await page.locator('.leave').click(); await tap('Save it for later');
 // Taking the test again sets the level and keeps the games.
 await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.player.history = [880, 900]; d.player.games = 2; d.games = [{ ...d.current, id: 'g', result: 1, counted: true }]; localStorage.setItem('better-chess', JSON.stringify(d)); });
 await page.reload(); await tap('Ann'); await page.locator('.leave').click(); await tap('Save it for later'); // it asks, because the clock was moved
-await tap('Progress'); await page.getByText('Is your level off?').scrollIntoViewIfNeeded(); await shot('8-level'); await tap('Take the placement test');
+await tap('Progress'); await tap('Settings'); await page.getByText('Is your level off?').scrollIntoViewIfNeeded(); await shot('8-level'); await tap('Take the placement test');
 for (let i = 0; i < 10; i++) await tap("I don't know");
 await page.getByText(/Your level is now \d+/).waitFor();
 const [[, level], [, other]] = await levels();
@@ -87,7 +87,7 @@ assert.deepEqual(await levels(), [['Ann', level]]);
 assert.equal(await page.evaluate(() => localStorage.length), 3, 'nothing of the deleted player is left behind');
 assert.equal(await page.locator('.panel b').count(), 0, 'names are shown as plain text');
 
-const restore = async (path) => { await tap('Progress'); await tap('Restore a backup'); await page.locator('#restore').setInputFiles(path); await answerDoubleTap(); };
+const restore = async (path) => { await tap('Progress'); await tap('Settings'); await tap('Restore a backup'); await page.locator('#restore').setInputFiles(path); await answerDoubleTap(); };
 await restore(both); await title('Bring everyone back?'); await shot('12-restore');
 await tap('Cancel'); assert.equal((await levels()).length, 1);
 await restore(both); await tap('Replace everyone'); await page.locator('dialog[open]').waitFor({ state: 'detached' });

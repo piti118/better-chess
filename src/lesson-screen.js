@@ -2,11 +2,19 @@
 import { h, button, tool } from './dom.js';
 import { lettered } from './coachbox.js';
 import { shakeHead, twinkle, BACK_MS } from './touches.js';
-import { Position, moveFrom, moveTo, squareName } from './chess.js';
+import { pieceShape } from './pieces.js';
+import { PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, Position, moveFrom, moveTo, squareName } from './chess.js';
 import { STEPS, PARTS, LessonTask } from './lesson.js';
 
 const REPLY_MS = 650; // before Black answers, so the player's own move is seen first
 const WITH_RIVAL = ['check', 'escape', 'mate', 'finish'];
+// What each part is about, for the list: a piece, its color and how it stands.
+const PART_PIECES = { Rook: [ROOK, 'w'], Bishop: [BISHOP, 'w'], Queen: [QUEEN, 'w'], Knight: [KNIGHT, 'w'], Pawn: [PAWN, 'w'], King: [KING, 'w'], 'Look first': [PAWN, 'b'], Check: [KING, 'b'], Checkmate: [KING, 'b', 'rotate(-90 50 54)'], 'Your win': [ROOK, 'b'] };
+function partPicture(part) {
+  const picture = h('span', { class: 'part-picture', 'aria-hidden': 'true' });
+  picture.innerHTML = `<svg viewBox="0 0 100 100">${pieceShape(...PART_PIECES[part])}</svg>`;
+  return picture;
+}
 const GO_ON = 'The king backs off. Now the other rook, one row further.';
 
 // `app` lends what the screens share: { store, board, sound, open, draw, isOpen, say, actions, endMarks, playFirstGame }.
@@ -95,7 +103,7 @@ export function lessonScreens({ store, board, sound, open, draw, isOpen, say, ac
     return { tab: 'fix', plain: true, idle: () => true, view: () => ({ pos: new Position() }), panel: () => [
       h('h2', {}, 'How the pieces move'),
       button(isStarted() ? 'Carry on' : 'Start from the beginning', () => start(() => open(listScreen(back)), 'Lessons'), 'main wide'),
-      h('ul', { class: 'games parts' }, PARTS.map((part) => h('li', {}, h('button', { type: 'button', onclick: from(part) }, h('strong', {}, part))))),
+      h('ul', { class: 'games parts' }, PARTS.map((part) => h('li', {}, h('button', { type: 'button', onclick: from(part) }, partPicture(part), h('strong', {}, part))))),
       button('Back to practice', back, 'wide')] };
   }
   return { start, isStarted, openList: (back) => open(listScreen(back)) };

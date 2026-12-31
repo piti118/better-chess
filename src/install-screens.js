@@ -77,7 +77,7 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
         h('li', {}, h('p', {}, 'Open Better Chess in the browser, where your games are.')),
         h('li', {}, h('p', {}, 'Tap Progress, then Show me how, then Copy my games.')),
         h('li', {}, h('p', {}, 'Come back here and paste.'), button('Paste my games', paste, 'main wide'), message ? h('p', { class: 'notice', role: 'alert' }, message) : null)),
-      h('p', { class: 'quiet' }, 'Have a backup file? Restore it under Progress.'),
+      h('p', { class: 'quiet' }, 'Have a backup file? Restore it in Settings.'),
       button(backLabel, back, 'wide')] };
     return me;
   }
@@ -98,12 +98,16 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
   }
   function progressPart(back) {
     const way = { back, backLabel: 'Back to progress', tab: 'progress' };
-    if (installer.isInstalled) return !place.isApart ? null : h('section', { class: 'habit' }, h('h3', {}, 'Games in your browser?'), button('Bring my games', () => open(bringScreen(way))));
-    if (!installer.canInstall) return null;
+    if (installer.isInstalled || !installer.canInstall) return null;
     const isAtRisk = ['safari', 'ipad'].includes(place.kind);
-    return h('section', { class: 'habit' }, h('h3', {}, place.system === 'computer' ? 'Install it as an app' : 'On your Home Screen'),
+    return h('section', { class: 'box' }, h('h3', {}, place.system === 'computer' ? 'Install it as an app' : 'On your Home Screen'),
       isAtRisk ? h('p', {}, 'Safari may erase your games after a week away. The installed app keeps them.') : null,
-      button('Show me how', () => open(guideScreen(way))));
+      button('Show me how', () => open(guideScreen(way)), 'wide'));
   }
-  return { welcomeRow, playRow, progressPart };
+  // In the installed app, whose games may still be in the browser.
+  function settingsPart(back) {
+    if (!installer.isInstalled || !place.isApart) return null;
+    return h('section', { class: 'box' }, h('h3', {}, 'Games in your browser?'), button('Bring my games', () => open(bringScreen({ back, backLabel: 'Back to settings', tab: 'progress' })), 'wide'));
+  }
+  return { welcomeRow, playRow, progressPart, settingsPart };
 }

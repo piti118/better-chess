@@ -22,7 +22,7 @@ async function newPage(clipboard) {
 const tap = (page, name) => page.getByRole('button', { name }).click();
 const shot = async (page, name) => { if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/log-${name}.png` }); } };
 async function bringIn(page, text) {
-  await tap(page, 'Progress'); await tap(page, 'Bring in a game');
+  await tap(page, 'Progress'); await tap(page, 'Settings'); await tap(page, 'Bring in a game');
   await page.locator('#pgn').fill(text); await tap(page, 'Review this game');
   await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 60000 });
 }

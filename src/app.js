@@ -14,6 +14,7 @@ import { feelingsOf, isQueenLost, isImportantCapture } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
+import { tile, tiles } from './tiles.js';
 import { levelChart, showsSearch, resultTag, shortDate } from './level-chart.js';
 import { drawYou, isPon, pickFriend } from './friends.js';
 import { Brain } from './brain.js';
@@ -281,20 +282,22 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const face = showFaces(Boolean(rule)), elements = content.flat(3).filter(Boolean);
     if (!screen.leave) {
       const at = elements.findIndex((el) => el.tagName === 'H2');
-      return at < 0 ? elements : elements.toSpliced(at, 1, h('div', { class: 'banner' }, elements[at], face));
+      if (at < 0) return elements;
+      return [...elements.slice(0, at), h('div', { class: 'banner' }, elements[at], face), ...inBalloons(elements.slice(at + 1), true)];
     }
     const result = inBalloons(elements);
     const end = result.findIndex((el) => el.matches('.actions, .foot'));
     return result.toSpliced(end < 0 ? result.length : end, 0, face);
   }
-  function inBalloons(elements) {
-    const isText = (el) => ['H2', 'P'].includes(el.tagName) || el.matches('.hint'), result = [];
+  // On a menu a small note stays on the page, unless it goes with something that is said.
+  function inBalloons(elements, isMenu = false) {
+    const isNote = (el) => el.matches('.quiet, .offline'), isText = (el) => (['H2', 'P'].includes(el.tagName) || el.matches('.hint')) && !(isMenu && el.matches('.notice, .offline')), result = [];
     for (const el of elements) {
       if (!isText(el)) result.push(el);
       else if (result.at(-1)?.className === 'says') result.at(-1).append(el);
       else result.push(h('div', { class: 'says' }, el));
     }
-    return result;
+    return isMenu ? result.flatMap((el) => (el.className === 'says' && [...el.children].every(isNote) ? [...el.children] : [el])) : result;
   }
   const endMood = (pos, side) => (!pos.inCheck() ? 'think' : pos.turn === side ? 'lose' : 'win');
   // Redrawing replaces buttons, so hand keyboard focus to the same button in its new form.
@@ -613,7 +616,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         items.length ? button(`Learn from the ${items.length} you missed`, () => open(trainScreen(items, { back: () => open(setupScreen()), backLabel: 'Set up a game', leaveTo: 'Play' })), 'wide') : null] };
     }
     const me = {
-      tab: 'play', leave: () => open(leaveTo ? progressScreen() : setupScreen()), leaveTo, where: () => `${test.answered.length + 1} of ${PLACEMENT_LENGTH}`, mood: () => 'think',
+      tab: 'play', leave: () => open(leaveTo ? settingsScreen() : setupScreen()), leaveTo, where: () => `${test.answered.length + 1} of ${PLACEMENT_LENGTH}`, mood: () => 'think',
       view: () => ({ pos, last, flip: pos.turn === 1, canMove: true, onMove: answer }),
       panel: () => [
         h('h2', {}, `You play ${sideName(pos.turn)}. Find the best move.`),
@@ -1068,9 +1071,9 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           button('Walk through the game', () => open(reviewScreen(game)), 'main wide'),
           summaryTab === 'progress' ? button('Back to your games', () => open(progressScreen()), 'wide') : button('New game', () => open(setupScreen()), 'wide'),
           highlightList(game, practice),
-          main ? h('section', { class: 'habit' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
-          finishFrom ? h('section', { class: 'habit' }, h('h3', {}, 'You were winning'), h('p', {}, `Play on from move ${Math.floor(finishFrom.length / 2) + 1}.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)), leaveTo: 'Summary' })))) : null,
-          h('section', { class: 'habit' }, h('h3', {}, 'Does something look wrong?'), h('p', {}, 'The log holds the game and what the coach said, not your name.'), copyLogButton(() => finishedLog(game))),
+          main ? h('section', { class: 'box' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
+          finishFrom ? h('section', { class: 'box' }, h('h3', {}, 'You were winning'), h('p', {}, `Play on from move ${Math.floor(finishFrom.length / 2) + 1}.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)), leaveTo: 'Summary' })))) : null,
+          h('section', { class: 'box' }, h('h3', {}, 'Does something look wrong?'), h('p', {}, 'The log holds the game and what the coach said, not your name.'), copyLogButton(() => finishedLog(game))),
         ];
       },
     };
@@ -1088,7 +1091,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
 
   function highlightList(game, practice) {
     const items = highlightsOf(game);
-    return items.length ? h('section', { class: 'habit' }, h('h3', {}, 'Highlights'), h('ul', { class: 'games highlights' }, items.map(({ ply, kind, review }) =>
+    return items.length ? h('section', { class: 'box' }, h('h3', {}, 'Highlights'), h('ul', { class: 'games highlights' }, items.map(({ ply, kind, review }) =>
       h('li', {}, h('button', { type: 'button', onclick: () => open(reviewScreen(game, ply, { withLead: true })) }, sign(kind), h('strong', {}, review.why.title), h('span', {}, `Move ${moveNumber(game, ply)}`))))), practice) : practice;
   }
 
@@ -1431,11 +1434,9 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const ending = nextEnding(store);
     open(finishScreen({ startFen: ending.fen, moves: [], side: ending.side, back: () => open(mistakesScreen()), leaveTo: 'Practice', ending }));
   }
-  function endingBox() {
-    const { card, name } = nextEnding(store), done = store.data.endings;
-    return h('section', { class: 'habit' }, h('h3', {}, 'Win without a stalemate'),
-      h('p', {}, card ? 'One of your games ended in stalemate. Win it this time.' : `Next: ${name.toLowerCase()}.`),
-      button('Play an ending', startEnding), done ? h('p', { class: 'quiet' }, done >= ENDINGS.length ? `You have won all ${ENDINGS.length}.` : `${done} of ${ENDINGS.length} won.`) : null);
+  function endingFact() {
+    const done = store.data.endings;
+    return nextEnding(store).card ? 'From your own game' : done >= ENDINGS.length ? `All ${ENDINGS.length} won` : done ? `${done} of ${ENDINGS.length} won` : 'Avoid stalemate';
   }
 
   // ---------- mistakes to practice ----------
@@ -1457,16 +1458,13 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       tab: 'fix', plain: true, idle: () => true,
       view: () => ({ pos: new Position() }),
       panel: () => [
-        h('h2', {}, `Daily ${DAILY_SIZE}`),
-        isDailyDone(store) ? h('p', {}, 'Done for today.') : null,
-        button(isDailyDone(store) ? `Do ${DAILY_SIZE} more` : "Start today's puzzles", startDaily, isDailyDone(store) ? 'wide' : 'main wide'),
-        days ? h('p', { class: 'quiet' }, `${days} ${days === 1 ? 'day' : 'days'} so far.`) : null,
-        endingBox(),
-        h('section', { class: 'habit' }, h('h3', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : store.data.games.length ? "You're all caught up" : 'Nothing to fix'),
-          h('p', {}, due.length ? "Big ones you haven't looked at yet." : cards.length ? 'Fixed ones come back in a few days.' : "Big mistakes you don't look at after a game wait here."),
-          cards.length ? button(due.length ? `Practice ${Math.min(PRACTICE_SIZE, due.length)}` : 'Practice anyway', practice(due.length ? due : cards)) : store.data.games.length ? null : button('Bring in a game', () => open(importScreen('fix')))),
-        h('section', { class: 'habit' }, h('h3', {}, 'How the pieces move'), button(lessons.isStarted() ? 'Carry on' : 'Open the lesson', () => lessons.openList(() => open(mistakesScreen())))),
-        tag ? h('section', { class: 'habit' }, h('h3', {}, `Most common: ${HABITS[tag][0].toLowerCase()}`), h('p', {}, HABITS[tag][1])) : null,
+        h('h2', {}, 'Practice'),
+        tag ? h('p', { class: 'advice' }, HABITS[tag][2]) : null,
+        tiles(
+          tile({ picture: 'daily', name: `Daily ${DAILY_SIZE}`, fact: isDailyDone(store) ? `Done for today. ${DAILY_SIZE} more?` : days ? `${days} ${days === 1 ? 'day' : 'days'} so far` : 'Quick puzzles', onOpen: startDaily, isWide: true }),
+          tile({ picture: 'endings', name: 'Endings', fact: endingFact(), onOpen: startEnding }),
+          tile({ picture: 'mistakes', name: 'Your mistakes', fact: due.length ? `${due.length} left` : cards.length ? 'All caught up' : 'None waiting', onOpen: practice(due.length ? due : cards), isOff: !cards.length }),
+          tile({ picture: 'lesson', name: 'How the pieces move', fact: lessons.isStarted() ? 'Carry on' : 'The lesson', onOpen: () => lessons.openList(() => open(mistakesScreen())), isWide: true })),
       ],
     };
   }
@@ -1513,11 +1511,11 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   }
 
   // ---------- bring in a game ----------
-  function importScreen(tab = 'progress') {
+  function importScreen() {
     let error = '', side = 0;
     const text = h('textarea', { id: 'pgn', rows: 7, spellcheck: 'false', placeholder: '1. e4 e5 2. Nf3 Nc6 ...' });
     return {
-      tab, plain: true, view: () => ({ pos: new Position(), flip: side === 1 }),
+      tab: 'progress', plain: true, view: () => ({ pos: new Position(), flip: side === 1 }),
       panel: () => [h('h2', {}, 'Bring in a game'), h('label', { for: 'pgn' }, 'Paste the moves (PGN) from chess.com or Lichess.'), text,
         choice('Which side were you?', [[0, 'White'], [1, 'Black']], side, (v) => { side = v; draw(); }),
         error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
@@ -1531,7 +1529,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
             store.data.games.unshift(game); store.save();
             openSummary(game, 'progress');
           } catch (e) { error = e.message; draw(); }
-        }, 'main'), button('Cancel', () => open(tab === 'fix' ? mistakesScreen() : progressScreen())))],
+        }, 'main'), button('Cancel', () => open(settingsScreen())))],
     };
   }
 
@@ -1539,15 +1537,41 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   function gameRow(game) {
     const { kind, title, result, date, moves, feel, isGuided } = game, count = Math.ceil(moves.length / 2);
     const details = [feel ? FEELS[feel].name : '', `${count} ${count === 1 ? 'move' : 'moves'}`, isGuided ? 'helped' : ''].filter(Boolean).join(', ');
-    return h('li', {}, h('button', { type: 'button', onclick: () => openSummary(game, 'progress') },
+    const rival = RIVAL_FORMS.includes(feel) ? h('span', { class: 'mini-rival', 'aria-hidden': 'true' }) : null;
+    if (rival) rival.innerHTML = drawRival(feel, { 1: 'sweat', 0: 'smug' }[result] ?? 'side');
+    return h('li', {}, h('button', { type: 'button', onclick: () => openSummary(game, 'progress') }, rival,
       h('strong', {}, kind === 'import' ? title || 'Imported game' : result === null ? 'Game' : resultTag(result)),
       h('span', { class: 'date' }, shortDate(date)),
       h('span', { class: 'details' }, details)));
   }
   function progressScreen() {
-    let message = '', isShowingAll = false;
+    let isShowingAll = false;
     const { player, games } = store.data;
     const chart = player?.history.length > 1 ? levelChart({ history: player.history, games, openGame: (game) => openSummary(game, 'progress') }) : null;
+    return {
+      tab: 'progress', plain: true, isYours: true, view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
+      panel: () => [
+        h('h2', {}, 'Your progress'),
+        h('section', { class: 'box' }, chart ?? h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
+          // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
+          h('p', { class: 'quiet' }, `${chart && showsSearch(player.history) ? 'Dashed: still finding your level. ' : ''}Only games without help count.`)),
+        h('div', { class: 'row pair' }, button('Settings', () => open(settingsScreen())), whatsNew.openButton(() => open(progressScreen()))),
+        games.length ? h('ul', { class: 'games played' }, (isShowingAll ? games : games.slice(0, FIRST_GAMES)).map(gameRow)) : null,
+        games.length > FIRST_GAMES && !isShowingAll ? button(`Show all ${games.length} games`, () => { isShowingAll = true; draw(); }, 'wide') : null,
+        install.progressPart(() => open(progressScreen())),
+        games.length ? h('div', { class: 'today' }, h('span', {}, 'Your games are only on this device.'), button('Save a backup', downloadBackup, 'small')) : null,
+      ],
+    };
+  }
+  function downloadBackup() {
+    const link = h('a', { href: URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), download: `better-chess-backup-${new Date().toLocaleDateString('sv')}.json` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+
+  // Progress is about the player and their games. What changes how the app behaves, and what is rarely needed, is here.
+  function settingsScreen() {
+    let message = '';
     const file = h('input', { type: 'file', id: 'restore', accept: '.json,application/json', class: 'sr', onchange: async () => {
       try {
         const [picked] = file.files;
@@ -1559,42 +1583,19 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         if (problem) throw new Error(problem);
       } catch (e) { message = e.message; draw(); }
     } });
-    const download = () => {
-      const link = h('a', { href: URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), download: `better-chess-backup-${new Date().toLocaleDateString('sv')}.json` });
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    };
-    return {
-      tab: 'progress', plain: true, isYours: true, view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
-      panel: () => [
-        h('h2', {}, 'Your progress'),
-        chart ?? h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
-        // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
-        h('p', { class: 'quiet' }, `${chart && showsSearch(player.history) ? 'Dashed: still finding your level. ' : ''}Only games without help count.`),
-        h('div', { class: 'row' }, button('Settings', () => open(settingsScreen())), whatsNew.openButton(() => open(progressScreen()))),
-        games.length ? h('ul', { class: 'games played' }, (isShowingAll ? games : games.slice(0, FIRST_GAMES)).map(gameRow)) : null,
-        games.length > FIRST_GAMES && !isShowingAll ? button(`Show all ${games.length} games`, () => { isShowingAll = true; draw(); }, 'wide') : null,
-        button('Bring in a game', () => open(importScreen())),
-        h('section', { class: 'habit' }, h('h3', {}, 'Is your level off?'),
-          button('Take the placement test', () => open(placementScreen('Progress')))),
-        install.progressPart(() => open(progressScreen())),
-        h('section', { class: 'habit' }, h('h3', {}, 'Keep it safe'), h('p', {}, 'Your games are only on this device. Clearing browser data erases them.'),
-          h('div', { class: 'row' }, button('Save a backup', download), button('Restore a backup', () => (message = store.isShared ? 'Nothing changes yet.' : 'This replaces what is on this device.', draw()))),
-          message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file),
-        h('p', { class: 'offline' }, offline.text()),
-        offline.version ? h('p', { class: 'offline' }, `Version ${offline.version.slice(0, 6)}`) : null,
-      ],
-    };
-  }
-
-  // Progress is about the player and their games. What changes how the app behaves is here.
-  function settingsScreen() {
     return {
       tab: 'progress', plain: true, view: () => ({ pos: new Position() }),
       panel: () => [
         h('h2', {}, 'Settings'),
         playChoices((value) => { store.data.coach = value; store.save(); draw(); }),
-        h('section', { class: 'habit' }, choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); })),
+        choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
+        h('section', { class: 'box' }, h('h3', {}, 'Is your level off?'), button('Take the placement test', () => open(placementScreen('Settings')), 'wide')),
+        install.settingsPart(() => open(settingsScreen())),
+        h('section', { class: 'box' }, h('h3', {}, 'Your games'), h('p', {}, 'They are only on this device. Clearing browser data erases them.'),
+          h('div', { class: 'row pair' }, button('Save a backup', downloadBackup), button('Restore a backup', () => { message = store.isShared ? 'Nothing changes yet.' : 'This replaces what is on this device.'; draw(); })),
+          message ? h('p', { class: 'notice' }, message, ' ', h('label', { for: 'restore', class: 'btn small' }, 'Choose file')) : null, file,
+          button('Bring in a game', () => open(importScreen()), 'wide')),
+        h('p', { class: 'offline' }, offline.text(), offline.version ? ` Version ${offline.version.slice(0, 6)}.` : null),
         actions(button('Back to progress', () => open(progressScreen()), 'main wide')),
       ],
     };

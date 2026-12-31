@@ -25,7 +25,7 @@ async function checkFits(label) {
   }
 }
 
-await page.goto(APP); await tap('I know the rules'); await tap('Progress'); await tap('Bring in a game');
+await page.goto(APP); await tap('I know the rules'); await tap('Progress'); await tap('Settings'); await tap('Bring in a game');
 await page.locator('#pgn').fill(PGN); await tap('White'); await tap('Review this game'); await tap('Walk through the game');
 const where = page.locator('.where');
 await page.getByText(/^Highlight 1 of/).waitFor();

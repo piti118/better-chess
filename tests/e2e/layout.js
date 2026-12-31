@@ -85,8 +85,8 @@ function findClipped() {
   return [...found];
 }
 
-// Runs in the page. Compares every text and icon with the color behind it, in each of the looks. Pieces and
-// faces are left out, because an outline sets them apart. A gradient counts with
+// Runs in the page. Compares every text and icon with the color behind it, in each of the looks. Pieces, faces
+// and the drawings on tiles are left out, because an outline sets them apart. A gradient counts with
 // all of its colors. The limits are those of WCAG AA; what is switched off may be fainter, but never out of sight.
 function findUnreadable(looks) {
   const TEXT = 4.5, LARGE = 3, OFF = 1.9, found = [], brush = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }), known = new Map();
@@ -142,7 +142,7 @@ function findUnreadable(looks) {
     }
     for (const svg of root.querySelectorAll('button svg')) {
       const button = svg.closest('button');
-      if (svg.closest('.sq, .form, .promo, .tally, .player-face') || !svg.checkVisibility({ visibilityProperty: true })) continue;
+      if (svg.closest('.sq, .form, .promo, .tally, .player-face, .tile, .part-picture') || !svg.checkVisibility({ visibilityProperty: true })) continue;
       const shape = [...svg.querySelectorAll('path, circle, rect')].find((el) => el.checkVisibility()); if (!shape) continue;
       const s = getComputedStyle(shape), color = s.stroke !== 'none' && rgba(s.stroke)[3] ? s.stroke : s.fill;
       check(button, color, LARGE, `The icon of "${(button.innerText || button.ariaLabel || '').trim().slice(0, 30)}"`);
@@ -281,7 +281,7 @@ const journeys = [
     await skipTo('Now with your queen'); await square(lesson, 'h6'); await square(lesson, 'g7'); await lesson.getByRole('button', { name: 'Next' }).waitFor(); await look(lesson, 'lesson checkmate'); await tap(lesson, 'Next');
     await skipTo('You can play chess!'); await look(lesson, 'lesson end'); await tap(lesson, 'Play a gentle game'); await lesson.locator('.tip').waitFor(); await look(lesson, 'first game');
     await lesson.getByRole('button', { name: 'Leave' }).click(); await look(lesson, 'set up a gentle game');
-    await tap(lesson, 'Practice'); await tap(lesson, 'Open the lesson'); await look(lesson, 'lesson parts');
+    await tap(lesson, 'Practice'); await tap(lesson, 'How the pieces move'); await look(lesson, 'lesson parts');
     await tap(page, 'Take the placement test'); await look(page, 'placement');
     for (let i = 0; i < 10; i++) await tap(page, "I don't know");
     await page.getByRole('button', { name: 'Start playing' }).or(page.getByRole('button', { name: 'Set up a game' })).first().waitFor(); await look(page, 'placement result');
@@ -327,7 +327,7 @@ const journeys = [
     await square(stale, 'e4'); await square(stale, 'f4'); await look(stale, 'stalemate warning');
     await tap(stale, 'Play it anyway'); await stale.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await look(stale, 'stalemate');
     const practice = await playing('8/p1k4p/8/7K/4q3/4q3/8/8 b - - 0 60', undefined, 1);
-    await practice.getByRole('button', { name: 'Leave' }).click(); await tap(practice, 'Practice'); await tap(practice, 'Play an ending'); await look(practice, 'practice ending');
+    await practice.getByRole('button', { name: 'Leave' }).click(); await tap(practice, 'Practice'); await tap(practice, 'Endings'); await look(practice, 'practice ending');
     const tip = await playing('r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
     await tip.locator('.tip').waitFor(); await look(tip, 'castling tip');
     // The rival has one legal move: to take the pawn in passing.
@@ -343,13 +343,13 @@ const journeys = [
     const page = await newPage();
     await tap(page, 'I know the rules'); assert.deepEqual(await page.locator('.choice').first().locator('strong').allInnerTexts(), ['Easy', 'Challenging', 'Hard']); await look(page, 'set up a game');
     await tap(page, 'Practice'); await look(page, 'practice');
-    await tap(page, "Start today's puzzles"); await page.locator('.sq.mine').first().waitFor(); await look(page, 'puzzle');
+    await tap(page, 'Daily 5'); await page.locator('.sq.mine').first().waitFor(); await look(page, 'puzzle');
     for (let i = 1; i <= 5; i++) { await tap(page, 'Show me'); await page.getByRole('heading', { name: 'Here it is' }).waitFor(); if (i === 1) await look(page, 'puzzle answer'); await tap(page, i < 5 ? 'Next' : 'Finish'); }
     await look(page, 'puzzles done');
     await tap(page, 'Progress'); await look(page, 'progress empty');
     await page.evaluate(() => localStorage.setItem('better-chess/news', '[]')); await page.reload(); await tap(page, 'Progress'); await look(page, 'progress with news');
     await tap(page, /^What's new/); await look(page, 'what is new'); await tap(page, 'Back to progress');
-    await tap(page, 'Bring in a game'); await look(page, 'bring in a game');
+    await tap(page, 'Settings'); await tap(page, 'Bring in a game'); await look(page, 'bring in a game');
     await page.locator('#pgn').fill(PGN); await tap(page, 'Black'); await tap(page, 'Review this game');
     await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 90000 }); await look(page, 'summary');
     await page.getByRole('button', { name: 'Walk through the game' }).click({ timeout: 60000 }); await page.getByText(/^Highlight 1 of/).waitFor(); await look(page, 'walk-through');
@@ -362,7 +362,7 @@ const journeys = [
     const leave = page.locator('header .leave');
     for (let i = 0; i < 4 && await leave.isVisible(); i++) await leave.click();
     await tap(page, 'Practice'); await look(page, 'practice with mistakes');
-    await tap(page, /^Practice \d$/); await tap(page, 'Skip'); await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'practice a mistake');
+    await tap(page, 'Your mistakes'); await tap(page, 'Skip'); await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'practice a mistake');
     await tap(page, 'Explain it'); await page.locator('.line').waitFor(); await look(page, 'explained'); await leave.click();
     await tap(page, 'Progress'); await look(page, 'progress'); await tap(page, 'Settings'); await look(page, 'settings'); await tap(page, 'Back to progress');
     // Won, lost and drawn games, and the graph with one of them picked.

@@ -13,6 +13,9 @@ const SHAPES = [
 // Brush strokes for the comic look: shadow on the white pieces, shine on the black ones.
 const STROKES = ['', 'M58 31q5 7 1 14M60 70l5 6M62 84h8', 'M64 40q5 12 1 26M58 84h12', 'M60 32q6 10 1 20M62 84h8', 'M60 34h7M59 50l2 22M62 84h8', 'M66 58l-4 14M62 84h8', 'M70 48q3 9-4 18M62 84h8'];
 
+// One piece as part of a bigger picture. `color` is 'w' or 'b'.
+export const pieceShape = (type, color, place = '') => `<g class="${color}" transform="${place}">${SHAPES[type]}</g>`;
+
 // The halo and the strokes only show in looks that use them.
 export const pieceSvg = (piece) =>
   `<svg class="pc ${piece >> 3 ? 'b' : 'w'}" viewBox="0 0 100 100" aria-hidden="true"><g class="halo">${SHAPES[piece & 7]}</g>${SHAPES[piece & 7]}<path class="stroke" d="${STROKES[piece & 7]}"/></svg>`;

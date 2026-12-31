@@ -117,7 +117,7 @@ async function playAndReview(page, label) {
   await page.getByRole('button', { name: 'Leave' }).click(); await tap(page, 'Resign'); await tap(page, 'Resign and go over it');
   await page.getByRole('button', { name: 'Walk through the game' }).waitFor({ timeout: 25000 });
 
-  await goToTab(page, 'Progress'); await tap(page, 'Bring in a game');
+  await goToTab(page, 'Progress'); await tap(page, 'Settings'); await tap(page, 'Bring in a game');
   await page.locator('#pgn').fill(PGN);
   await tap(page, 'Black'); await tap(page, 'Review this game');
   const started = Date.now();
@@ -279,14 +279,14 @@ async function checkStalemate(page, checkFit) {
   await tap(page, 'Go over the game'); await tap(page, 'Walk through the game');
   await page.getByRole('heading', { name: 'Stalemate threw the win away' }).waitFor({ timeout: 20000 }); await shot(page, 'phone-stalemate-review');
   // It waits under Practice, to be won this time.
-  await goToTab(page, 'Practice'); await page.getByText('One of your games ended in stalemate.').waitFor(); await shot(page, 'phone-practice');
+  await goToTab(page, 'Practice'); await page.getByText('From your own game').waitFor(); await shot(page, 'phone-practice');
   // Silent means silent.
   await coachMoment(page, 'off', fen, 'e4', 'f4', { side: 1 });
   await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor({ timeout: 3000 });
   // Practice: a stalemate can be taken back, and a checkmate leads to the next ending.
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.endings = 1; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {}; });
-  await page.reload(); await tap(page, 'Practice'); await page.getByText('Next: king on the edge.').waitFor();
-  await tap(page, 'Play an ending'); await shot(page, 'phone-ending');
+  await page.reload(); await tap(page, 'Practice'); await page.getByText(/^1 of \d won/).waitFor();
+  await tap(page, 'Endings'); await shot(page, 'phone-ending');
   await move(page, 'e4', 'f4'); await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await tap(page, 'Take it back');
   await move(page, 'e3', 'c5'); await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
   await move(page, 'e4', 'g6'); await page.getByRole('heading', { name: 'You finished it' }).waitFor({ timeout: 20000 }); await tap(page, 'Next ending');
@@ -345,7 +345,7 @@ async function checkOtherCheckmate(page) {
   }, fen);
   await page.reload();
   await goToTab(page, 'Practice');
-  await page.getByText("You're all caught up").waitFor();
+  await page.getByText('None waiting').waitFor();
   await goToTab(page, 'Progress');
   await page.locator('.games button').first().click();
   await tap(page, 'Walk through the game');
@@ -372,7 +372,7 @@ async function checkLooks(page) {
 async function checkDaily(page) {
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); });
   await page.reload();
-  await goToTab(page, 'Practice'); await tap(page, "Start today's puzzles");
+  await goToTab(page, 'Practice'); await tap(page, 'Daily 5');
   await page.getByRole('heading', { name: 'One piece is free. Take it.' }).waitFor();
   await checkPhoneFit(page, 'puzzle', '.panel h2');
   // A wrong move gets a reason and another try.
@@ -403,7 +403,7 @@ async function checkLeadUp(page) {
     localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
   });
   await page.reload();
-  await goToTab(page, 'Practice'); await page.locator('.panel').getByRole('button', { name: 'Practice 1' }).click();
+  await goToTab(page, 'Practice'); await page.locator('.panel').getByRole('button', { name: 'Your mistakes' }).click();
   await page.getByRole('heading', { name: 'What happened before' }).waitFor();
   await checkPhoneFit(page, 'lead-up', '.panel h2');
   await page.getByText('You played bishop to c4.').waitFor();
@@ -510,7 +510,7 @@ async function installedApp() {
   await page.goto(url);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await goToTab(page, 'Progress');
-  await page.getByText('Ready for offline').waitFor();
+  await tap(page, 'Settings'); await page.getByText('Ready for offline').waitFor();
   await page.close();
 
   server.closeAllConnections();
@@ -526,7 +526,7 @@ async function installedApp() {
   assert.ok(await later.locator('.games li').count() >= 2, 'games are still there after a restart');
   await shot(later, 'phone-5-progress');
   await goToTab(later, 'Practice');
-  await later.locator('.panel').getByRole('button', { name: /Practice/ }).first().waitFor();
+  await later.locator('.panel').getByRole('button', { name: /mistakes/ }).waitFor();
   assert.ok(requests.every((r) => r.startsWith(url)), `asked for something outside the app: ${requests}`);
   assert.deepEqual(problems, []);
   await context.close();
@@ -582,7 +582,7 @@ async function oneFile() {
   await page.reload();
   await goToTab(page, 'Progress');
   assert.equal(await page.locator('.games li').count(), 0);
-  await tap(page, 'Restore a backup');
+  await tap(page, 'Settings'); await tap(page, 'Restore a backup');
   await page.locator('#restore').setInputFiles(saved);
   await page.locator('.games li').first().waitFor();
   assert.equal(await page.locator('.games li').count(), games);

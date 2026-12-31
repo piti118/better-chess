@@ -20,7 +20,7 @@ const tap = (name) => page.getByRole('button', { name }).first().click(), saved 
 
 await page.goto(url); await tap('I know the rules');
 await tap('Progress'); await becomes(false);
-await tap('Bring in a game'); await page.locator('#pgn').fill(pgn);
+await tap('Settings'); await tap('Bring in a game'); await page.locator('#pgn').fill(pgn);
 const began = Date.now();
 await tap('Review this game'); await becomes(true);
 await page.waitForFunction(() => { const { looks } = JSON.parse(localStorage.getItem('better-chess')).games[0] ?? {}; return looks && Object.keys(looks.quick).length > 15; });

@@ -24,7 +24,7 @@ const look = () => page.evaluate(async () => {
     extras: document.querySelectorAll('.taken, .scene, .streaks, .arrow, .stamp:not([hidden])').length };
 });
 
-await page.goto(APP); await tap('I know the rules'); await tap('Progress'); await tap('Bring in a game');
+await page.goto(APP); await tap('I know the rules'); await tap('Progress'); await tap('Settings'); await tap('Bring in a game');
 await page.locator('#pgn').fill(PGN); await tap('Black'); await tap('Review this game'); await tap('Walk through the game');
 await tap('Skip ahead'); await page.getByText(/^Highlight 1 of/).waitFor();
 const last = Number(await page.locator('#ply').getAttribute('max'));

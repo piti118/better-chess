@@ -95,7 +95,7 @@ assert.deepEqual(await read(app), [620, ['a', 'b']]);
 
 // An app that has games of its own asks first, and keeping them is the main answer.
 const busy = await visit('app', { isInstalled: true, saved: played(300, 'mine') }); await title(busy, 'Play a game');
-await tap(busy, 'Progress'); await tap(busy, 'Bring my games'); await put(busy, copy); await tap(busy, 'Paste my games');
+await tap(busy, 'Progress'); await tap(busy, 'Settings'); await tap(busy, 'Bring my games'); await put(busy, copy); await tap(busy, 'Paste my games');
 await title(busy, 'Replace what is here?'); await busy.waitForTimeout(400); await shot(busy, 'app-replace'); assert.deepEqual(await read(busy), [300, ['mine']]);
 await tap(busy, 'Keep what is here'); assert.deepEqual(await read(busy), [300, ['mine']]);
 await tap(busy, 'Paste my games'); await busy.waitForTimeout(400); await tap(busy, 'Replace it'); await title(busy, 'Your progress'); assert.deepEqual(await read(busy), [620, ['a', 'b']]);

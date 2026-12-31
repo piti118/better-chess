@@ -5,7 +5,7 @@
   --paper:light-dark(#fff,#f3f1ea);--pen:#121212;--pen-soft:#4a4a4a;--blood:#d8220f;--blush:#ffd3ca;--pop:var(--blood);--star:polygon(50% 0,59% 20%,78% 6%,77% 28%,99% 27%,85% 46%,100% 62%,79% 66%,83% 90%,63% 79%,50% 100%,40% 79%,18% 92%,22% 68%,0 65%,16% 48%,1% 28%,24% 29%,21% 7%,41% 20%);
   --sky:light-dark(#fcfcfa,#121212);--card:var(--paper);--ink:light-dark(#121212,#f3f1ea);--soft:light-dark(#4a4a4a,#c9c6bd);--line:light-dark(#121212,#f3f1ea);--key:light-dark(#121212,#f3f1ea);--on-key:light-dark(#fff,#121212);--key-edge:var(--key);
   --light:var(--paper);--dark:light-dark(#c4c2bb,#b3b0a7);--last-light:#ffd3ca;--last-dark:#f3ab9d;
-  --field:var(--sky);--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--chosen:var(--tag);--on-chosen:var(--on-tag);--praise:var(--pen);--on-praise:#fff;
+  --field:var(--sky);--page:light-dark(#dedcd5,#2a2a28);--dots:light-dark(#c6c4bc,#3d3d3a);--tile-0:var(--stone);--tile-1:#fff;--tile-2:var(--blush);--tile-3:#fff;--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--chosen:var(--tag);--on-chosen:var(--on-tag);--praise:var(--pen);--on-praise:#fff;
   --coat:#fff;--face:#fff;--cheek:#dcdad3;--mane:var(--pen);--scarf:var(--blood);--base:#fff;--tone:url(#tone);--glint:var(--blood);--rival-field:light-dark(#d3d1ca,#3a3936);--cheer:#fff;--strip:#e4e4e0;--good:var(--pen);--mine-bar:#121212;--their-bar:#8a8880;--mine-light:#fff;--their-light:#e4e4e0;
   --ground:var(--paper);--ground-rays:var(--pen);--ground-rays-2:var(--pen);--word:var(--blood);--burst:#fff;
   --stone:#cfcdc6;--stone-shade:#aaa8a1;--stone-top:#4a4945;--cape:var(--blood);--aura:var(--blush);
@@ -16,7 +16,24 @@
   h1{font-size:19px;transform:skewX(-8deg);text-transform:uppercase}
   /* Everything drawn on paper uses the pen, also at night. */
   :is(.panel,.says,.why,.note,.line,.sheet,.tally-note,.promo){--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen);color:var(--pen)}
-  .focus .panel{--ink:light-dark(var(--pen),#f3f1ea);--soft:light-dark(var(--pen-soft),#c9c6bd);--line:light-dark(var(--pen),#f3f1ea);--key:var(--focus-key,light-dark(var(--pen),#f3f1ea));--on-key:var(--focus-on-key,light-dark(#fff,var(--pen)));--blue:light-dark(var(--pen),#f3f1ea);color:var(--ink)}
+  :where(.plain .panel :is(.box,.btn,.choice button,.games button,.people button,.today,.notice,.guide,.day,.tile,textarea,input)){--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen)}
+  .plain .panel :is(.box,.btn:not(.main),button:not(.btn,[aria-pressed=true],[aria-current]),.today,.notice,.guide,.day,textarea,input){color:var(--pen)}
+  :is(.focus,.plain) .panel{--ink:light-dark(var(--pen),#f3f1ea);--soft:light-dark(var(--pen-soft),#c9c6bd);--line:light-dark(var(--pen),#f3f1ea);--key:var(--focus-key,light-dark(var(--pen),#f3f1ea));--on-key:var(--focus-on-key,light-dark(#fff,var(--pen)));--blue:light-dark(var(--pen),#f3f1ea);color:var(--ink)}
+
+  /* A menu lies on the same color as everything else in the comic, day and night, and never on blank paper. What it says is in
+     balloons, what it lists is on paper panels, and what the player picks is a tile. */
+  .plain .panel{--field:var(--page);--card:var(--page);background:radial-gradient(circle,var(--dots) 1.1px,#0000 1.4px) 0 0/6px 6px var(--page)}
+  .plain .panel :is(.box,.guide,.day){--card:var(--paper);background:var(--paper);border:2.5px solid var(--pen);padding:14px}
+  .plain .panel :is(.box,.day)>h3{justify-self:start;margin:-26px 0 0 -4px;padding:4px 10px 5px;background:var(--chosen);color:var(--on-chosen);border:2.5px solid var(--pen);transform:rotate(-1.5deg) skewX(-5deg)}.plain .panel :is(.box,.day):has(>h3){margin-top:14px}
+  .plain .panel>.says{position:relative;padding:11px 16px 12px}.plain .panel>.says .quiet{color:var(--pen-soft)}
+  .plain .panel :is(.btn:not(.main),.choice [aria-pressed=false],textarea){background:var(--paper)}
+  /* The advice comes from whoever stands on the strip above it. */
+  .plain .says:has(.advice){width:100%;margin-top:4px}.plain .says:has(.advice)::before{content:"";position:absolute;right:64px;top:-19px;width:30px;height:22px;background:var(--pen);clip-path:polygon(100% 0,0 100%,80% 100%)}.plain .says:has(.advice)::after{content:"";position:absolute;right:69px;top:-11px;width:21px;height:17px;background:var(--paper);clip-path:polygon(100% 0,0 100%,80% 100%)}
+  .tile{border:3px solid var(--pen);border-radius:4px 9px 5px 10px;box-shadow:4px 4px 0 var(--pen);background:repeating-conic-gradient(from 3deg at var(--from,50% 40%),color-mix(in srgb,#fff 34%,var(--tile)) 0 4deg,var(--tile) 4deg 15deg) var(--tile);color:var(--pen)}.tile.wide{--from:calc(100% - 84px) 50%}
+  .tile strong{font-family:"Dela Gothic One",sans-serif;font-weight:400;line-height:1.2}.tile-words span{color:var(--pen);font-weight:600}.tile:enabled:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--pen)}
+  .tile.daily{--tile:var(--tile-0)}.tile.endings{--tile:var(--tile-1)}.tile.mistakes{--tile:var(--tile-2)}.tile.lesson{--tile:var(--tile-3)}
+  .tile{.jigsaw,.bandage,.ouch,.drop{stroke:var(--pen)}.jigsaw{fill:var(--paper)}.big{font-family:"Dela Gothic One";font-weight:400;fill:var(--pen)}.ouch{fill:var(--blood)}.square{fill:var(--light)}.square.dark{fill:var(--dark)}.jump{stroke:var(--pen)}}
+  .mini-rival{display:block;width:46px;height:46px;grid-row:1/3}.mini-rival svg{display:block;width:100%;height:100%}.games.played button:has(.mini-rival){grid-template-columns:auto minmax(0,1fr) auto}.games.played .mini-rival~.details{grid-column:2/-1}
 
   /* Drawings run to the edge of the panel, across its padding. */
   .focus .panel{--gutter:8px;background:var(--field)}
@@ -46,7 +63,7 @@
   .shout{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.shout em{font-size:clamp(22px,6.9vw,30px);line-height:1.08;text-transform:uppercase;transform:rotate(-3deg) skewX(-8deg);transform-origin:0 100%;-webkit-text-stroke:7px var(--pen);paint-order:stroke fill;padding:2px 8px 4px 5px;color:var(--cheer)}.shout.bad em{font-size:clamp(30px,10.2vw,44px);color:#ff3b24}
   .line,.line.bad{border:2.5px solid var(--pen);border-radius:0;background:var(--paper)}.line.bad{background:var(--blush)}.line li [aria-current]{background:var(--pen);color:#fff}
   :is(.notice,.today){background:var(--blush);border:2.5px solid var(--pen);border-radius:0;color:var(--pen)}
-  :is(.standing,.habit){border-top-width:3px}
+  :is(.standing,.box){border-top-width:3px}
   .checklist li{border-left-color:var(--blood)}.checklist .free{border-left-color:var(--pen)}
 
   /* Buttons: a printed box with its tone slipped out of place */
@@ -131,11 +148,10 @@
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
   :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{outline:0;border-top:3px solid var(--pen)}.focus .panel{border:0}nav{border-top-width:3px}}
   @media(max-height:650px){:root[data-look=comic] .banner{margin-top:-10px}}
-  /* A menu is one sheet of paper from edge to edge, down to the tabs. */
+  /* A menu goes from edge to edge, down to the tabs. */
   :root[data-look=comic] .plain main{flex:1;align-items:stretch;margin-inline:calc(-1*max(16px,env(safe-area-inset-left)));padding-bottom:0}
   :root[data-look=comic] #app.plain:not(.focus){padding-bottom:calc(58px + env(safe-area-inset-bottom))}
-  /* The menu is a sheet of paper here. On wider screens it lies on the page, which is dark at night. */
-  :root[data-look=comic] nav{--ink:var(--pen);--soft:var(--pen-soft);--line:var(--pen);--key:var(--focus-key,var(--pen));--on-key:var(--focus-on-key,#fff);--blue:var(--pen);color:var(--pen)}
+  :root[data-look=comic] nav{background:var(--sky)}
 }
 /* The rival's face. Baron Brick is always darker than the coach. */
 :root[data-look=comic]{
