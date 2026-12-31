@@ -190,6 +190,8 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 
 ## Settings
 
+- The level graph (`src/level-chart.js`) has quiet lines at round levels and a dot for each game that counted. A tap or a sideways drag reads one game, in a line that has its room before anyone taps, and a second tap opens it. What isn't known about an old game is left out. The first games are dashed: the app was finding the level, the player wasn't climbing.
+- Won is the good color of the look, lost is red, a draw stays plain, on the dots and as a tag in the list. The word is always there too.
 - Progress is about the player and their games: the level, the games, and keeping them safe. What changes how the app behaves is in **Settings**, one tap from Progress.
 - The order is what people change most first: coach, sound, battle scenes, look. More in a game shows the first three with the same words and controls (`playChoices` in `src/app.js`). Add a new setting there, not in a place of its own.
 - A setting is always a row of choices with the current one marked, never a button whose words change.

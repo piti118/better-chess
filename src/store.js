@@ -36,6 +36,8 @@ function cleanGame(game) {
     opponent: isNumber(game.opponent, 0, MAX_RATING) ? game.opponent : null, title: text(game.title),
     result: [0, 0.5, 1].includes(game.result) ? game.result : null, reason: text(game.reason),
     takebacks: isNumber(game.takebacks, 0, 1000) ? game.takebacks : 0, help: cleanHelp(game.help), isGuided: game.isGuided === true, counted: game.counted === true, isChecked: game.isChecked === true,
+    // The player's level before and after, where this game changed it.
+    level: Array.isArray(game.level) && game.level.length === 2 && game.level.every((x) => isNumber(x, 0, MAX_RATING)) ? game.level : null,
     // Engine results are recomputed rather than trusted when they do not fit the game.
     scores: Array.isArray(game.scores) && game.scores.length === game.moves.length + 1 && game.scores.every(isAnalysis) ? game.scores : null,
     looks: cleanLooks(game.looks, game.moves.length),
@@ -241,4 +243,4 @@ export class Store {
   }
 }
 
-export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, help: [], isGuided: false, counted: false, isChecked: false, scores: null, looks: null, ...fields });
+export const freshGame = (fields) => ({ id: crypto.randomUUID(), date: Date.now(), startFen: START_FEN, moves: [], side: 0, kind: 'play', feel: null, opponent: null, title: '', result: null, reason: '', takebacks: 0, help: [], isGuided: false, counted: false, isChecked: false, level: null, scores: null, looks: null, ...fields });

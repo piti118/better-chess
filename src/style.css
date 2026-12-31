@@ -119,7 +119,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .sign{flex:none;width:17px;height:17px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:700;line-height:1;color:#fff;background:#c93a1b;box-shadow:0 0 0 1.5px var(--card)}.sign.great{background:#0a7a78}.sign.missed{background:#ffd666;color:#14293b;font-size:10px}
 .marks .pin{position:absolute;bottom:0;translate:-50%;width:max(5px,min(16px,var(--room)) - 3px);height:auto;aspect-ratio:1;font-size:10px;box-shadow:0 0 0 1.5px #fff}.marks .pin.missed{font-size:8px}.marks .pin.great{bottom:auto;top:0}
 .moves .sign{margin-left:2px;vertical-align:-2px}.games.highlights{width:100%}.games.highlights button{justify-content:start}.games.highlights strong{white-space:normal;flex:1}.games.highlights span{white-space:nowrap}
-.level svg{display:block;width:100%;height:80px;overflow:visible}.level polyline{fill:none;stroke:var(--blue);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.level span{font-size:17px;font-weight:700;color:var(--ink)}
+.level{display:grid;gap:8px}.level .now{font-size:17px;font-weight:700}
+.badge.won{background:light-dark(#0b62a8,#7cc4f5);color:light-dark(#fff,#14293b)}.badge.lost{background:light-dark(#c93a1b,#ff8463);color:light-dark(#fff,#14293b)}
+/* The level of each game. The numbers stand to the right, where the newest game is, and a finger can land on them as well. */
+.plot{--right:38px;position:relative;height:120px;margin-right:var(--right);cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:light-dark(#e6f3fb,#21465f)}.plot::before{content:"";position:absolute;inset:-8px calc(var(--right)*-1) -8px -8px;z-index:3}
+.plot svg{position:absolute;inset:0;width:100%;height:100%}.plot polyline{fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.plot .finding{stroke-dasharray:1 7}
+.lines span{position:absolute;inset-inline:0 calc(var(--right)*-1);height:1px;translate:0 -50%;text-align:right;font-size:12px;line-height:1px;color:var(--ink)}.lines span::before{content:"";position:absolute;inset:0 var(--right) 0 0;background:var(--line)}
+.spot{position:absolute;width:9px;height:9px;translate:-50% -50%;border-radius:50%;background:var(--card);border:1.5px solid var(--ink)}.spot.won{background:light-dark(#0b62a8,#7cc4f5)}.spot.lost{background:light-dark(#c93a1b,#ff8463)}.spot.on{width:17px;height:17px;border-width:3px;z-index:2}
+.plot .at{position:absolute;inset-block:0;width:2px;translate:-50%;background:var(--ink)}
+.plot input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}.plot:has(:focus-visible){outline:3px solid var(--blue);outline-offset:3px}
+/* What is known about the game under the finger. The room is there before anyone taps, so nothing moves. */
+.reading{height:48px;display:grid;align-items:center}.reading button{width:100%;height:100%;display:flex;align-items:center;gap:10px;border:0;border-radius:10px;background:light-dark(#e6f3fb,#21465f);padding:0 12px;font-size:15px;white-space:nowrap}.reading button strong{white-space:pre}.reading button>span:last-child{margin-left:auto;color:var(--soft);font-size:14px}
 .games{list-style:none;display:grid;gap:8px}.games.played button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}.games.played .details{grid-column:1/-1;text-align:left}.games button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;background:light-dark(#e6f3fb,#21465f);border-radius:10px;min-height:44px;padding:8px 12px;text-align:left;align-items:center}.games span{color:var(--soft);font-size:14px;text-align:right}.games strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px;background:transparent;font:14px/1.5 ui-monospace,monospace}
 progress{width:100%;height:12px;accent-color:var(--blue)}
@@ -206,7 +216,7 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
 @media(max-width:400px){.foot .looks:has(.btn:nth-child(3)){gap:4px;.btn{font-size:12.5px;padding-inline:1px!important;gap:3px}.icon{width:13px;height:13px}}}
 /* A low phone has room for one row of the coach's buttons. With four of them, trying the move again gives way. */
 @media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:700px){.foot .looks:has(.btn:nth-child(4)){.btn{font-size:12px;padding-inline:0!important}.extra{display:none}}}
-@media(max-width:350px){.player>span:last-child{display:none}nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
+@media(max-width:350px){.reading .unit{display:none}.player>span:last-child{display:none}nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
 /* The words name the move too, so a narrow header can do without it. Two lines on a button are as tall as the tools beside it. */
 @media(max-width:400px){.where span:not(.long){display:none}.actions .btn{padding-block:4px;font-size:15px;line-height:1.15}}
 /* A phone held sideways: board and text side by side, with as much board as fits. */

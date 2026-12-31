@@ -14,6 +14,7 @@ import { feelingsOf, isQueenLost, isImportantCapture } from './feelings.js';
 import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
+import { levelChart, showsSearch, resultTag, shortDate } from './level-chart.js';
 import { drawYou, isPon, pickFriend } from './friends.js';
 import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
@@ -1078,6 +1079,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     }
     if (game.takebacks) return `${helpWords(game)}, so your level stays the same.`;
     store.data.player = updatePlayer(store.data.player, played);
+    game.level = [before, store.data.player.rating];
     const change = store.data.player.rating - before;
     store.data.helped = moveHelped(store.data.helped, change);
     return change > 5 ? LEVEL_UP : change < -5 ? 'Your next opponent will go a little easier on you.' : 'Your level stays about the same.';
@@ -1513,13 +1515,14 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const { kind, title, result, date, moves, feel, isGuided } = game, count = Math.ceil(moves.length / 2);
     const details = [feel ? FEELS[feel].name : '', `${count} ${count === 1 ? 'move' : 'moves'}`, isGuided ? 'helped' : ''].filter(Boolean).join(', ');
     return h('li', {}, h('button', { type: 'button', onclick: () => openSummary(game, 'progress') },
-      h('strong', {}, kind === 'import' ? title || 'Imported game' : { 1: 'Won', 0: 'Lost', 0.5: 'Draw' }[result] ?? 'Game'),
-      h('span', { class: 'date' }, new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })),
+      h('strong', {}, kind === 'import' ? title || 'Imported game' : result === null ? 'Game' : resultTag(result)),
+      h('span', { class: 'date' }, shortDate(date)),
       h('span', { class: 'details' }, details)));
   }
   function progressScreen() {
     let message = '', isShowingAll = false;
     const { player, games } = store.data;
+    const chart = player?.history.length > 1 ? levelChart({ history: player.history, games, openGame: (game) => openSummary(game, 'progress') }) : null;
     const file = h('input', { type: 'file', id: 'restore', accept: '.json,application/json', class: 'sr', onchange: async () => {
       try {
         const [picked] = file.files;
@@ -1540,9 +1543,9 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       tab: 'progress', plain: true, isYours: true, view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
       panel: () => [
         h('h2', {}, 'Your progress'),
-        player?.history.length > 1 ? levelChart(player.history) : h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
+        chart ?? h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
         // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
-        h('p', { class: 'quiet' }, 'Only games without help count.'),
+        h('p', { class: 'quiet' }, `${chart && showsSearch(player.history) ? 'Dashed: still finding your level. ' : ''}Only games without help count.`),
         h('div', { class: 'row' }, button('Settings', () => open(settingsScreen())), whatsNew.openButton(() => open(progressScreen()))),
         games.length ? h('ul', { class: 'games played' }, (isShowingAll ? games : games.slice(0, FIRST_GAMES)).map(gameRow)) : null,
         games.length > FIRST_GAMES && !isShowingAll ? button(`Show all ${games.length} games`, () => { isShowingAll = true; draw(); }, 'wide') : null,
@@ -1570,12 +1573,6 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         actions(button('Back to progress', () => open(progressScreen()), 'main wide')),
       ],
     };
-  }
-
-  function levelChart(history) {
-    const recent = history.slice(-40), low = Math.min(...recent) - 20, high = Math.max(...recent) + 20;
-    const points = recent.map((r, i) => `${((i / (recent.length - 1)) * 600).toFixed(1)},${(100 - ((r - low) / (high - low)) * 100).toFixed(1)}`).join(' ');
-    return h('div', { class: 'chart level' }, h('span', {}, `Your level: ${recent.at(-1)}`), s('svg', { viewBox: '0 0 600 100', preserveAspectRatio: 'none', role: 'img', 'aria-label': `Level over your last ${recent.length} games, from ${recent[0]} to ${recent.at(-1)}` }, s('polyline', { points })));
   }
 
   offline.isIdle = () => screen?.idle?.() === true;

@@ -71,7 +71,7 @@ function findClipped() {
   }
   // The outline around the control in use, for people who play with a keyboard.
   for (const el of root.querySelectorAll('button, input:not([type=file]), textarea')) {
-    if (el.closest('.board, .timeline') || el.disabled || !el.checkVisibility({ visibilityProperty: true })) continue;
+    if (el.closest('.board, .timeline, .plot') || el.disabled || !el.checkVisibility({ visibilityProperty: true })) continue;
     const offset = parseFloat(getComputedStyle(el).getPropertyValue('--ring-gap')) || 0, out = offset < 0 ? 0 : RING, r = el.getBoundingClientRect();
     check({ left: r.left - out, right: r.right + out, top: r.top - out, bottom: r.bottom + out }, el.parentElement, `The focus ring of "${(el.innerText || el.ariaLabel || el.id).trim().slice(0, 30)}"`);
   }
@@ -365,6 +365,14 @@ const journeys = [
     await tap(page, /^Practice \d$/); await tap(page, 'Skip'); await page.getByRole('heading', { name: 'Find a better move' }).waitFor(); await look(page, 'practice a mistake');
     await tap(page, 'Explain it'); await page.locator('.line').waitFor(); await look(page, 'explained'); await leave.click();
     await tap(page, 'Progress'); await look(page, 'progress'); await tap(page, 'Settings'); await look(page, 'settings'); await tap(page, 'Back to progress');
+    // Won, lost and drawn games, and the graph with one of them picked.
+    await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem('better-chess')), history = [350, 420, 1390, 1380, 1380, 1391, 1370];
+      const games = history.map((after, i) => ({ ...data.games[0], id: `g${i}`, kind: 'play', feel: 'challenging', opponent: 400, counted: true, isGuided: false, takebacks: 0, result: [1, 1, 1, 0, 0.5, 1, 0][i], level: [history[i - 1] ?? 300, after] })).reverse();
+      localStorage.setItem('better-chess', JSON.stringify({ ...data, games, player: { ...data.player, rating: 1370, games: 7, history } }));
+    });
+    await page.reload(); await tap(page, 'Progress'); await look(page, 'progress with games');
+    await page.locator('.plot').click(); await page.locator('.reading button').waitFor(); await look(page, 'one game on the graph');
   },
 ];
 // Two at a time, longest first: more would slow the engine down.

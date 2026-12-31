@@ -38,7 +38,7 @@
 
   /* Words: balloons for the coach, boxes for lists, lettering for the big ones */
   em{color:var(--pop)}:is(.panel:has(.mood-shock),.bad) em{color:var(--blood)}
-  .badge{border-radius:0;border:2px solid var(--pen);background:#fff;color:var(--pen);font-weight:700;transform:rotate(-1.5deg)}.badge:is(.mistake,.blunder){background:var(--blood);color:#fff}.badge:is(.great,.brilliant,.best){background:var(--praise);color:var(--on-praise)}
+  .badge{border-radius:0;border:2px solid var(--pen);background:#fff;color:var(--pen);font-weight:700;transform:rotate(-1.5deg)}.badge:is(.mistake,.blunder,.lost){background:var(--blood);color:#fff}.badge:is(.great,.brilliant,.best,.won){background:var(--praise);color:var(--on-praise)}
   .says{display:grid;gap:6px;width:fit-content;max-width:100%}
   .says,.focus .panel :is(.why,.note){position:relative;background:var(--paper);border:2.5px solid var(--pen);border-radius:26px 30px 24px 32px/28px 24px 32px 26px;padding:11px 16px 12px}
   .focus .panel[data-room~=bare]{padding-top:7px;.why{padding-block:7px 8px}.why:has(+.line){background:none;border:0;padding:0}}
@@ -69,7 +69,7 @@
   nav [aria-current]{border-radius:0;transform:skewX(-8deg)}
   .tally .set{background:var(--paper);color:var(--pen);border-radius:3px}.tally-note{border-radius:0;border-width:2.5px}
   .graph{--mine:var(--mine-bar);--theirs:var(--their-bar);--mine-half:var(--mine-light);--their-half:var(--their-light)}.marks{outline:2px solid var(--pen)}.marks::after{background:var(--pen)}.marks .at{background:#fff;box-shadow:0 0 0 2.5px var(--pen)}.sign{background:var(--blood);box-shadow:0 0 0 2px var(--pen)}.sign.great{background:var(--good)}.sign.missed{background:#fff;color:var(--pen)}.timeline:has(:focus-visible){outline-color:var(--ring)}
-  .chart svg{border-radius:0;background:var(--strip)}.chart polygon{fill:var(--pen)}
+  .plot{background:var(--strip)}.plot polyline{stroke:var(--pen)}.plot .at{background:var(--pen)}.lines{--line:color-mix(in srgb,var(--pen) 22%,#0000)}.spot{background:#fff;border-color:var(--pen)}.spot.won{background:var(--good)}.spot.lost{background:var(--blood)}.reading button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}
 
   /* The coach's face */
   .cast{display:block;position:relative;flex:1 1 0;min-height:0;container-type:size;margin:0 calc(var(--gutter)*-1) -8px;z-index:0}
