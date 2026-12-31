@@ -4,6 +4,7 @@ import { Engine, replay } from './engine.js';
 import { chooseMove } from './opponent.js';
 import { Position } from './chess.js';
 import { unsafeMoves } from './unsafe.js';
+import { judgeLast } from './review.js';
 
 // A normal look at a position, and the longer one before the coach criticises.
 export const REVIEW_NODES = 150000, CARE_NODES = 450000;
@@ -12,7 +13,9 @@ export const REVIEW_NODES = 150000, CARE_NODES = 450000;
 export const STUCK_MS = 20000;
 
 let engine = null;
-export function handleJob({ kind, startFen, moves, skill, nodes }) {
+export function handleJob(request) {
+  const { kind, startFen, moves, skill, nodes } = request;
+  if (kind === 'judge') { const { base, ...judgement } = judgeLast(request); return judgement; } // a board does not travel
   engine ??= new Engine();
   const pos = replay(startFen, moves);
   if (kind === 'play') return chooseMove(engine, pos, skill);
@@ -64,29 +67,47 @@ export class Brain {
     }
   }
 
-  // Urgent jobs (the opponent's move, an answer the player is waiting for) jump the queue.
-  run(request, urgent = false) {
+  // Urgent jobs (the opponent's move, an answer the player is waiting for) jump the queue. Spare ones are only done
+  // while two more workers stay free: one for the opponent, one for the next look.
+  run(request, urgent = false, isSpare = false) {
     return new Promise((resolve, reject) => {
-      const job = { request, resolve, reject };
+      const job = { request, resolve, reject, isSpare };
       if (urgent) this.queue.unshift(job); else this.queue.push(job);
       this.pump();
     });
   }
 
+  // Somebody waits for a spare job after all.
+  hurry(request, urgent = false) {
+    const job = this.queue.find((other) => other.request === request);
+    if (!job?.isSpare) return;
+    job.isSpare = false;
+    if (urgent) { this.queue.splice(this.queue.indexOf(job), 1); this.queue.unshift(job); }
+    this.pump();
+  }
+
+  // The next job for someone who is free, or undefined. `others` is how many more are free.
+  take(others) {
+    const wanted = this.queue.findIndex((job) => !job.isSpare), at = wanted < 0 && others > 1 ? 0 : wanted;
+    return at < 0 ? undefined : this.queue.splice(at, 1)[0];
+  }
+
   pump() {
     if (!this.workers.length) return this.pumpHere();
-    for (const slot of this.workers) {
-      if (slot.job || !this.queue.length) continue;
-      slot.job = this.queue.shift();
-      slot.worker.postMessage(slot.job.request);
-    }
+    const free = this.workers.filter((slot) => !slot.job);
+    free.forEach((slot, i) => {
+      const job = this.take(free.length - i - 1);
+      if (!job) return;
+      slot.job = job;
+      slot.worker.postMessage(job.request);
+    });
   }
 
   pumpHere() {
-    if (this.busy || !this.queue.length) return;
+    if (this.busy || !this.queue.some((job) => !job.isSpare)) return;
     this.busy = true;
     setTimeout(() => {
-      const job = this.queue.shift();
+      const job = this.take(0);
       try { job.resolve(handleJob(job.request)); } catch (error) { job.reject(error); }
       this.busy = false;
       this.pumpHere();

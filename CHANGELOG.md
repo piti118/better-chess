@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2026-12-31
 
+- The review is ready much sooner after a game, and its bar really moves.
 - Mistakes to fix are only big ones you haven't looked at in a review.
 - A quick double tap no longer zooms in.
 - Marks on the board ignore your finger. Tap "Why?" below the board instead.

@@ -9,7 +9,7 @@ import { parsePgn } from '../src/chess.js';
 import { VERDICTS, describeMove, lineResult } from '../src/coach.js';
 import { moveLoss } from '../src/player.js';
 import { isBad, isDrop, isSpecial } from '../src/judge.js';
-import { judgeGame, lookAgain, chanceAfter, pickHighlights } from '../src/review.js';
+import { reviewMoves, chanceAfter, pickHighlights } from '../src/review.js';
 
 const POINTS = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9 }, LOOK_ON = 8;
 const LOSES = /(?:gives away your|^Your) (pawn|knight|bishop|rook|queen) (?:on|was|can)/;
@@ -24,9 +24,8 @@ export async function checkGame(text, options = {}) {
     const { score, pv } = engine.search(pos, { nodes: n });
     return { score, pv: pv.slice(0, 12) };
   };
-  const isWin = tags.Result === (side ? '0-1' : '1-0'), game = { startFen, moves, side, result: isWin ? 1 : 0, reason: tags.Ended, scores: [...moves, null].map((_, ply) => look(ply, nodes)) };
-  await lookAgain(game, async (ply) => look(ply, nodes * 3));
-  const { reviews } = judgeGame(game), highlights = pickHighlights(game, reviews), remarks = [], problems = [];
+  const isWin = tags.Result === (side ? '0-1' : '1-0'), game = { startFen, moves, side, result: isWin ? 1 : 0, reason: tags.Ended };
+  const { scores, reviews } = await reviewMoves(game, { look: async (ply, isLong) => look(ply, isLong ? nodes * 3 : nodes) }), highlights = pickHighlights(Object.assign(game, { scores }), reviews), remarks = [], problems = [];
   const wrong = (tags.Wrong ?? '').split('|').map((x) => x.trim().match(/^(\d+)([wb]) (.+)$/)).filter(Boolean);
   // What really comes of `line` when both sides play on from its first move, with a longer look.
   const outcomeOf = (pos, m) => {

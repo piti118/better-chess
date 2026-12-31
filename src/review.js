@@ -4,6 +4,8 @@ import { Position, START_FEN } from './chess.js';
 import { findOpening } from './openings.js';
 import { moveLoss } from './player.js';
 import { judgeMove, judgeChance, isBad, isSpecial, needsCare } from './judge.js';
+import { replay } from './engine.js';
+import { Workload, JUDGE_COST, MOVE_GUESS } from './workload.js';
 
 const BIG_CHANCE = 10, MAX_BAD = 6, MAX_GREAT = 4; // highlights in one game
 
@@ -12,26 +14,43 @@ export const sansOf = ({ startFen, moves }) => {
   return moves.map((uci) => { const m = pos.findUci(uci), san = pos.san(m); pos.make(m); return san; });
 };
 
+const openingOf = (game) => (game.startFen === START_FEN ? findOpening(sansOf(game)) : { name: null, known: 0 });
+const myPlies = ({ startFen, moves, side }) => { const { turn } = new Position(startFen); return moves.map((_, ply) => ply).filter((ply) => (ply + turn) % 2 === side); };
+
+// Judges the last of `moves` from what the engine saw before and after it.
+export function judgeLast({ startFen, moves, before, after, inBook }) {
+  const pos = replay(startFen, moves.slice(0, -1));
+  return judgeMove(pos, pos.findUci(moves.at(-1)), before, after, { inBook });
+}
+
 // Returns { reviews, opening }. `reviews` has a judgement at every ply where the player moved.
 export function judgeGame(game) {
-  const opening = game.startFen === START_FEN ? findOpening(sansOf(game)) : { name: null, known: 0 };
-  const pos = new Position(game.startFen), reviews = [];
-  game.moves.forEach((uci, ply) => {
-    const m = pos.findUci(uci);
-    if (pos.turn === game.side) reviews[ply] = judgeMove(pos, m, game.scores[ply], game.scores[ply + 1], { inBook: ply < opening.known });
-    pos.make(m);
-  });
+  const opening = openingOf(game), { startFen, moves, scores } = game, reviews = [];
+  for (const ply of myPlies(game)) reviews[ply] = judgeLast({ startFen, moves: moves.slice(0, ply + 1), before: scores[ply], after: scores[ply + 1], inBook: ply < opening.known });
   return { reviews, opening: opening.name };
 }
 
-// A second, longer look around every move that seems to cost something. A new score can change how the move next to it
-// looks, so it goes on until every one of those has had it too. `look(ply)` returns the engine's longer view.
-export async function lookAgain(game, look) {
-  for (const looked = new Set(); ;) {
-    const plies = [...new Set(judgeGame(game).reviews.flatMap((review, ply) => (needsCare(review) ? [ply, ply + 1] : [])))].filter((i) => !looked.has(i));
-    if (!plies.length) return;
-    await Promise.all(plies.map(async (i) => { looked.add(i); game.scores[i] = await look(i); }));
-  }
+// Judges the move at `ply`, and once more after a second, longer look if it seems to cost something. Nothing about
+// other moves matters here. `look(ply, isLong)` returns the engine's view before the move at `ply`, `judge(request)`
+// does what judgeLast does, and `onFirst()` is called after the first judgement.
+export async function settleMove(game, ply, { look, judge = judgeLast, onFirst = () => {} }) {
+  const { startFen } = game, moves = game.moves.slice(0, ply + 1), inBook = ply < openingOf(game).known, views = (isLong) => Promise.all([look(ply, isLong), look(ply + 1, isLong)]);
+  const opinion = async ([before, after]) => ({ before, after, review: await judge({ startFen, moves, before, after, inBook }) });
+  const first = await opinion(await views(false)), isDoubtful = !game.isChecked && needsCare(first.review), again = isDoubtful ? views(true) : null;
+  onFirst();
+  return again ? opinion(await again) : first;
+}
+
+// Goes over a whole game: a look at every position, and a judgement of every move of the player. Every move goes its
+// own way, so nothing waits for the slowest one. `load` hears about the work. Returns { scores, reviews, opening }.
+export async function reviewMoves(game, { look, judge, load = new Workload() }) {
+  const quick = [...game.moves, null].map((_, ply) => look(ply, false)), reviews = [], settled = [];
+  await Promise.all(myPlies(game).map(async (ply) => {
+    const isOver = load.add(MOVE_GUESS), { before, after, review } = await settleMove(game, ply, { judge, look: (at, isLong) => (isLong ? look(at, true) : quick[at]), onFirst: () => isOver(JUDGE_COST) });
+    reviews[ply] = review; settled[ply] = before; settled[ply + 1] = after;
+  }));
+  const scores = (await Promise.all(quick)).map((view, ply) => settled[ply] ?? view);
+  return { scores, reviews, opening: openingOf(game).name };
 }
 
 // How much the move at `ply` cost the side that played it.
