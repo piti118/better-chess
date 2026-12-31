@@ -23,6 +23,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/players.js   # two people on one phone keep their progress apart, and deleting and backups do only what they say
     node tests/e2e/install.js   # every phone gets the install steps that fit it, and games move into the installed app
     node tests/e2e/awake.js     # the screen stays on while it should, and a review that was cut short carries on
+    node tests/e2e/mistakes.js  # only real mistakes are to fix, and one that was looked at in the review leaves the list
     node tests/e2e/gamelog.js   # a game can be copied with what the coach said, and reads back the same
     node tools/check-game.js tests/games/some-game.pgn  # what the coach says about a copied game, and which claims don't hold
     node tests/e2e/news.js      # the list of what is new, and the dot that goes away once it was seen
@@ -55,6 +56,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/app.js`, `src/board.js`, `src/line.js` | Screens |
 | `src/graph.js` | The graph of who was ahead, and the way through the game |
 | `src/mate.js` | Exact answers from the legal moves: is it stalemate, is there a checkmate in one or two |
+| `src/mistakes.js` | Which of the player's own mistakes are worth practicing, and where the ones saved by older versions go |
 | `src/endings.js` | Won endings to practice, and which one is next |
 | `src/rules.js` | Why a move is not allowed: castling, checks and pins |
 | `src/captured.js` | The pieces each side has taken, and the lead |

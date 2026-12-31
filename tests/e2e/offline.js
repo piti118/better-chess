@@ -121,11 +121,11 @@ async function playAndReview(page, label) {
   await page.locator('#pgn').fill(PGN);
   await tap(page, 'Black'); await tap(page, 'Review this game');
   const started = Date.now();
-  await page.getByRole('button', { name: 'Practice just the 3 mistakes' }).waitFor({ timeout: 60000 });
+  await page.getByRole('button', { name: 'Practice just the 2 mistakes' }).waitFor({ timeout: 60000 });
   console.log(`${label}: a 14-move game was reviewed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   assert.equal(await page.locator('h2 b').count(), 0, 'names from a game are shown as plain text');
   await shot(page, `${label}-3-summary`);
-  await tap(page, 'Practice just the 3 mistakes');
+  await tap(page, 'Practice just the 2 mistakes');
   // The moves before the mistake are played back first.
   await page.getByRole('heading', { name: 'What happened before' }).waitFor();
   await page.locator('.panel').getByText(/^(You|They) played /).waitFor();
@@ -339,13 +339,13 @@ async function checkOtherCheckmate(page) {
   const fen = '2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1';
   await page.evaluate((f) => {
     const d = JSON.parse(localStorage.getItem('better-chess'));
-    d.current = null; d.cards = [{ fen: f, move: 'g6g8', tag: 'missedmate', kind: 'own', step: 0, due: 0 }];
+    d.current = null; d.cards = [{ fen: f, move: 'g6g8', tag: 'missedmate', kind: 'own', step: 0, due: 0, place: 'open' }];
     d.games = [{ id: 'mate', date: 1, startFen: f, moves: ['g6g8'], side: 0, kind: 'play', feel: 'easy', opponent: 300, title: '', result: 1, reason: 'checkmate', takebacks: 0, counted: true, scores: null }];
     localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
   }, fen);
   await page.reload();
   await goToTab(page, 'Practice');
-  await page.getByText('No mistakes yet').waitFor();
+  await page.getByText("You're all caught up").waitFor();
   await goToTab(page, 'Progress');
   await page.locator('.games button').first().click();
   await tap(page, 'Walk through the game');
@@ -399,7 +399,7 @@ async function checkLeadUp(page) {
     const d = JSON.parse(localStorage.getItem('better-chess')), moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'd2d3', 'f8c5', 'f3e5', 'c6e5'];
     d.current = null; d.daily.day = '';
     d.games = [{ id: 'lead', date: 1, startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves, side: 0, kind: 'play', feel: 'easy', opponent: 300, title: '', result: 0, reason: 'you resigned', takebacks: 0, counted: true, scores: null }];
-    d.cards = [{ fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5', move: 'f3e5', tag: 'badtrade', kind: 'own', step: 0, due: 0 }];
+    d.cards = [{ fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5', move: 'f3e5', tag: 'badtrade', kind: 'own', step: 0, due: 0, place: 'open' }];
     localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {};
   });
   await page.reload();
@@ -559,8 +559,6 @@ async function oneFile() {
   const best = await page.locator('.hint').innerText();
   assert.match(best, /^The move is /);
   await page.locator('.sq.mark').first().waitFor();
-  await tap(page, 'Explain it'); await tap(page, 'Next mistake');
-  await page.getByRole('heading', { name: 'Find a better move' }).waitFor();
   await square(page, 'd8').click(); await square(page, 'c7').click(); // the queen blunder, again
   await page.getByRole('button', { name: 'Try again' }).waitFor();
   assert.match(await page.locator('.why').innerText(), /queen/);

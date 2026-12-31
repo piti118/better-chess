@@ -19,7 +19,8 @@ function wasStalemate({ fen, move }) {
 
 // What to practice next: { fen, name, tip, card? }. `card` is a stalemate of the player's own.
 export function nextEnding(store, now = Date.now()) {
-  const card = store.dueCards(now).find(wasStalemate);
+  // Reading about a stalemate is not the same as winning it, so one from the review waits here too.
+  const card = store.ownCards.find((own) => store.isDue(own, now) && wasStalemate(own));
   if (card) return { fen: card.fen, name: 'From your own game', tip: 'This one ended in stalemate. Now win it.', card, side: new Position(card.fen).turn };
   const ending = ENDINGS[store.data.endings % ENDINGS.length];
   return { ...ending, side: new Position(ending.fen).turn };

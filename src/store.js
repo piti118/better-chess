@@ -51,6 +51,10 @@ function cleanLooks(looks, last) {
   return { quick: clean(looks.quick), long: clean(looks.long) };
 }
 
+// Where a mistake of the player's own stands: to practice, or out of the way because it was small, was gone over in a
+// review, or is from long ago. Cards from before there were places have none until src/mistakes.js gives them one.
+const PLACES = ['open', 'small', 'seen', 'old'];
+
 function cleanCard(card) {
   if (!isObject(card) || !isText(card.fen, 100) || !isUciList([card.move])) return null;
   const kind = ['mate', 'free'].includes(card.kind) ? card.kind : 'own';
@@ -61,7 +65,7 @@ function cleanCard(card) {
     // Early releases could save a checkmate as a mistake.
     if (kind === 'own' && pos.outcome()?.reason === 'checkmate') return null;
   } catch { return null; }
-  return { fen: card.fen, move: card.move, tag: isText(card.tag, 20) ? card.tag : 'line', kind, step: isNumber(card.step, 0, INTERVALS.length) ? card.step : 0, due: isNumber(card.due, 0, 1e14) ? card.due : 0 };
+  return { fen: card.fen, move: card.move, tag: isText(card.tag, 20) ? card.tag : 'line', kind, step: isNumber(card.step, 0, INTERVALS.length) ? card.step : 0, due: isNumber(card.due, 0, 1e14) ? card.due : 0, ...(kind === 'own' && { place: PLACES.includes(card.place) ? card.place : '' }) };
 }
 
 // Accepts saved data or a backup file. Keeps what is valid and drops the rest.
@@ -210,15 +214,23 @@ export class Store {
   // `kind` is 'own' for the player's own mistakes, which are due at once. A missed puzzle ('mate' or 'free',
   // with the right move) waits a day.
   addCard(fen, move, tag, kind = 'own', now = Date.now()) {
-    if (this.data.cards.some((c) => c.fen === fen)) return;
-    this.data.cards.unshift({ fen, move, tag, kind, step: 0, due: kind === 'own' ? now : now + DAY });
+    const same = this.data.cards.find((c) => c.fen === fen);
+    if (same && (kind !== 'own' || same.kind !== 'own' || same.place === 'open')) return;
+    if (same) this.data.cards = this.data.cards.filter((c) => c !== same); // it happened again, so it is worth another look
+    this.data.cards.unshift({ fen, move, tag, kind, step: 0, due: kind === 'own' ? now : now + DAY, ...(kind === 'own' && { place: 'open' }) });
+  }
+  // The player has gone over this mistake with the coach, so it doesn't have to wait for them any more.
+  markSeen(fen, move) {
+    const card = this.openCards.find((c) => c.fen === fen && c.move === move);
+    if (card) { card.place = 'seen'; this.save(); }
   }
 
   removeCard(card) { this.data.cards = this.data.cards.filter((c) => c !== card); this.save(); }
 
   get ownCards() { return this.data.cards.filter((c) => c.kind === 'own'); }
   isDue(card, now) { return card.step < INTERVALS.length && card.due <= now; }
-  dueCards(now = Date.now()) { return this.ownCards.filter((c) => this.isDue(c, now)); }
+  get openCards() { return this.ownCards.filter((c) => c.place === 'open'); }
+  dueCards(now = Date.now()) { return this.openCards.filter((c) => this.isDue(c, now)); }
   duePuzzles(now = Date.now()) { return this.data.cards.filter((c) => c.kind !== 'own' && this.isDue(c, now)); }
 
   // Solving a card on the first try moves it on; anything else brings it back tomorrow.

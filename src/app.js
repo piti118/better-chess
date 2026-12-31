@@ -19,6 +19,7 @@ import { Brain, CARE_NODES } from './brain.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeWithCare, judgeChance, judgeStanding, judgeCount, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
+import { isRealMistake, sortOldCards } from './mistakes.js';
 import { Awake } from './awake.js';
 import { judgeGame, lookAgain, pickHighlights, chanceAfter, sansOf } from './review.js';
 import { writeGameLog } from './gamelog.js';
@@ -221,8 +222,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
 
   function draw(from = screen) {
     if (from !== screen) return;
-    const due = store.dueCards().length;
-    nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'fix' && due ? h('span', { class: 'count', 'aria-label': `${due} ready` }, String(due)) : null, id === 'progress' ? whatsNew.sign() : null)));
+    nav.replaceChildren(...TABS.map(([id, label, go]) => h('button', { type: 'button', 'aria-current': screen.tab === id ? 'page' : null, onclick: go }, label, id === 'progress' ? whatsNew.sign() : null)));
     root.classList.toggle('plain', Boolean(screen.plain)); root.classList.toggle('focus', Boolean(screen.leave)); root.classList.toggle('asking', Boolean(screen.isAsking));
     showPlayer();
     showLeave(screen); where.replaceChildren(...[screen.where?.() ?? ''].flat());
@@ -384,11 +384,11 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return result;
   }
 
-  // The biggest mistakes that come with a reason a beginner can use, in the order they were played.
+  // The biggest mistakes that come with a reason a beginner can use, in the order they were played. Small slips are only in the review.
   function momentsOf(game) {
     const bad = [];
     reviewsOf(game).reviews.forEach((review, ply) => {
-      if (isBad(review)) bad.push({ ply, review });
+      if (isRealMistake(review)) bad.push({ ply, review });
     });
     return bad.sort((a, b) => b.review.loss - a.review.loss).slice(0, BIG_MISTAKES).sort((a, b) => a.ply - b.ply)
       .map(({ ply, review }) => ({ startFen: game.startFen, moves: game.moves.slice(0, ply), played: game.moves[ply], tag: review.why.tag, number: Math.floor(ply / 2) + 1 }));
@@ -1013,7 +1013,9 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   const countLater = (game) => reviewGame(game).catch((error) => console.error(error));
   // It stops when somebody else plays, so a game never counts for the wrong person.
   async function countLeftovers() {
+    await new Promise((done) => setTimeout(done)); // the first screen comes first
     const { data } = store;
+    if (sortOldCards(data)) { store.save(); if (screen.plain) draw(); }
     for (const game of data.games.filter((g) => g.kind === 'play' && g.result !== null && !g.counted)) { if (store.data !== data) return; await countLater(game); }
   }
 
@@ -1285,6 +1287,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         const base = replay(game.startFen, game.moves.slice(0, ply)), m = base.findUci(game.moves[ply]), review = reviews[ply];
         const after = base.clone(); after.make(m);
         const words = review ? yourMove(base, m, review) : theirMove(base, m, after);
+        if (isBad(review)) store.markSeen(base.fen(), game.moves[ply]);
         return [
           track.show(ply),
           words,
@@ -1421,7 +1424,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return { startFen: fen, moves: [], played: move, tag };
   }
   function mistakesScreen() {
-    const cards = store.ownCards, due = store.dueCards(), learned = cards.filter((c) => c.step >= 4).length, tag = commonTag(cards), { days } = store.data.daily;
+    const cards = store.openCards, due = store.dueCards(), tag = commonTag(store.ownCards.filter(({ place }) => place !== 'small')), { days } = store.data.daily;
     const practice = (list) => () => open(trainScreen(list.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done', leaveTo: 'Practice' }));
     return {
       tab: 'fix', plain: true, idle: () => true,
@@ -1432,10 +1435,9 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         button(isDailyDone(store) ? `Do ${DAILY_SIZE} more` : "Start today's puzzles", startDaily, isDailyDone(store) ? 'wide' : 'main wide'),
         days ? h('p', { class: 'quiet' }, `${days} ${days === 1 ? 'day' : 'days'} so far.`) : null,
         endingBox(),
-        h('section', { class: 'habit' }, h('h3', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : cards.length ? 'No mistakes to fix today' : 'No mistakes yet'),
-          h('p', {}, due.length ? 'From your own games.' : cards.length ? 'Fixed ones come back in a few days.' : 'Mistakes from your games are collected here.'),
-          cards.length ? button(due.length ? `Practice ${Math.min(PRACTICE_SIZE, due.length)}` : 'Practice anyway', practice(due.length ? due : cards)) : button('Bring in a game', () => open(importScreen('fix'))),
-          cards.length ? h('p', { class: 'quiet' }, `${cards.length} collected, ${learned} learned.`) : null),
+        h('section', { class: 'habit' }, h('h3', {}, due.length ? `${due.length} ${due.length === 1 ? 'mistake' : 'mistakes'} to fix` : store.data.games.length ? "You're all caught up" : 'Nothing to fix'),
+          h('p', {}, due.length ? "Big ones you haven't looked at yet." : cards.length ? 'Fixed ones come back in a few days.' : "Big mistakes you don't look at after a game wait here."),
+          cards.length ? button(due.length ? `Practice ${Math.min(PRACTICE_SIZE, due.length)}` : 'Practice anyway', practice(due.length ? due : cards)) : store.data.games.length ? null : button('Bring in a game', () => open(importScreen('fix')))),
         h('section', { class: 'habit' }, h('h3', {}, 'How the pieces move'), button(lessons.isStarted() ? 'Carry on' : 'Open the lesson', () => lessons.openList(() => open(mistakesScreen())))),
         tag ? h('section', { class: 'habit' }, h('h3', {}, `Most common: ${HABITS[tag][0].toLowerCase()}`), h('p', {}, HABITS[tag][1])) : null,
       ],

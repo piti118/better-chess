@@ -38,7 +38,6 @@
 
   /* Words: balloons for the coach, boxes for lists, lettering for the big ones */
   em{color:var(--pop)}:is(.panel:has(.mood-shock),.bad) em{color:var(--blood)}
-  .count{color:#fff}
   .badge{border-radius:0;border:2px solid var(--pen);background:#fff;color:var(--pen);font-weight:700;transform:rotate(-1.5deg)}.badge:is(.mistake,.blunder){background:var(--blood);color:#fff}.badge:is(.great,.brilliant,.best){background:var(--praise);color:var(--on-praise)}
   .says{display:grid;gap:6px;width:fit-content;max-width:100%}
   .says,.focus .panel :is(.why,.note){position:relative;background:var(--paper);border:2.5px solid var(--pen);border-radius:26px 30px 24px 32px/28px 24px 32px 26px;padding:11px 16px 12px}
