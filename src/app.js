@@ -1534,12 +1534,19 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   }
 
   // ---------- progress ----------
+  // Whoever won is on the picture, so the list can be read by the faces alone. After a draw both are.
+  function winnerPicture({ kind, result, feel }) {
+    if (kind === 'import' || result === null) return null;
+    pickFriend(store.me.face);
+    const rival = (mood) => drawRival(RIVAL_FORMS.includes(feel) ? feel : 'challenging', mood);
+    const picture = h('span', { class: `winner ${result === 0.5 ? 'both' : ''}`, 'aria-hidden': 'true' });
+    picture.innerHTML = result === 1 ? drawYou('win') : result === 0 ? rival('smug') : drawYou('side') + rival('side');
+    return picture;
+  }
   function gameRow(game) {
     const { kind, title, result, date, moves, feel, isGuided } = game, count = Math.ceil(moves.length / 2);
     const details = [feel ? FEELS[feel].name : '', `${count} ${count === 1 ? 'move' : 'moves'}`, isGuided ? 'helped' : ''].filter(Boolean).join(', ');
-    const rival = RIVAL_FORMS.includes(feel) ? h('span', { class: 'mini-rival', 'aria-hidden': 'true' }) : null;
-    if (rival) rival.innerHTML = drawRival(feel, { 1: 'sweat', 0: 'smug' }[result] ?? 'side');
-    return h('li', {}, h('button', { type: 'button', onclick: () => openSummary(game, 'progress') }, rival,
+    return h('li', {}, h('button', { type: 'button', onclick: () => openSummary(game, 'progress') }, winnerPicture(game),
       h('strong', {}, kind === 'import' ? title || 'Imported game' : result === null ? 'Game' : resultTag(result)),
       h('span', { class: 'date' }, shortDate(date)),
       h('span', { class: 'details' }, details)));

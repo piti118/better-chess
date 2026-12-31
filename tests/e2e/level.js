@@ -58,6 +58,10 @@ await Promise.all([
   })(),
   (async () => { const page = await progress({ history: [] }); await page.getByText('Your level: 350').waitFor(); assert.equal(await page.locator('.plot').count(), 0); await shoot(page, 'none'); })(),
   (async () => { const page = await progress({ history: [350] }); await page.getByText('Your level: 350').waitFor(); assert.equal(await page.locator('.plot').count(), 0); await shoot(page, 'one'); })(),
+  (async () => { // The picture beside a game is of who won: the player, the rival, or both after a draw.
+    const page = await progress({ history: [350, 420, 380, 380] });
+    assert.deepEqual(await page.locator('.games.played li').evaluateAll((all) => all.map((el) => [el.querySelector('strong').innerText, ...[...el.querySelectorAll('.winner svg')].map((x) => (x.matches('.rival-face') ? 'rival' : 'you'))].join(' '))), ['Draw you rival', 'Lost rival', 'Won you', 'Won you']);
+  })(),
   (async () => { const page = await progress({ history: [350, 420] }); await page.touchscreen.tap(...await spot(page, 1)); assert.match(await reading(page), /^Won Level 420, up 70/); await shoot(page, 'two'); })(),
   (async () => {
     const history = Array.from({ length: 200 }, (_, i) => Math.round(1580 + Math.sin(i / 6) * 60)), page = await progress({ history, width: 320, height: 568 });
