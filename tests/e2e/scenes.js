@@ -42,8 +42,8 @@ await Promise.all([
   ]),
   // The rival castles or takes the queen: what the coach said about the player's move stays.
   ...[[CASTLES, 'a2', 'a3', 'e8c8'], [LOOSE_QUEEN, 'a2', 'a3', 'f6g4']].map(([fen, from, to, theirs]) => async () => {
-    const { page, note, stamp, play } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
-    await play(from, to); await stamp.click(); await note.waitFor();
+    const { page, note, why, play } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, from + to, theirs) });
+    await play(from, to); await why.click(); await note.waitFor();
     const headOf = async () => (await note.innerText()).split('\n')[0], words = await headOf();
     await page.locator('.scene').waitFor();
     assert.equal(await headOf(), words, 'the scene leaves the remark alone');

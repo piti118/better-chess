@@ -1,10 +1,11 @@
 :root{color-scheme:light dark;--sky:light-dark(#cfe8f7,#0f2434);--card:light-dark(#fff,#183347);--ink:light-dark(#14293b,#eef6fb);--soft:light-dark(#47606f,#a9c3d3);--line:light-dark(#b5d3e6,#2b4d64);--key:light-dark(#14293b,#eef6fb);--on-key:light-dark(#fff,#14293b);--red:light-dark(#c93a1b,#ff8463);--blue:light-dark(#0b62a8,#7cc4f5);--light:light-dark(#e8f0f5,#8299a9);--dark:light-dark(#a9c4d6,#647f92);--last-light:light-dark(#f3e3a8,#c0ad72);--last-dark:light-dark(#dcc67c,#a8955a);--ring:light-dark(#d8401d,#a92a0c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+/* A quick second tap must not zoom. On everything, because Safari starts afresh inside a part that scrolls. Two fingers still zoom. */
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
 html,body{height:100%;margin:0}
 body{background:var(--sky);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif}
 h1,h2,h3,p,ol,ul{margin:0;padding:0}h1{font-size:20px;font-weight:800;letter-spacing:-.01em}h2{font-size:26px;line-height:1.12;font-weight:800;text-wrap:balance}h3{font-size:17px;line-height:1.25}
-button,textarea,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+button,textarea,input{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--blue);outline-offset:var(--ring-gap,2px)}
 .games,.moves{--ring-gap:-3px} /* the moves scroll, which would cut off a ring drawn outside */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -71,7 +72,6 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .badge.blunder,.badge.mistake{background:light-dark(#c93a1b,#ff8463);color:light-dark(#fff,#14293b)}.badge.slip,.badge.missed,.badge.hard{background:#ffd666;color:#14293b}.badge.best{background:light-dark(#0b62a8,#7cc4f5);color:light-dark(#fff,#14293b)}
 .badge.great{background:light-dark(#0b62a8,#7cc4f5);color:light-dark(#fff,#14293b)}.badge.brilliant{background:light-dark(#0a7a78,#5fe0d3);color:light-dark(#fff,#14293b)}
 .stamp{position:absolute;border:0;opacity:1;transform:translate(-50%,-50%);min-width:26px;height:26px;padding:0 4px;border-radius:13px;display:grid;place-items:center;font-size:15px;line-height:1;font-weight:800;color:#fff;background:#0b62a8;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:3}.stamp[hidden]{display:none}
-.stamp:enabled{pointer-events:auto;cursor:pointer}.grid:has(.selected)~.stamp{pointer-events:none}
 .stamp.brilliant{background:#0a7a78}.stamp.good,.stamp.okay,.stamp.book{background:#47606f}.stamp.slip,.stamp.missed,.stamp.hard{background:#ffd666;color:#14293b}.stamp.mistake,.stamp.blunder{background:#c93a1b}
 .note{display:grid;gap:8px}.note .row{flex-wrap:nowrap;justify-content:space-between}.note .looks{flex-wrap:wrap;justify-content:start}
 .why{display:grid;gap:6px}.why h2{font-size:22px}.claim{display:flex;align-items:center;justify-content:space-between;gap:10px}.ask{display:none;flex:none}
@@ -150,6 +150,7 @@ progress{width:100%;height:12px;accent-color:var(--blue)}
 .focus h2{font-size:21px}.focus h2.turn{font-size:19px;font-weight:700}
 .has-more :is(.foot,.actions:not(.foot *))::before{content:"";position:absolute;inset:auto 0 100%;height:22px;background:linear-gradient(#0000,var(--sky));pointer-events:none}
 .read-more{display:none;position:absolute;right:0;bottom:calc(100% + 2px);width:36px;height:30px;border:0;border-radius:15px;background:var(--key);color:var(--on-key);padding:3px 6px}.has-more .read-more{display:block}
+.focus .actions .ask-why{position:absolute;left:0;bottom:calc(100% + 8px)}
 .arrow.check{stroke:#ff5a36;opacity:.75}.arrow.check .head{fill:#ff5a36}
 /* Pieces taken: theirs above, yours below. It squeezes together rather than push the header wider. */
 header{position:relative}.tally{border:0;background:none;min-height:44px;padding:2px 0 2px 8px;margin-left:auto;display:grid;align-content:center;justify-items:end;flex:0 1 auto;color:var(--soft)}.tally[hidden]{display:none}
@@ -185,6 +186,7 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
 .lit{animation:lit .25s ease-out}@keyframes lit{from{filter:brightness(1.9)}}.flying{z-index:6}.grid:has(.flying){overflow:visible}.sliding{z-index:2}
 .staging .panel>*{visibility:hidden}.focus{overflow-x:clip}
 @media(max-width:1000px) and (max-aspect-ratio:1/1){
+  .focus .board{touch-action:none} /* nothing scrolls here, and two quick fingers are two moves */
   html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   #app:not(.focus){padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   header{padding:0 0 2px;gap:10px}h1{font-size:16px}

@@ -14,7 +14,7 @@ export class Board {
     this.selected = -1; this.asked = 0; this.view = null; this.pieces = new Map(); this.flip = null;
     this.grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Chess board' });
     this.arrows = s('svg', { class: 'arrows', viewBox: '0 0 800 800', 'aria-hidden': 'true' });
-    this.stamp = h('button', { type: 'button', class: 'stamp', onclick: () => this.view.stamp?.onOpen?.() });
+    this.stamp = h('span', { class: 'stamp', role: 'img' });
     this.promo = h('div', { class: 'promo', hidden: true, role: 'dialog', 'aria-label': 'Choose a piece' });
     this.labels = h('div', { class: 'labels', 'aria-hidden': 'true' }, Array.from({ length: 16 }, (_, i) => h('span', { class: i < 8 ? 'rank' : 'file', style: `--i:${i % 8}` })));
     this.el = h('div', { class: 'board' }, this.grid, this.labels, this.arrows, this.stamp, this.promo);
@@ -87,7 +87,8 @@ export class Board {
     return this.flip ? [(7 - file) * 100 + 50, rank * 100 + 50] : [file * 100 + 50, (7 - rank) * 100 + 50];
   }
 
-  // The coach's mark on the square a piece moved to, like !! or ??. With `onOpen`, a tap on it asks for the reason.
+  // The coach's mark on the square a piece moved to, like !! or ??. Only a picture: it hangs over the squares around it, so a
+  // tap goes through to the board.
   drawStamp(stamp) {
     this.stamp.hidden = !stamp;
     if (!stamp) { this.stamped = ''; return; }
@@ -95,7 +96,7 @@ export class Board {
     const isFresh = key !== this.stamped && !this.view.isPassing;
     this.stamped = key;
     const [x, y] = this.center(stamp.square);
-    this.stamp.className = `stamp ${stamp.verdict}`; this.stamp.disabled = !stamp.onOpen; this.stamp.ariaLabel = `Explain the mark: ${stamp.label}`;
+    this.stamp.className = `stamp ${stamp.verdict}`; this.stamp.setAttribute('aria-label', `${stamp.label}, ${squareName(stamp.square)}`);
     this.stamp.textContent = STAMPS[stamp.verdict];
     this.stamp.style.left = `${Math.min(x + 40, 750) / 8}%`; this.stamp.style.top = `${Math.max(y - 40, 28) / 8}%`;
     if (!isFresh) return;

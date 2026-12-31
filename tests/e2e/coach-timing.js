@@ -32,8 +32,8 @@ await Promise.all([
   // A reply that gives check says so, and keeps the remark.
   (async () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2';
-    const { page, note, stamp, play, hasReplied } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, 'h2h3', 'd8h4') });
-    await play('h2', 'h3'); await stamp.click(); await note.waitFor(); await hasReplied();
+    const { page, note, why, play, hasReplied } = await game({ fen, coach: 'marks', delays: { play: 2500 }, reply: replyTo(fen, 'h2h3', 'd8h4') });
+    await play('h2', 'h3'); await why.click(); await note.waitFor(); await hasReplied();
     await page.getByRole('heading', { name: 'You are in check' }).waitFor();
     assert.ok(await note.isVisible());
   })(),
@@ -44,15 +44,15 @@ await Promise.all([
     await page.getByRole('button', { name: 'Show me why' }).waitFor(); await page.waitForTimeout(REACTED);
     assert.equal(await moves(), 1, 'no reply before the player has chosen');
   })(),
-  // An ordinary move passes without a word, and its mark brings the reason up and puts it away again.
+  // An ordinary move passes without a word, and "Why?" brings the reason up and "Hide" puts it away again.
   (async () => {
-    const { page, note, stamp, play, hasReplied } = await game({ fen: START, coach: 'marks', reply: replyTo(START, 'e2e4', 'e7e5') });
+    const { page, note, why, play, hasReplied } = await game({ fen: START, coach: 'marks', reply: replyTo(START, 'e2e4', 'e7e5') });
     await play('e2', 'e4'); await hasReplied();
     await page.getByRole('heading', { name: 'Your move' }).waitFor();
     assert.equal(await note.count(), 0);
-    await stamp.click(); await page.locator('.note p').nth(1).waitFor();
+    await why.click(); await page.locator('.note p').nth(1).waitFor(); assert.equal(await why.count(), 0);
     await page.waitForTimeout(REACTED); assert.ok(await note.isVisible());
-    await stamp.click(); assert.equal(await note.count(), 0);
+    await note.getByRole('button', { name: 'Hide' }).click(); assert.equal(await note.count(), 0); assert.ok(await why.isVisible());
   })(),
   // While the teacher talks the player's friend waits behind him, each once, and no filter sits inside another one: an iPhone draws those in the wrong place.
   (async () => {
@@ -67,4 +67,4 @@ await Promise.all([
   })(),
 ]);
 await browser.close();
-console.log("The coach's remark stays until the next move, whichever comes first, and every mark opens its reason");
+console.log("The coach's remark stays until the next move, whichever comes first, and every mark has its reason below the board");

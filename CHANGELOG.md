@@ -2,6 +2,11 @@
 
 The app shows this list under Progress, so it is written for players. How to add a line is in [DESIGN.md](DESIGN.md#whats-new).
 
+## 2026-12-31
+
+- A quick double tap no longer zooms in.
+- Marks on the board ignore your finger. Tap "Why?" below the board instead.
+
 ## 2026-12-30
 
 - Highlights show lost pieces first, and never the same advice twice.

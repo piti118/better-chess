@@ -643,7 +643,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       playAgain: () => { record(0, 'you resigned'); if (isKept(game)) countLater(game); startGame(); },
       start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
-        pos, last, flip: game.side === 1, isLive: true, isSacrifice: Boolean(note && isSpecial(note.review)), danger: (check?.found.mine ?? (hint < 0 && !warning ? dangers : [])).map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && (speaksUp() || store.data.coach === 'marks') ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict], onOpen: answer || warning || looking ? null : askWhy } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay, unsafe: unsafe.map(({ m }) => m), onSelect: pickUp, onAsk: askRisk,
+        pos, last, flip: game.side === 1, isLive: true, isSacrifice: Boolean(note && isSpecial(note.review)), danger: (check?.found.mine ?? (hint < 0 && !warning ? dangers : [])).map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && hasMark() ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict] } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay, unsafe: unsafe.map(({ m }) => m), onSelect: pickUp, onAsk: askRisk,
         marks: warning ? [squareName(warning.king)] : hint >= 0 ? hints[hint].squares : [], arrows: warning ? [{ from: moveFrom(warning.m), to: moveTo(warning.m), kind: 'bad' }] : risk ? [{ from: risk.by, to: risk.to, kind: 'bad' }] : hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : isWarning() ? [{ from: dangers[0].by, to: dangers[0].to, kind: 'bad' }] : [],
       }),
       panel: () => (isOver ? [endBox(pos, game.side), actions(button('Go over the game', me.leave, 'main'))] : answer ? bigMoment() : warning ? [h('h2', {}, warning.title), h('p', {}, warning.text), actions(button('Another move', () => { warning = null; draw(me); }, 'main'), button('Play it anyway', () => play(warning.m)))] : looking ? [line.render(), actions(button('Back to the game', stopLooking, 'main'))] : check?.stage === 'spot' ? spotPanel() : [
@@ -655,7 +655,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           tool('hint', hint < 0 ? 'Hint' : 'More help', () => askHelp('hint', showHint), thinking || hint >= 2),
           tool('danger', 'Danger check', () => askHelp('check', startCheck), thinking || check || pos.turn !== game.side),
           tool('undo', 'Take back', () => askHelp('takeback', takeBack), game.moves.length < 1 + game.side || thinking),
-          moreButton()),
+          moreButton(), whyButton()),
       ]),
       more: () => [
         h('h2', {}, 'Paused'),
@@ -734,15 +734,17 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     }
     // On the other settings nobody steps into the game: the coach speaks only when he is asked, or before a stalemate.
     const isCoached = () => store.data.coach === 'full';
-    // Ordinary moves pass without a word. The reason for them is under More, and behind the mark on the board.
+    // Ordinary moves pass without a word. The reason for them is under More, and behind the "Why?" below the board.
     const speaksUp = () => isSpecial(note.review) || isDrop(note.review) || note.review.why.mate || note.review.why.tag === 'lostmate' || note.followed || following;
     // A remark about the player's move stays until their next move, whatever the computer answers.
     const hasRemark = () => Boolean(note && ((isCoached() && speaksUp()) || note.asked));
-    function askWhy() {
-      note.open = note.asked = !note.open;
-      hint = -1; check = null;
+    const hasMark = () => speaksUp() || store.data.coach === 'marks';
+    function askWhy(isAsked) {
+      note.open = note.asked = isAsked;
       draw(me); toTop();
     }
+    // The way to the reason behind a mark, while nothing else is being said. It lies over the picture, so nothing moves for it.
+    const whyButton = () => (note && hasMark() && !isExplaining() ? button('Why?', () => askWhy(true), 'small ask-why') : null);
     function lastWords() {
       const before = replay(game.startFen, game.moves.slice(0, -1));
       return describeMove(before, before.findUci(game.moves.at(-1)));
@@ -822,7 +824,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       const { review, open: isShown, followed } = note, isNews = review.why.mate || review.why.tag === 'lostmate';
       const title = isNews ? review.why.title : following ? 'Now find the next step.' : followed ? 'Yes, that was the next step.' : review.why.title;
       const clue = review.why.mate && !thinking && pos.turn === game.side ? [button('Give me a clue', () => askHelp('hint', showHint))] : [];
-      return coachLine(review, { ...told(), extra: clue, title, isOpen: isShown, onToggle: () => { note.open = !isShown; draw(me); toTop(); } });
+      return coachLine(review, { ...told(), extra: clue, title, isOpen: isShown, onToggle: () => { if (!isCoached()) return askWhy(!isShown); note.open = !isShown; draw(me); toTop(); } });
     }
     const told = () => ({ did: `You played ${describeMove(note.review.base, note.review.m)}.${wentAnotherWay() ? ' They went another way, but this was possible.' : ''}`, onShow: (proof) => (isPlan() ? askHelp('plan', () => look(proof)) : look(proof)), shown: line?.label });
     // The computer has answered, and not with the move that the reason is about.
@@ -1275,7 +1277,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         if (isHeld) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, isPassing: true };
         if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
         if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: skipAhead };
-        return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict } : null, ...pictureOf(review, pos) };
+        return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict, label: VERDICTS[review.verdict] } : null, ...pictureOf(review, pos) };
       },
       panel: () => {
         if (isHeld) return passing(track.brief(ply));

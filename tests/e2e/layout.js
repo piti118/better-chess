@@ -307,7 +307,7 @@ const journeys = [
     await tap(page, /^Show (mistake|better move)$/); await page.locator('.line .result.shown').waitFor(); await look(page, 'played out');
     // Three ways to see it: the most buttons a remark has.
     const guard = await playing('rq2k2r/p6p/n1p1p1pb/1p1p1b2/3P3P/N1P2N2/PP2QPB1/R3K1R1 b Qkq - 0 19', 'marks', 1);
-    await square(guard, 'g6'); await square(guard, 'g5'); await guard.locator('.stamp').click();
+    await square(guard, 'g6'); await square(guard, 'g5'); await guard.locator('.ask-why').waitFor(); await look(guard, 'mark with a reason'); await guard.locator('.ask-why').click();
     await guard.getByRole('button', { name: 'If you take back' }).waitFor(); await look(guard, 'three buttons');
     await tap(guard, 'Hint'); await look(guard, 'question before help');
   },

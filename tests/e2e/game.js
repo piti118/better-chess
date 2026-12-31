@@ -37,7 +37,7 @@ export async function game({ fen, coach, delays = {}, reply = null, repliesOnce 
   await page.reload();
   await page.locator('.sq.mine').first().waitFor();
   return {
-    page, note: page.locator('.panel .note'), stamp: page.locator('.stamp'),
+    page, note: page.locator('.panel .note'), stamp: page.locator('.stamp'), why: page.locator('.ask-why'),
     // A marked square (src/unsafe.js) only answers the first tap with the reason, so it takes one more to go there.
     play: async (from, to) => {
       for (const name of [from, to]) await page.locator(`.sq[aria-label^="${name}"]`).click();

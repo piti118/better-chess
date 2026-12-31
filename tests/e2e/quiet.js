@@ -1,5 +1,5 @@
 // On "Marks only" and "Silent" nobody steps into the game: a move that is not allowed is shown on the board alone, a
-// remark waits behind its mark, and the next move is never held up. Needs Playwright with Chromium.
+// remark waits behind "Why?", and the next move is never held up. Needs Playwright with Chromium.
 // Usage: node tests/e2e/quiet.js [folder for screenshots]
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -42,12 +42,16 @@ await Promise.all([
     assert.ok(await page.locator('.cast .you').isVisible());
     if (shots) { await page.waitForTimeout(1000); await page.screenshot({ path: join(shots, 'full-words.png') }); }
   })(),
-  // A big mistake gets its mark and nothing else. A tap on the mark asks.
+  // A big mistake gets its mark and a small "Why?" below the board. The mark itself is only a picture: it was hit by accident.
   (async () => {
-    const { page, play, stamp, note, hasReplied } = await game({ fen: QUEEN_OUT, coach: 'marks', face: 'dino', delays: { play: 2500 }, reply: replyTo(QUEEN_OUT, 'd1g4', 'b8c6') });
-    await play('d1', 'g4'); await stamp.waitFor(); await isAlone(page, 'after a mistake');
+    const { page, play, stamp, why, note, hasReplied } = await game({ fen: QUEEN_OUT, coach: 'marks', face: 'dino', delays: { play: 2500 }, reply: replyTo(QUEEN_OUT, 'd1g4', 'b8c6') });
+    const places = () => page.evaluate(() => ['.board', '.cast', '.actions .tool'].map((name) => { const { x, y, width, height } = document.querySelector(name).getBoundingClientRect(); return [x, y, width, height]; }));
+    const before = await places();
+    await play('d1', 'g4'); await stamp.waitFor(); await why.waitFor(); assert.deepEqual(await places(), before, 'nothing moves for it'); await isAlone(page, 'after a mistake');
     await hasReplied(); await isAlone(page, 'after the answer');
-    await stamp.click(); await note.waitFor(); assert.ok(await page.locator('.pon').isVisible(), 'asked, he comes');
+    const { x, y, width, height } = await stamp.boundingBox();
+    for (const [dx, dy] of [[.2, .5], [.5, .5], [.8, .5], [.5, .8]]) { await page.touchscreen.tap(x + width * dx, y + height * dy); await isAlone(page, 'after a finger on the mark'); }
+    await why.click(); await note.waitFor(); assert.ok(await page.locator('.pon').isVisible(), 'asked, he comes');
   })(),
   (async () => {
     const { page, play } = await game({ fen: CASTLES, coach: 'marks', face: 'dino', reducedMotion: 'reduce' });
@@ -56,11 +60,11 @@ await Promise.all([
   })(),
   // Reported by a player: "Checkmate in 3 more moves!" stepped in without being asked, and cost them the level change.
   (async () => {
-    const { page, play, stamp, note, moves, hasReplied } = await game({ fen: MATE_COMING, coach: 'marks', face: 'dino', delays: { play: 2500 }, reply: replyTo(MATE_COMING, 'b2b7', 'g8f8') });
+    const { page, play, stamp, why, note, moves, hasReplied } = await game({ fen: MATE_COMING, coach: 'marks', face: 'dino', delays: { play: 2500 }, reply: replyTo(MATE_COMING, 'b2b7', 'g8f8') });
     await play('b2', 'b7'); await stamp.waitFor(); await isAlone(page, 'with a checkmate coming');
     await hasReplied(); await isAlone(page, 'after the answer'); assert.equal((await current(page)).takebacks, 0);
-    // The moves behind the mark are help. Asking first, once, and going back costs nothing.
-    await stamp.click(); await note.waitFor(); await note.locator('.looks button').first().click();
+    // The moves behind "Why?" are help. Asking first, once, and going back costs nothing.
+    await why.click(); await note.waitFor(); await note.locator('.looks button').first().click();
     await sheet(page).getByText("this game won't change your level").waitFor(); if (shots) await page.screenshot({ path: join(shots, 'ask-help.png') });
     await tap(page, 'Keep playing'); assert.equal((await current(page)).takebacks, 0); assert.equal(await moves(), 2);
     await tap(page, 'Hint'); await tap(page, 'Show the hint'); await page.locator('.hint').waitFor();
@@ -68,6 +72,11 @@ await Promise.all([
     await tap(page, 'Take back'); await page.waitForFunction(() => JSON.parse(localStorage.getItem('better-chess')).current.moves.length === 0);
     assert.deepEqual((await current(page)).help.map((x) => x.kind), ['hint', 'takeback']);
     await tap(page, 'More'); await sheet(page).getByText("You used a hint and took a move back, so this game won't change your level.").waitFor();
+  })(),
+  // A quick second tap zoomed in on whatever was not a button. Safari doesn't pass the setting on into parts that scroll.
+  (async () => {
+    const { page } = await game({ fen: STALE, coach: 'marks', face: 'dino' }), zooming = () => page.evaluate(() => [...document.querySelectorAll('html, body, body *')].filter((el) => getComputedStyle(el).touchAction === 'auto').map((el) => el.className || el.tagName));
+    assert.deepEqual(await zooming(), []); await tap(page, 'More'); assert.deepEqual(await zooming(), []);
   })(),
   // The one thing that is held back, because it can't be undone. It is no help, and the game still counts.
   (async () => {
