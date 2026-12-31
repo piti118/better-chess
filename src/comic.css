@@ -63,7 +63,7 @@
   /* "Why?" stands between the two who play, over nobody's face. */
   .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.focus .actions .btn.small.ask-why{left:36%;background:var(--paper);color:var(--pen);border-color:var(--pen)}.foot .looks{background:var(--field)}.has-more :is(.foot,.actions)::before{background:linear-gradient(#0000,var(--field))}
   textarea{border:2.5px solid var(--pen);border-radius:0;background:#fff}
-  progress{appearance:none;height:18px;border:2.5px solid var(--pen);background:#fff}progress::-webkit-progress-bar{background:#fff}progress::-webkit-progress-value{background:var(--tag)}progress::-moz-progress-bar{background:var(--tag)}
+  .progress{height:18px;border:2.5px solid var(--pen);background:#fff}.progress i{background-color:var(--tag)}
   /* The same frame around the board and the words beside it, on the outside, so their edges line up. */
   .panel,.sheet,.today{border-radius:0}.panel{outline:3px solid var(--pen)}.focus .panel{outline-color:var(--line)}.sheet{border:3px solid var(--pen)}
   nav [aria-current]{border-radius:0;transform:skewX(-8deg)}

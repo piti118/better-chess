@@ -6,6 +6,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 - The level graph has numbers. Tap or drag on it to see one game.
 - Won, lost and drawn games have their own colors under Progress.
+- The review is ready much sooner after a game, and its bar really moves.
 - Mistakes to fix are only big ones you haven't looked at in a review.
 - A quick double tap no longer zooms in.
 - Marks on the board ignore your finger. Tap "Why?" below the board instead.

@@ -17,12 +17,13 @@ import { Cast, drawFace, moodOf } from './cast.js';
 import { levelChart, showsSearch, resultTag, shortDate } from './level-chart.js';
 import { drawYou, isPon, pickFriend } from './friends.js';
 import { Brain, CARE_NODES } from './brain.js';
+import { Workload, LOOK_COST, CARE_COST } from './workload.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
 import { judgeWithCare, judgeChance, judgeStanding, judgeCount, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { isRealMistake, sortOldCards } from './mistakes.js';
 import { Awake } from './awake.js';
-import { judgeGame, lookAgain, pickHighlights, chanceAfter, sansOf } from './review.js';
+import { judgeGame, reviewMoves, settleMove, pickHighlights, chanceAfter, sansOf } from './review.js';
 import { writeGameLog } from './gamelog.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, listWords, capital, HABITS, VERDICTS } from './coach.js';
@@ -355,6 +356,11 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   }
   const logOf = (game, extra) => writeGameLog({ game, version: offline.version, coach: game.isGuided ? 'full' : store.data.coach, ...extra });
   const finishedLog = (game, viewing) => logOf(game, { ...reviewsOf(game), highlights: highlightsOf(game), viewing });
+  // It stays the same element while the page is drawn again, so it can glide.
+  function progressBar(label) {
+    const fill = h('i', {}), el = h('div', { class: 'progress', role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, fill);
+    return { el, show: (share) => { const percent = Math.round(share * 100); fill.style.width = `${percent}%`; el.setAttribute('aria-valuenow', percent); } };
+  }
   // The buttons for the next step. They stay in view when the text above them is long.
   const actions = (...buttons) => h('div', { class: 'row actions' }, buttons);
   // New text always comes first, so showing it means going back to the top.
@@ -364,14 +370,26 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
 
   // ---------- analysis, kept so nothing is worked out twice ----------
   const known = new Map();
-  function analyze(startFen, moves, urgent = false, isLong = false) {
-    const key = `${isLong ? 'long' : ''}${startFen}|${moves.join(' ')}`;
-    if (!known.has(key)) {
-      if (known.size > 1500) known.clear();
-      known.set(key, brain.run({ kind: 'analyze', startFen, moves, nodes: isLong ? CARE_NODES : undefined }, urgent));
-      known.get(key).catch(() => known.delete(key));
-    }
-    return known.get(key);
+  function askEngine(key, request, urgent, isSpare) {
+    const kept = known.get(key);
+    if (kept) { if (!isSpare) brain.hurry(kept.request, urgent); return kept.answer; }
+    if (known.size > 1500) known.clear();
+    const entry = { request, isDone: false, answer: brain.run(request, urgent, isSpare) };
+    known.set(key, entry);
+    entry.answer.then(() => { entry.isDone = true; }, () => known.delete(key));
+    return entry.answer;
+  }
+  const lookKey = (startFen, moves, isLong) => `${isLong ? 'long' : ''}${startFen}|${moves.join(' ')}`;
+  const analyze = (startFen, moves, urgent = false, isLong = false, isSpare = false) => askEngine(lookKey(startFen, moves, isLong), { kind: 'analyze', startFen, moves, nodes: isLong ? CARE_NODES : undefined }, urgent, isSpare);
+  // Judges a move away from the page, because that takes long enough to freeze it.
+  const judgeAway = async (request, isSpare = false) => {
+    const { startFen, moves, before, after, inBook } = request, judgement = await askEngine(`judge ${inBook} ${before.score} ${after.score} ${lookKey(startFen, moves)}`, { kind: 'judge', ...request }, false, isSpare);
+    return { ...judgement, base: replay(startFen, moves.slice(0, -1)) };
+  };
+  // Reviews the last move of a game that goes on, in time nobody else needs, so little is left to wait for at the end.
+  function reviewAhead({ startFen, moves }) {
+    const game = { startFen, moves: [...moves] };
+    settleMove(game, moves.length - 1, { look: (ply, isLong) => analyze(startFen, game.moves.slice(0, ply), false, isLong, isLong), judge: (request) => judgeAway(request, true) }).catch((error) => console.error(error));
   }
   // What the coach thinks of the last of `moves`. Every screen asks here.
   const judge = (startFen, moves, options) => judgeWithCare(replay(startFen, moves.slice(0, -1)), moves, (list, isLong) => analyze(startFen, list, true, isLong), options);
@@ -642,7 +660,10 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       get hasReview() { return isKept(game); },
       resign: () => { record(0, 'you resigned'); if (isKept(game)) openSummary(game, 'play'); else open(setupScreen()); },
       playAgain: () => { record(0, 'you resigned'); if (isKept(game)) countLater(game); startGame(); },
-      start: () => { game.moves.forEach((_, i) => analyze(game.startFen, game.moves.slice(0, i + 1))); next(); },
+      start: () => {
+        game.moves.forEach((_, i) => { const moves = game.moves.slice(0, i + 1); analyze(game.startFen, moves); if (replay(game.startFen, moves).turn !== game.side) reviewAhead({ ...game, moves }); });
+        next();
+      },
       view: () => (isOver ? { pos, last, flip: game.side === 1, ...endMarks(pos, game.side) } : line ? { ...line.boardView(), flip: game.side === 1 } : check?.stage === 'spot' ? { pos, flip: game.side === 1, picks: check.picks, onPick: pickSquare } : {
         pos, last, flip: game.side === 1, isLive: true, isSacrifice: Boolean(note && isSpecial(note.review)), danger: (check?.found.mine ?? (hint < 0 && !warning ? dangers : [])).map((x) => x.square), free: check?.found.theirs.map((x) => x.square), stamp: note && pos.board[moveTo(note.review.m)] >> 3 === game.side && pos.board[moveTo(note.review.m)] && hasMark() ? { square: moveTo(note.review.m), verdict: note.review.verdict, label: VERDICTS[note.review.verdict] } : null, canMove: !thinking && pos.turn === game.side && !pos.outcome(), onMove: tryPlay, unsafe: unsafe.map(({ m }) => m), onSelect: pickUp, onAsk: askRisk,
         marks: warning ? [squareName(warning.king)] : hint >= 0 ? hints[hint].squares : [], arrows: warning ? [{ from: moveFrom(warning.m), to: moveTo(warning.m), kind: 'bad' }] : risk ? [{ from: risk.by, to: risk.to, kind: 'bad' }] : hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : isWarning() ? [{ from: dangers[0].by, to: dangers[0].to, kind: 'bad' }] : [],
@@ -903,6 +924,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       check = null;
       game.moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null;
       analyze(game.startFen, [...game.moves]);
+      if (pos.turn !== game.side) reviewAhead(game);
       store.save();
       next();
       const { ply } = pos;
@@ -985,21 +1007,24 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   function saveSoon() { saving ??= setTimeout(saveNow, SAVE_MS); }
   function saveNow() { if (saving === null) return; clearTimeout(saving); saving = null; store.save(); }
   // Scores a finished game, and the first time also counts it: the level, and the mistakes to practice.
-  async function reviewGame(game, onStep = () => {}) {
-    const { data } = store, isNew = !game.scores || !game.isChecked, looks = isNew ? game.looks ??= { quick: {}, long: {} } : null;
+  async function reviewGame(game, onShare) {
+    const { data } = store, isNew = !game.scores || !game.isChecked, looks = isNew ? game.looks ??= { quick: {}, long: {} } : null, load = new Workload(onShare);
     const look = async (ply, isLong = false) => {
-      const seen = isLong ? looks.long : looks.quick;
-      if (!seen[ply]) { seen[ply] = await analyze(game.startFen, game.moves.slice(0, ply), false, isLong); if (store.data === data) saveSoon(); }
+      if (!isLong && game.scores) return game.scores[ply];
+      const seen = isLong ? looks.long : looks.quick, moves = game.moves.slice(0, ply);
+      if (!seen[ply]) {
+        // What was worked out during the game takes no time now.
+        const isOver = known.get(lookKey(game.startFen, moves, isLong))?.isDone ? null : load.add(isLong ? CARE_COST : LOOK_COST);
+        seen[ply] = await analyze(game.startFen, moves, false, isLong); isOver?.();
+        if (store.data === data) saveSoon();
+      }
       return seen[ply];
     };
-    if (!game.scores) {
-      const scores = await Promise.all(Array.from({ length: game.moves.length + 1 }, (_, i) => look(i).then((r) => { onStep(); return r; })));
-      game.scores ??= scores; // the summary and the background may be at it together
-    }
-    if (!game.isChecked) {
-      await lookAgain(game, (i) => look(i, true));
-      reviewsByGame.delete(game);
-      game.isChecked = true;
+    if (isNew || !reviewsByGame.has(game)) {
+      const { scores, ...result } = await reviewMoves(game, { look, judge: judgeAway, load });
+      // The summary and the background may be at it together. Whoever is first settles it.
+      if (!game.isChecked) Object.assign(game, { scores, isChecked: true });
+      if (isNew || !reviewsByGame.has(game)) reviewsByGame.set(game, result);
     }
     if (isNew) { game.looks = null; if (store.data === data) saveSoon(); }
     // A backup restored in the meantime has its own games and level.
@@ -1024,16 +1049,16 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   let summaryTab = 'play';
   const openSummary = (game, tab) => { summaryTab = tab; open(summaryScreen(game)); };
   function summaryScreen(game) {
-    let done = 0, moments = null, note = '';
+    let moments = null, note = '';
+    const bar = progressBar('Review progress');
     const level = h('b', { class: 'level' }); // stays while the page is drawn again, so it can count
-    const total = game.moves.length + 1;
     const me = {
       tab: summaryTab, plain: true, isYours: true, isBusy: () => !moments, start: work, mood: () => ({ 1: 'win', 0: 'lose' }[game.result] ?? 'calm'),
       view: () => ({ pos: replay(game.startFen, game.moves), last: 0, flip: game.side === 1 }),
       panel: () => {
         const title = game.kind === 'import' ? game.title || 'Imported game' : game.result === 1 ? 'You won' : game.result === 0 ? 'You lost' : 'A draw';
         const head = [h('h2', {}, title), game.reason ? h('p', { class: 'quiet' }, `By ${game.reason}.`.replace('By you resigned', 'You resigned').replace('By the same', 'It was the same').replace('By not enough', 'There were not enough')) : null];
-        if (!moments) return [...head, h('p', {}, 'The coach is going through your game.'), h('progress', { max: total, value: done, 'aria-label': 'Review progress' })];
+        if (!moments) return [...head, h('p', {}, 'The coach is going through your game.'), bar.el];
         const main = commonTag(moments), finishFrom = lostLead(game);
         const practice = moments.length ? button(`Practice just the ${moments.length === 1 ? 'mistake' : `${moments.length} mistakes`}`, () => open(trainScreen(moments, { back: () => open(summaryScreen(game)), backLabel: 'Back to the summary', leaveTo: 'Summary' }))) : null;
         return [...head,
@@ -1051,7 +1076,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     };
     async function work() {
       const { rating, history } = store.data.player ?? {};
-      note = await reviewGame(game, () => { done++; if (done % 3 === 0) draw(me); });
+      note = await reviewGame(game, bar.show);
       moments = momentsOf(game);
       const now = store.data.player?.rating, isUp = note === LEVEL_UP;
       if (isUp) { level.textContent = now; note = ['Your level went up to ', level, '.']; }
