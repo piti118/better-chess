@@ -1023,7 +1023,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     if (isNew || !reviewsByGame.has(game)) {
       const { scores, ...result } = await reviewMoves(game, { look, judge: judgeAway, load });
       // The summary and the background may be at it together. Whoever is first settles it.
-      if (!game.isChecked) Object.assign(game, { scores, isChecked: true });
+      if (!game.isChecked || !game.scores) Object.assign(game, { scores, isChecked: true });
       if (isNew || !reviewsByGame.has(game)) reviewsByGame.set(game, result);
     }
     if (isNew) { game.looks = null; if (store.data === data) saveSoon(); }
