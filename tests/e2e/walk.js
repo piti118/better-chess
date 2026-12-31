@@ -37,7 +37,7 @@ async function places() {
 }
 const home = await places(), tryIt = page.getByRole('button', { name: 'Let me find it' });
 assert.deepEqual(Object.keys(home), ['Previous', 'Next', 'Next highlight', 'More']);
-let wayBack = null, tried = 0;
+let wayBack = null, tried = 0, shownWithout = 0;
 // The button that shows the coach's idea, and the ones beside it, at every size. They may never move, whatever is open or playing.
 async function coachRow() {
   const seen = [];
@@ -70,6 +70,12 @@ for (let i = 1; i <= total; i++) {
   await checkFits(`highlight ${i}`);
   // One idea at a time: what the title is about. The better move waits for its button.
   assert.ok(await page.locator('.arrows .arrow').count() <= 1); assert.equal(await page.locator('.arrow.best').count(), 0);
+  // A piece that was simply taken for free has nothing to play out, so it has no button.
+  if (!await page.locator('.foot .looks').count()) {
+    assert.match(await page.locator('.why h2').innerText(), /^(This wins a \w+|Checkmate!)$/); shownWithout++;
+    if (i < total) { await tap('Next highlight'); await page.getByRole('button', { name: 'Skip ahead' }).waitFor(); await tap('Skip ahead'); }
+    continue;
+  }
   const row = await coachRow();
   for (const [first, ...rest] of row) { assert.match(first[0], /^Show /); assert.ok(rest.every(([text, , top]) => top === first[2]), `highlight ${i}: one row`); assert.ok([first, ...rest].every((el) => el.at(-1)), `highlight ${i}: a button is covered`); }
   const why = page.locator('.why'), reason = why.locator('.reason');
@@ -91,5 +97,6 @@ for (let i = 1; i <= total; i++) {
   }
 }
 assert.ok(tried, 'no highlight could be tried again');
+assert.ok(shownWithout < total / 2, 'most highlights can be played out');
 await browser.close();
 console.log(`Walk-through: ${total} highlights and their lines fit on ${SIZES.length} phone sizes`);

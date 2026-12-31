@@ -21,7 +21,7 @@ import { Brain } from './brain.js';
 import { Workload, LOOK_COST, CARE_COST } from './workload.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
-import { judgeWithCare, judgeChance, judgeStanding, judgeCount, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
+import { judgeWithCare, judgePractice, judgeChance, judgeStanding, judgeCount, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
 import { isRealMistake, sortOldCards } from './mistakes.js';
 import { Awake } from './awake.js';
 import { judgeGame, reviewMoves, settleMove, pickHighlights, chanceAfter, sansOf } from './review.js';
@@ -1225,8 +1225,9 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       stage = 'checking'; hint = -1; attempt = { m }; draw(me);
       const at = index, judged = await judge(item.startFen, [...item.moves, moveToUci(m)]);
       if (!isOpen(me) || at !== index) return;
-      attempt.review = judged;
-      const solved = m !== original && !isDrop(attempt.review);
+      const solved = judgePractice(judged, review ?? await judge(item.startFen, [...item.moves, item.played]));
+      if (!isOpen(me) || at !== index) return;
+      attempt.review = solved ?? judged;
       sound.play(solved ? 'right' : 'wrong');
       if (solved) twinkle(board, moveTo(m));
       if (solved) { stage = 'right'; grade(clean); }

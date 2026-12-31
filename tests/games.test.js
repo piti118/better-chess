@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { checkGame } from '../tools/check-game.js';
 import { parsePgn, Position, START_FEN } from '../src/chess.js';
-import { judgeGame, pickHighlights } from '../src/review.js';
-import { judgeChance } from '../src/judge.js';
+import { judgeGame, pickHighlights, reviewMoves } from '../src/review.js';
+import { judgeChance, judgePractice, judgeWithCare } from '../src/judge.js';
 import { Engine, replay } from '../src/engine.js';
 import { cleanData, emptyData, freshGame } from '../src/store.js';
 import { writeGameLog } from '../src/gamelog.js';
@@ -56,6 +56,17 @@ test('a won rook ending: no chances dropped, one danger is told once, and a chan
   assert.equal(remarks.filter((said) => Number.parseInt(said, 10) > 49 && /Hard to see/.test(said)).length, 0);
 });
 
+test('a won game: a missed checkmate is told once, a capture brings what it took, and a pawn on its way is noticed', async () => {
+  const { startFen, moves } = parsePgn(readFileSync(new URL('pawn-walk.pgn', folder), 'utf8')), engine = new Engine();
+  const look = async (ply, isLong) => { const { score, pv } = engine.search(replay(startFen, moves.slice(0, ply)), { nodes: isLong ? 120000 : 40000 }); return { score, pv: pv.slice(0, 12) }; };
+  const { reviews } = await reviewMoves({ startFen, moves, side: 0 }, { look }), at = (number) => reviews[number * 2 - 2];
+  assert.deepEqual([60, 61, 62].map((n) => at(n).verdict), ['missed', 'good', 'good']);
+  assert.match(at(60).why.text, /You had checkmate on the board: rook to e7\./); assert.equal(at(61).why.title, 'Still winning');
+  assert.equal(at(33).why.title, 'This wins a knight'); assert.equal(at(33).proofs.length, 0);
+  assert.equal(at(36).why.title, 'An even trade'); assert.equal(at(50).why.title, 'This wins a pawn');
+  assert.equal(at(39).why.title, 'Your pawn runs for a queen'); assert.match(at(40).why.text, /takes the new queen on e8, your rook on e3 takes back, and that is a knight for a pawn/);
+});
+
 test('going back to an earlier position of the game is no draw yet, except for whoever plays the move', () => {
   const { startFen, moves } = parsePgn(readFileSync(new URL('rook-ending-won.pgn', folder), 'utf8')), engine = new Engine();
   const score = (options) => engine.search(replay(startFen, moves.slice(0, 104)), { nodes: 40000, ...options }).score; // before 53. Rb7+
@@ -89,4 +100,19 @@ test('a copied game reads back as the same game, without a name', () => {
   assert.equal(back.tags.Scores, '-20 60 50 29999 30000');
   assert.match(text, /2\.\.\. Qh4# \{#\d [^}]*Checkmate/);
   assert.doesNotMatch(text, /Alice|Bob/);
+});
+
+test('practice: every move that saves the knight counts, and the best one answers the capture that looks good', async () => {
+  const fen = '2k4b/1p2n2p/n2p2p1/p7/P3PP1P/2N1B3/1PP2P2/2R3K1 w - - 0 23', engine = new Engine();
+  const look = async (moves, isLong) => { const { score, pv } = engine.search(replay(fen, moves), { nodes: isLong ? 200000 : 60000 }); return { score, pv }; };
+  const judge = (uci) => judgeWithCare(new Position(fen), [uci], look), mistake = await judge('b2b3'), solve = async (uci) => judgePractice(await judge(uci), mistake);
+  assert.equal(mistake.verdict, 'blunder');
+  const best = await solve('c3b5'), guard = await solve('c3d1'), plain = await solve('g1g2'), leaving = await solve('c3b1');
+  assert.match(best.why.text, /moved out of danger\. If their bishop takes the pawn on b2 and attacks your rook, you answer with rook to b1, which attacks that bishop\. In all, you win a pawn\./);
+  assert.equal(guard.badge, 'That works'); assert.match(guard.why.text, /It also protects your pawn on b2\. Even stronger: knight to b5\./);
+  assert.match(plain.why.text, /your pawn takes back, and that is an even trade/); assert.equal(plain.proofs[0].moves.length, 3);
+  assert.match(leaving.why.text, /can still take your pawn on b2/);
+  assert.equal(await solve('b2b4'), null); assert.equal(await solve('b2b3'), null);
+  // Every shown line ends with a move of the player, so nothing after the proof is played.
+  for (const { proofs } of [mistake, best, guard, plain]) for (const { kind, moves } of proofs) if (kind === 'best') assert.equal(moves.length % 2, 1);
 });

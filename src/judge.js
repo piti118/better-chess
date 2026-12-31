@@ -1,7 +1,7 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { NAMES, comesSoon, countMaterial, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, FAR_AHEAD, POINTS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding } from './coach.js';
+import { NAMES, comesSoon, countMaterial, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, FAR_AHEAD, POINTS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding, answerTempting, explainRescue } from './coach.js';
 import { mateIn } from './engine.js';
 import { moveFrom, moveTo, squareName } from './chess.js';
 import { winChance } from './player.js';
@@ -67,7 +67,8 @@ function noteOn(pos, m) {
 export function judgeMove(pos, m, before, after, options) {
   const review = reviewMove(pos, m, before, after, options), { best, reply, why } = review;
   const better = best.length && best[0] !== m ? [{ label: 'Show better move', title: 'The better move', kind: 'best', moves: best, note: noteOn(pos, best[0]) }] : [];
-  const played = (label, title, kind) => ({ label, title, kind, moves: [m, ...reply] });
+  const shown = why.shows ? reply.slice(0, why.shows - 1) : reply;
+  const played = (label, title, kind) => ({ label, title, kind, moves: [m, ...shown] });
   // Without a proof there is no criticism. But a big drop is on the graph for everyone to see, so then the coach says
   // that something went wrong and that it can't show why. Only a small one is waved away.
   if (isBad(review) && !isProven(pos, m, review)) {
@@ -99,10 +100,16 @@ export function judgeMove(pos, m, before, after, options) {
     const forcing = forcingNote(pos, best[0]);
     if (forcing && (/ is check/.test(forcing) || !why.text.includes('In all,')) && !(/ is check/.test(forcing) ? /\bcheck/i : /\battack|chase|threat/i).test(why.text)) why.text = `${why.text} ${forcing}`;
   }
+  // After a loss, the better move has to show that it stops the loss, and nothing after that. Moves that force nothing prove nothing.
+  if (isBad(review) && why.side === 'reply' && better.length) {
+    const tempting = answerTempting(pos, best[0], reply[0]);
+    if (tempting?.line) Object.assign(better[0], { moves: [best[0], ...tempting.line], note: [better[0].note, tempting.text].filter(Boolean).join(' ') });
+    else if (!endOf(pos, best, pos.turn).won) better[0].moves = best.slice(0, 1);
+  }
   if (isBad(review)) review.proofs = why.side === 'reply' ? [played('Show mistake', `After ${describeMove(pos, m)}`, 'bad'), ...better] : better;
   else if (review.verdict === 'hard') review.proofs = [...(reply.length > 1 ? [played('Show what happens next', 'What happens next', 'bad')] : []), ...better];
   else if (review.verdict === 'okay') review.proofs = better;
-  else review.proofs = why.strong && reply.length ? [why.mate ? played('Show me the moves', 'The way to checkmate', 'best') : played('Show how it works', 'How it works', 'best')] : [];
+  else review.proofs = why.strong && shown.length ? [why.mate ? played('Show me the moves', 'The way to checkmate', 'best') : played('Show how it works', 'How it works', 'best')] : [];
   // Praise for a plan needs the plan, and an answer to "but they can just take it".
   if (isSpecial(review) && (!review.proofs.length || review.why.taking?.kind === 'unclear')) review.verdict = 'best';
   // When taking loses to something else, that can be played out too: from the move itself, or from the better one.
@@ -144,6 +151,24 @@ export function judgeAgain(judgement, earlier, square) {
   const { base, verdict, why } = judgement, piece = NAMES[base.board[square] & 7];
   return { ...judgement, verdict: verdict === 'blunder' ? verdict : 'slip', why: { ...why, isRepeat: true, title: `Your ${piece} on ${squareName(square)} is in danger again`, text: `It was the same after ${describeMove(earlier.base, earlier.m)} on move ${earlier.base.full}. ${why.text}` } };
 }
+
+// Practice: did `attempt` solve what went wrong with the move of `mistake`? Returns what to say about it, or null.
+// The task was not to lose that piece, so every move that saves it and stays ahead counts, also when another is stronger.
+export function judgePractice(attempt, mistake) {
+  const { base, m, why } = attempt, isLoss = isBad(mistake) && mistake.why.side === 'reply', isBest = attempt.best[0] === m || mistake.best[0] === m;
+  if (m === mistake.m || isDrop(attempt) && !(isLoss && why.side === 'best' && attempt.scoreAfter >= STILL_AHEAD && !['stalemate', 'missedmate', 'hard'].includes(why.tag))) return null;
+  if (!isLoss || isSpecial(attempt)) return attempt;
+  const square = lostPiece(mistake), rescue = square === null ? null : explainRescue(base, m, square), tempting = answerTempting(base, m, mistake.reply[0]);
+  if (!rescue && !tempting) return attempt;
+  const stronger = isBest ? null : mistake.proofs.find(({ title }) => title === 'The better move');
+  return { ...attempt, verdict: isBest ? 'best' : 'good', badge: isBest ? null : 'That works',
+    why: { squares: why.squares, tag: 'solved', title: rescue?.title ?? 'That solves it', text: [rescue?.text, tempting?.text, stronger && `Even stronger: ${describeMove(base, stronger.moves[0])}.`].filter(Boolean).join(' ') },
+    proofs: [...(tempting?.line ? [{ label: `If they take the ${tempting.prey}`, title: `If they take the ${tempting.prey}`, kind: 'best', moves: [m, ...tempting.line] }] : []), ...(stronger ? [stronger] : [])] };
+}
+
+// One missed checkmate is a lesson, a row of them on the way to the win is not. The quicker way can still be looked at.
+export const isSpareMate = (judgement) => judgement.verdict === 'missed' && judgement.why.tag === 'missedmate';
+export const judgeStillWon = (judgement) => ({ ...judgement, verdict: 'good', why: { title: 'Still winning', text: 'There was a quicker checkmate again, but you are still winning.', squares: [] } });
 
 // The opponent gave something away: what could be done about it? null if there is no gain to show.
 export function judgeChance(pos, { pv }) {

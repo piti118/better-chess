@@ -1,0 +1,11 @@
+[Event "Better Chess game log"]
+[White "Player"]
+[Black "Opponent"]
+[Result "1-0"]
+[PlayerSide "White"]
+[Ended "checkmate"]
+[Coach "off"]
+[Feel "challenging"]
+[Wrong "60w one move away | 61w one move away | 62w one move away"]
+
+1. e4 Nc6 2. Nc3 d6 3. Nf3 Bd7 4. d4 e6 5. h4 e5 6. dxe5 dxe5 7. a4 Nge7 8. Bb5 a5 9. Bg5 f6 10. Be3 Nb4 11. Bxd7+ Qxd7 12. Qxd7+ Kxd7 13. Rd1+ Kc8 14. Rc1 g6 15. g3 Ra6 16. O-O Rd6 17. Rfd1 f5 18. Nxe5 Na6 19. Nf7 f4 20. gxf4 Bg7 21. Nxh8 Bxh8 22. Rxd6 cxd6 23. b3 Bxc3 24. Rd1 Bb4 25. e5 Kd7 26. exd6 Bxd6 27. Bd2 Nc6 28. c4 Kc8 29. Be3 Bf8 30. Rd5 Nc7 31. Rd3 h5 32. Kg2 Nd4 33. Bxd4 Bd6 34. Kg3 Na6 35. Be5 Bxe5 36. fxe5 Nc5 37. Re3 Kb8 38. e6 Na6 39. e7 Nc7 40. e8=Q+ Nxe8 41. Rxe8+ Kc7 42. Rg8 Kd7 43. Rxg6 Kc7 44. Rh6 Kb8 45. Rxh5 b6 46. Rh6 Kb7 47. f4 Ka7 48. f5 Kb7 49. f6 b5 50. cxb5 Kc7 51. f7 Kd8 52. Rh7 Ke7 53. h5 Kf8 54. h6 Ke7 55. b6 Kf8 56. b7 Ke7 57. f8=Q+ Ke6 58. b8=Q Kd5 59. Qbd8+ Ke5 60. Qfe7+ Kf5 61. Qdf8+ Kg6 62. Qeg7+ Kh5 63. Qf5# 1-0

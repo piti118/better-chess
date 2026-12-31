@@ -5,7 +5,7 @@ import { LinePlayer } from './line.js';
 import { VERDICTS } from './coach.js';
 import { isBad } from './judge.js';
 
-export const badge = (verdict) => h('span', { class: `badge ${verdict}` }, VERDICTS[verdict]);
+export const badge = (verdict, words = null) => h('span', { class: `badge ${verdict}` }, words ?? VERDICTS[verdict]);
 // Titles are set with their piece or their big word marked, so a look can make it stand out.
 const KEYWORDS = /\b(pawns?|knights?|bishops?|rooks?|queens?|kings?|checkmate|check|fork|pin|skewer|blunder|mistake|brilliant|great)\b/i;
 export function lettered(text) {
@@ -29,7 +29,7 @@ function proofButtons({ verdict, proofs }, { onShow, shown, extra = [] }) {
 // Where the room is short (fitWords in app.js), the text and the extra buttons wait behind "Why?".
 export function coachBox(judgement, { did, ...options }) {
   const { verdict, why } = judgement;
-  return h('section', { class: 'why' }, h('p', {}, verdict ? [badge(verdict), ' '] : null, did), h('div', { class: 'claim' }, h('h2', {}, lettered(why.title)), whyButton()), proofButtons(judgement, options), h('p', { class: 'reason' }, why.text));
+  return h('section', { class: 'why' }, h('p', {}, verdict ? [badge(verdict, judgement.badge), ' '] : null, did), h('div', { class: 'claim' }, h('h2', {}, lettered(why.title)), whyButton()), proofButtons(judgement, options), h('p', { class: 'reason' }, why.text));
 }
 function whyButton() {
   const el = button('Why?', () => {

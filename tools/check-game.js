@@ -41,10 +41,10 @@ export async function checkGame(text, options = {}) {
     const { verdict, why, best, reply } = judgement, said = `${why.title}. ${why.text}`, complain = (text) => problems.push(`${name} ${describeMove(pos, m)}: ${text} ("${why.title}")`);
     if (pos.turn !== side || isDrop(judgement) || isSpecial(judgement)) remarks.push(`${name}${highlights.some((x) => x.ply === ply) ? ' *' : ''} ${describeMove(pos, m)} [${VERDICTS[verdict] ?? 'Chance'}] ${said}`);
     for (const [, number, color, words] of wrong) if (name === `${number}${color}` && said.toLowerCase().includes(words.toLowerCase())) complain(`says "${words}" again`);
-    if (!isBad(judgement) || ['stalemate', 'quiet'].includes(why.tag)) return;
+    if (!isBad(judgement) || ['stalemate', 'quiet', 'missedmate'].includes(why.tag)) return; // a checkmate is proven already
     const played = outcomeOf(pos, m), better = outcomeOf(pos, best[0]);
     if (moveLoss(better.score, played.score) < 2 && better.score - played.score < 150) return complain('a longer look finds nothing wrong with this move');
-    if (!played.changes || !better.changes || ['mated', 'backrank', 'missedmate'].includes(why.tag)) return;
+    if (!played.changes || !better.changes || ['mated', 'backrank'].includes(why.tag)) return;
     if (why.side === 'best') {
       const claimed = lineResult(pos, best, side).change, real = Math.max(...better.changes);
       if (real < claimed / 2 && better.score < 20000) complain(`promises ${claimed} points, a longer look finds ${real}`);

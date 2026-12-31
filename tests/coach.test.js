@@ -148,11 +148,12 @@ test('any move that gives checkmate is the best move, even when the engine had a
   }
 });
 
-test('missing a checkmate is pointed out only when the win is no longer forced', () => {
+test('a checkmate on the board is always pointed out, one that is on its way is not', () => {
   const fen = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
   assert.equal(review(fen, 'Rd8#').verdict, 'best');
   assert.equal(review(fen, 'h3').why.tag, 'missedmate');
-  assert.notEqual(review('2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1', 'a3').why.tag, 'missedmate', 'mate comes a move later');
+  assert.equal(review('2k5/5Q2/6Q1/8/1p5R/8/P7/3K2N1 w - - 0 1', 'a3').why.tag, 'missedmate', 'also when mate comes a move later');
+  assert.notEqual(review('7k/8/8/8/8/8/R7/1R4K1 w - - 0 1', 'Ra7').why.tag, 'missedmate', 'it is on its way');
 });
 
 test('nothing is called a mistake without a reason', () => {
