@@ -5,7 +5,6 @@ import { Position, parsePgn } from '../src/chess.js';
 import { Engine, replay } from '../src/engine.js';
 import { sortOldCards } from '../src/mistakes.js';
 import { Store, emptyData, freshGame, cleanData, readBackup } from '../src/store.js';
-import { planDaily } from '../src/daily.js';
 
 const NOW = Date.UTC(2026, 0, 31), saved = new Map(), storage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, text) => saved.set(key, text), removeItem: (key) => saved.delete(key) };
 const newStore = () => { saved.clear(); return new Store(storage); };
@@ -29,12 +28,12 @@ test('games from long ago do not fill the list', () => {
   assert.equal(data.cards[0].place, 'old');
 });
 
-test('a mistake gone over leaves the list and the daily set, and comes back when it happens again', () => {
+test('a mistake gone over leaves the list, and comes back when it happens again', () => {
   const store = newStore(), { fen, move } = cardAt(MISTAKE);
   store.addCard(fen, move, 'line', 'own', NOW);
-  assert.equal(planDaily(store, NOW).own.length, 1);
+  assert.equal(store.dueCards(NOW).length, 1);
   store.markSeen(fen, move);
-  assert.deepEqual([store.dueCards(NOW).length, planDaily(store, NOW).own.length, store.data.cards.length], [0, 0, 1]);
+  assert.deepEqual([store.dueCards(NOW).length, store.data.cards.length], [0, 1]);
   assert.equal(readBackup(store.backup()).players[0].data.cards[0].place, 'seen', 'a backup knows it too');
   store.addCard(fen, move, 'line', 'own', NOW);
   assert.deepEqual([store.dueCards(NOW).length, store.data.cards.length], [1, 1]);

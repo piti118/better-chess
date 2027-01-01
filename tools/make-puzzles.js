@@ -1,80 +1,71 @@
-// Picks the puzzles that ship from what tools/find-puzzles.js found, and writes src/puzzles.js.
-// Usage: node tools/make-puzzles.js found.jsonl [more.jsonl ...]
-// A puzzle only ships if the coach can say why its answer works. The set covers every kind and every difficulty evenly.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { Position } from '../src/chess.js';
+// Picks the daily puzzles from the Lichess puzzle database and writes src/puzzles.js. The database is public domain (CC0):
+// https://database.lichess.org/#puzzles. Its puzzles come from real games, and its ratings from the people who tried them.
+// Usage: node tools/make-puzzles.js lichess_db_puzzle.csv.zst [seconds]
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
+import { openSync, readSync, fstatSync, writeFileSync } from 'node:fs';
+import { zstdDecompressSync } from 'node:zlib';
 import { Engine } from '../src/engine.js';
-import { judgePuzzle, judgeWithCare } from '../src/judge.js';
-import { lookNodes, REVIEW_NODES } from '../src/brain.js';
-import { YARDSTICK_RATINGS } from '../src/player.js';
+import { puzzlesIn } from './puzzle-kit.js';
 
-const MOST = 90, BAND = 100, PER_BAND = 9; // of one kind: in all, and within one band of difficulty
-const UNRATED_SHIFT = 200; // keeps difficulties above 0 when nobody has rated any of the puzzles
+const HARDEST = 1900, BAND = 100, TRIES = 70, KEEP = 8; // of each kind in each band of difficulty: how many are tried, and how many ship
+const THEMES = ['mateIn1', 'mateIn2', 'hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'trappedPiece', 'capturingDefender', 'deflection', 'attraction', 'defensiveMove'];
+const LIKED = 85, PLAYED = 300, SURE = 95, LONGEST = 6; // what people thought of it, how many tried it, how certain the rating is, and half-moves
+const RARE = ['open', 'trapped', 'nomate', 'save', 'pin', 'guard', 'trap', 'mate2', 'free', 'fork', 'gift', 'mate1'];
+const nameOf = ({ kind, isTrap }) => (kind === 'bait' ? (isTrap ? 'trap' : 'gift') : kind);
 
-const all = process.argv.slice(2).flatMap((file) => readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line)));
-
-// People have rated the Lichess puzzles. What the app measured itself is put on the same scale by the puzzles that have both:
-// the middle rating of those around the same level, never falling.
-function scaleFrom(rated) {
-  if (rated.length < 50) return YARDSTICK_RATINGS.map((level) => level + UNRATED_SHIFT);
-  let highest = 0;
-  return YARDSTICK_RATINGS.map((level) => {
-    const near = [...rated].sort((a, b) => Math.abs(a.level - level) - Math.abs(b.level - level)).slice(0, Math.max(25, rated.length >> 4)).map(({ rating }) => rating).sort((a, b) => a - b);
-    return (highest = Math.max(highest, near[near.length >> 1]));
-  });
-}
-const scale = scaleFrom(all.filter(({ rating }) => rating));
-function onScale(level) {
-  const i = Math.min(Math.max(1, YARDSTICK_RATINGS.findIndex((x) => x >= level)), YARDSTICK_RATINGS.length - 1), [a, b] = [YARDSTICK_RATINGS[i - 1], YARDSTICK_RATINGS[i]];
-  return Math.round(Math.max(0, scale[i - 1] + (scale[i] - scale[i - 1]) * (level - a) / (b - a)));
-}
-
-const engine = new Engine();
-function look(start) {
-  const kept = new Map();
-  return (moves, isLong) => {
-    const key = `${isLong} ${moves}`;
-    if (!kept.has(key)) {
-      const pos = start.clone();
-      for (const uci of moves) pos.make(pos.findUci(uci));
-      kept.set(key, pos.outcome()?.winner === null ? { score: 0, pv: [] } : engine.search(pos, { nodes: lookNodes(pos, REVIEW_NODES, isLong) }));
-    }
-    return kept.get(key);
-  };
-}
-// The app would say this about the right answer. Does it say enough?
-async function isExplained(puzzle) {
-  const start = new Position(puzzle.before);
-  start.make(start.findUci(puzzle.moves[0]));
-  const base = new Position(start.fen()), see = look(base), first = puzzle.answers ? puzzle.answers[0] : puzzle.moves[1];
-  const judged = judgePuzzle(await judgeWithCare(base, [first], see), { ...puzzle, step: 0 });
-  return puzzle.isTrap ? !judged.isRight && judged.proofs.length > 0 : judged.isRight && judged.isExplained;
-}
-
-const found = [...new Map(all.map((p) => [`${p.kind.replace(/\d/, '')} ${p.before.split(' ')[0]}`, p])).values()]
-  .map((p) => ({ ...p, rating: p.rating ?? onScale(p.level), id: p.id ? `${p.id}${p.rating ? '' : p.kind[0]}` : createHash('sha256').update(p.kind + p.before).digest('hex').slice(0, 8) }));
-const groups = new Map();
-for (const p of found) { const kind = p.kind === 'bait' ? `bait ${p.isTrap}` : p.kind; groups.set(kind, [...(groups.get(kind) ?? []), p]); }
-const picked = [], dropped = {};
-for (const [kind, list] of groups) {
-  const most = kind.startsWith('bait') ? MOST / 2 : MOST, bands = new Map();
-  let count = 0;
-  for (const p of list.sort((a, b) => a.id.localeCompare(b.id))) {
-    const band = Math.floor(p.rating / BAND);
-    if (count >= most || (bands.get(band) ?? 0) >= PER_BAND) continue;
-    if (!await isExplained(p)) { dropped[kind] = (dropped[kind] ?? 0) + 1; continue; }
-    bands.set(band, (bands.get(band) ?? 0) + 1); count++; picked.push(p);
+// The file is a row of independent parts, each behind 12 bytes that say how long it is.
+function* rowsOf(path) {
+  const file = openSync(path, 'r'), { size } = fstatSync(file), head = Buffer.alloc(12);
+  let rest = Buffer.alloc(0);
+  for (let at = 0; at < size;) {
+    readSync(file, head, 0, 12, at);
+    const part = Buffer.alloc(head.readUInt32LE(8));
+    readSync(file, part, 0, part.length, at + 12);
+    at += 12 + part.length;
+    const text = Buffer.concat([rest, zstdDecompressSync(part)]), end = text.lastIndexOf(10);
+    rest = text.subarray(end + 1);
+    yield* text.toString('latin1', 0, end).split('\n');
   }
 }
-picked.sort((a, b) => a.rating - b.rating);
-const row = (p) => JSON.stringify([p.id, p.kind, p.rating, p.before, p.moves.join(' '), ...(p.answers ? [p.answers.join(' ')] : p.isTrap ? [p.better] : [])]);
-writeFileSync(new URL('../src/puzzles.js', import.meta.url), `// Made by tools/make-puzzles.js, the easiest first: [id, kind, difficulty, position before the rival's last move, moves from that one on, and
-// the moves that count as right, or what to play instead of walking into the trap].
-export const PUZZLES = [\n${picked.map((p) => `  ${row(p)},`).join('\n')}\n];
-// A level from playing games, and the puzzles that someone of that level solves half of the time.
-export const LEVEL_MAP = ${JSON.stringify([YARDSTICK_RATINGS, scale])};
-`);
-const counts = {};
-for (const { kind } of picked) counts[kind] = (counts[kind] ?? 0) + 1;
-console.log(`${found.length} found, ${picked.length} picked`, counts, 'not explained:', dropped, 'scale:', scale.join(' '));
+
+// Ids are random, so the first ones in order of their id are a fair sample that comes out the same every time. Slips of the
+// player's own (a capture that loses, or a piece left standing) are looked for in groups of their own.
+function candidates(path) {
+  const groups = new Map();
+  for (const row of rowsOf(path)) {
+    const [id, , moves, rating, deviation, popularity, plays, themes] = row.split(',');
+    if (!/^\w{5}$/.test(id) || Number(rating) > HARDEST || Number(deviation) > SURE || Number(popularity) < LIKED || Number(plays) < PLAYED || moves.split(' ').length > LONGEST) continue;
+    const list = themes.split(' '), theme = THEMES.find((x) => list.includes(x)) ?? 'other', key = `${theme} ${Math.floor(rating / BAND)}`, group = groups.get(key) ?? groups.set(key, []).get(key);
+    group.push([id, row]);
+  }
+  const sorted = [...groups.values()].map((group) => group.sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, TRIES).map(([, row]) => row));
+  // One from each group at a time, so stopping early leaves no group out.
+  return Array.from({ length: TRIES }, (_, i) => sorted.map((group) => group[i]).filter(Boolean)).flat();
+}
+
+if (!isMainThread) {
+  const engine = new Engine(), { rows, seconds } = workerData, end = Date.now() + seconds * 1000;
+  for (const row of rows) { if (Date.now() > end) break; for (const puzzle of await puzzlesIn(engine, row)) parentPort.postMessage(puzzle); }
+} else {
+  const rows = candidates(process.argv[2]), seconds = Number(process.argv[3]) || 600, count = availableParallelism(), found = [];
+  await Promise.all(Array.from({ length: count }, (_, i) => new Promise((done, fail) => {
+    new Worker(new URL(import.meta.url), { workerData: { seconds, rows: rows.filter((_row, k) => k % count === i) } }).on('message', (puzzle) => found.push(puzzle)).once('exit', done).once('error', fail);
+  })));
+  // One game gives one puzzle, or a player would know the answer to the second. The kinds that are hard to find choose first.
+  const groups = new Map(), games = new Set(), byId = (a, b) => (a.id < b.id ? -1 : 1);
+  const picked = found.sort((a, b) => RARE.indexOf(nameOf(a)) - RARE.indexOf(nameOf(b)) || byId(a, b)).filter((puzzle) => {
+    const key = `${nameOf(puzzle)} ${Math.floor(puzzle.rating / BAND)}`, n = groups.get(key) ?? 0, game = puzzle.id.slice(0, 5);
+    if (games.has(game) || n >= (puzzle.kind === 'bait' ? KEEP / 2 : KEEP)) return false;
+    groups.set(key, n + 1); games.add(game);
+    return true;
+  }).sort((a, b) => a.rating - b.rating || byId(a, b));
+  const row = ({ id, kind, rating, before, lead, moves, answers, isTrap, better }) => JSON.stringify([id, kind, rating, before, [lead ?? '-', ...moves].join(' '), ...(answers ? [answers.join(' ')] : isTrap ? [better] : [])]);
+  writeFileSync(new URL('../src/puzzles.js', import.meta.url), `// Made by tools/make-puzzles.js from the Lichess puzzle database (https://database.lichess.org/#puzzles), which is public domain (CC0).
+// The easiest first: [id, kind, difficulty, position, the rival's move and then the moves of the puzzle, and either all moves that
+// are right, or what to play instead of walking into the trap]. A - stands where the rival has moved already.
+export const PUZZLES = [\n${picked.map((p) => `  ${row(p)},`).join('\n')}\n];\n`);
+  const counts = {};
+  for (const puzzle of picked) counts[nameOf(puzzle)] = (counts[nameOf(puzzle)] ?? 0) + 1;
+  console.log(`${rows.length} tried, ${found.length} found, ${picked.length} picked`, counts);
+}

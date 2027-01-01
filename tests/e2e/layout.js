@@ -3,7 +3,7 @@
 // day and by night. Needs Playwright with Chromium.
 // Usage: node tests/e2e/layout.js [look, sky by default] [folder for screenshots]
 import { LOOKS } from '../../src/looks.js';
-import { HAS_DAILY } from '../../src/daily.js';
+import { HAS_DAILY, giveUpOnSet } from './daily-set.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -355,8 +355,8 @@ const journeys = [
     await tap(page, 'I know the rules'); assert.deepEqual(await page.locator('.choice').first().locator('strong').allInnerTexts(), ['Easy', 'Challenging', 'Hard']); await look(page, 'set up a game');
     await tap(page, 'Practice'); await look(page, 'practice');
     if (HAS_DAILY) {
-      await tap(page, 'Daily 5'); await page.locator('.sq.mine').first().waitFor(); await look(page, 'puzzle');
-      for (let i = 1; i <= 5; i++) { await tap(page, 'Show me'); await page.getByRole('heading', { name: 'Here it is' }).waitFor(); if (i === 1) await look(page, 'puzzle answer'); await tap(page, i < 5 ? 'Next' : 'Finish'); }
+      await tap(page, 'Daily 5');
+      await giveUpOnSet(page, async (i, step) => { if (i < 4) await look(page, `puzzle ${i} ${step}`); });
       await look(page, 'puzzles done');
     }
     await tap(page, 'Progress'); await look(page, 'progress empty');

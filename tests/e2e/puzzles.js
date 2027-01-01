@@ -31,15 +31,16 @@ async function start(puzzle, { viewport = SIZES.phone } = {}) {
     fits: async (what) => { const box = await page.locator('.panel .actions').boundingBox(); assert.ok(box && box.y + box.height <= viewport.height + 1, `${puzzle.kind} ${what}: buttons out of view`); },
     move: async (uci) => { for (const name of [uci.slice(0, 2), uci.slice(2, 4)]) await page.locator(`.sq[data-q="${parseSquare(name)}"]`).click(); if (uci[4]) await page.locator('.promo button').first().click(); } };
 }
-const question = ({ before, moves }) => { const pos = new Position(before); pos.make(pos.findUci(moves[0])); return pos; };
+const question = ({ before, fen, moves }) => { const pos = new Position(before ?? fen); if (before) pos.make(pos.findUci(moves[0])); return pos; };
+const lineOf = ({ before, moves }) => moves.slice(before ? 1 : 0);
 
 async function solve(puzzle, size) {
-  const { page, tap, shot, saved, fits, move } = await start(puzzle, { viewport: SIZES[size] }), { kind, moves, answers, isTrap } = puzzle, name = `${kind}${isTrap ? '-trap' : ''}-${size}`;
+  const { page, tap, shot, saved, fits, move } = await start(puzzle, { viewport: SIZES[size] }), { kind, answers, isTrap } = puzzle, line = lineOf(puzzle), name = `${kind}${isTrap ? '-trap' : ''}-${size}`;
   if (kind === 'bait') await page.getByRole('button', { name: 'Take it' }).waitFor(); else await page.locator('.sq.mine').first().waitFor();
   await fits('question'); await shot(`${name}-1-question`);
   if (kind === 'bait') await tap(isTrap ? 'Leave it' : 'Take it');
   else if (answers) await move(answers[0]);
-  else for (let i = 1; i < moves.length; i += 2) { await move(moves[i]); if (i + 2 < moves.length) await page.getByRole('heading', { name: 'Good. What now?' }).waitFor(); }
+  else for (let i = 0; i < line.length; i += 2) { await move(line[i]); if (i + 2 < line.length) await page.getByRole('heading', { name: 'Good. What now?' }).waitFor(); }
   await page.getByText(/^Puzzle level/).waitFor();
   if (kind.startsWith('mate')) await page.waitForTimeout(3500);
   await fits('answer'); await shot(`${name}-2-right`);
@@ -50,10 +51,10 @@ async function solve(puzzle, size) {
 }
 
 async function miss(puzzle) {
-  const { page, tap, shot, saved, fits, move } = await start(puzzle), { kind, moves, answers, isTrap } = puzzle;
+  const { page, tap, shot, saved, fits, move } = await start(puzzle), { kind, answers, isTrap } = puzzle, line = lineOf(puzzle);
   if (kind === 'bait') { await page.getByRole('button', { name: 'Take it' }).waitFor(); await tap(isTrap ? 'Take it' : 'Leave it'); } else {
     await page.locator('.sq.mine').first().waitFor();
-    const right = [moves[1], ...(answers ?? [])], wrong = question(puzzle).legalMoves().map(moveToUci).find((uci) => !right.includes(uci) && uci.length === 4);
+    const right = [line[0], ...(answers ?? [])], wrong = question(puzzle).legalMoves().map(moveToUci).find((uci) => !right.includes(uci) && uci.length === 4);
     await move(wrong);
     await page.getByRole('button', { name: /^(Try again|Next)$/ }).waitFor();
     await fits('wrong move'); await shot(`${kind}-3-wrong`);

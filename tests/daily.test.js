@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Position } from '../src/chess.js';
+import { Position, moveToUci } from '../src/chess.js';
 import { dangerCheck } from '../src/coach.js';
 import { PUZZLES } from '../src/puzzles.js';
 import { DAILY_SIZE, DailySet, isDailyDone, moveLevel, puzzleById, puzzleLevel, solveChance } from '../src/daily.js';
@@ -33,18 +33,24 @@ test('pinned attackers do not count, and check comes first', () => {
   assert.doesNotThrow(() => dangerCheck(new Position()));
 });
 
-const puzzleStart = ({ before, moves }) => { const pos = new Position(before); pos.make(pos.findUci(moves[0])); return pos; };
+// The position the player sees, and the moves from there on.
+function opened({ before, fen, moves }) {
+  const pos = new Position(before ?? fen);
+  if (before) pos.make(pos.findUci(moves[0]));
+  return { pos, line: moves.slice(before ? 1 : 0) };
+}
 
 test('every puzzle can be played to its end, and what is saved about it holds on the board', () => {
   assert.equal(new Set(PUZZLES.map(([id]) => id)).size, PUZZLES.length);
   for (const [id, kind] of PUZZLES) {
-    const puzzle = puzzleById(id), pos = puzzleStart(puzzle), { moves, answers, isTrap, better } = puzzle;
+    const puzzle = puzzleById(id), { pos, line } = opened(puzzle), { answers, isTrap, better } = puzzle;
+    assert.ok(!pos.outcome(), id);
     for (const uci of [...(answers ?? []), better].filter(Boolean)) assert.ok(pos.findUci(uci) !== null, `${id}: ${uci}`);
-    for (const uci of moves.slice(1)) { const m = pos.findUci(uci); assert.ok(m !== null, `${id}: ${uci}`); pos.make(m); }
-    if (kind.startsWith('mate')) { assert.equal(pos.outcome()?.reason, 'checkmate', id); assert.equal(moves.length, Number(kind[4]) * 2, id); }
-    else if (answers) assert.equal(moves.length, 1, id);
-    else if (kind !== 'bait') assert.equal(moves.length % 2, 0, `${id} ends with a move of the player`);
-    if (isTrap) assert.notEqual(better, moves[1], id);
+    for (const uci of line) { const m = pos.findUci(uci); assert.ok(m !== null, `${id}: ${uci}`); pos.make(m); }
+    if (kind.startsWith('mate')) { assert.equal(pos.outcome()?.reason, 'checkmate', id); assert.equal(line.length, Number(kind[4]) * 2 - 1, id); }
+    else if (['save', 'nomate'].includes(kind)) assert.ok(answers.length && !line.length, id);
+    else if (kind !== 'bait') assert.equal(line.length % 2, 1, `${id} ends with a move of the player`);
+    if (isTrap) assert.notEqual(better, line[0], id);
   }
 });
 
@@ -124,7 +130,7 @@ test('the kinds follow what goes wrong in the games', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const store = newStore(), random = seeded(seed * 77);
       store.data.player = { rating: 650, spread: 90, games: 9, history: [] };
-      for (const [, , , before, moves] of tag ? PUZZLES.slice(0, 6) : []) store.addCard(before, moves.split(' ')[0], tag, 'own', NOW);
+      for (const [, , , before] of tag ? PUZZLES.slice(0, 6) : []) store.addCard(before, moveToUci(new Position(before).legalMoves()[0]), tag, 'own', NOW);
       const set = new DailySet(store, { random, now: () => NOW });
       while (!set.isOver) { if (['save', 'nomate'].includes(set.next().kind)) found++; set.grade('first'); }
     }

@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { server } from '../../tools/serve.js';
-import { HAS_DAILY } from '../../src/daily.js';
+import { HAS_DAILY, giveUpOnSet } from './daily-set.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), shots = process.argv[2];
@@ -390,23 +390,9 @@ async function checkDaily(page) {
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); });
   await page.reload();
   await goToTab(page, 'Practice'); await tap(page, 'Daily 5');
-  await page.getByRole('heading', { name: 'One piece is free. Take it.' }).waitFor();
-  await checkPhoneFit(page, 'puzzle', '.panel h2');
-  // A wrong move gets a reason and another try.
-  const from = await page.locator('.sq.mine').evaluateAll((all) => all.map((el) => el.dataset.q));
-  for (const q of from) { await page.locator(`.sq[data-q="${q}"]`).click(); const quiet = page.locator('.sq.target:not(:has(svg))').first(); if (await quiet.count()) { await quiet.click(); break; } }
-  await page.getByText("That doesn't take anything").first().waitFor();
-  await checkPhoneFit(page, 'puzzle feedback', '.hint');
-  for (let i = 1; i <= 5; i++) {
-    await tap(page, 'Show me');
-    await page.getByRole('heading', { name: 'Here it is' }).waitFor();
-    await checkPhoneFit(page, 'puzzle answer', '.panel h2');
-    if (i === 1) await shot(page, 'phone-puzzle');
-    await tap(page, i < 5 ? 'Next' : 'Finish');
-  }
-  await page.getByText('You solved 0 of 5 on the first try.').waitFor();
-  const saved = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); return { daily: d.daily, kinds: d.cards.map((c) => c.kind) }; });
-  assert.deepEqual([saved.daily.days, saved.daily.free, saved.daily.mate, saved.kinds.length], [1, 3, 2, 5]);
+  await giveUpOnSet(page, async (i, step) => { await checkPhoneFit(page, `puzzle ${step}`, '.panel h2'); if (i === 1) await shot(page, `phone-puzzle-${step}`); });
+  const { daily, cards } = await page.evaluate(() => JSON.parse(localStorage.getItem('better-chess')));
+  assert.equal(daily.days, 1); assert.equal(daily.answers, 5); assert.equal(daily.done.length, 5);
   console.log('Danger check and daily puzzles work, and missed puzzles are kept for later');
 }
 

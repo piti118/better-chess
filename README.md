@@ -59,6 +59,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 | `src/mate.js` | Exact answers from the legal moves: is it stalemate, is there a checkmate in one or two |
 | `src/mistakes.js` | Which of the player's own mistakes are worth practicing, and where the ones saved by older versions go |
 | `src/tiles.js` | The tiles on the Practice page and their drawings |
+| `src/daily.js`, `src/puzzles.js`, `src/puzzle-screen.js` | The daily puzzles: the puzzle level and which one comes next, the stock, and the screens |
 | `src/endings.js` | Won endings to practice, and which one is next |
 | `src/rules.js` | Why a move is not allowed: castling, checks and pins |
 | `src/captured.js` | The pieces each side has taken, and the lead |
@@ -78,4 +79,6 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
 
 Levels use the app's own scale. They have not been compared with chess.com or FIDE ratings.
 
-`tools/make-puzzles.js` makes the daily puzzles from self-play (about a minute): `node tools/make-puzzles.js > src/puzzles.js`. The tests check that each has exactly one right answer.
+`tools/make-puzzles.js` picks the daily puzzles from the [Lichess puzzle database](https://database.lichess.org/#puzzles), which is public domain (CC0): `node tools/make-puzzles.js lichess_db_puzzle.csv.zst` (about 10 minutes). They come from real games, and their difficulty from the people who tried them. Each answer is checked with the app's own engine, and a puzzle the coach can't explain is left out (`tools/puzzle-kit.js`).
+
+The daily puzzles are switched off in `src/daily.js` for now. `node tools/build.js --puzzles` builds the app with them, and `node tests/e2e/puzzles.js` then plays one of every kind.

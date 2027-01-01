@@ -1,143 +1,117 @@
-// What makes a position a puzzle. Every answer is checked with the app's own engine, and every kind by the same rules the
-// coach uses, so a puzzle whose point can't be explained is never made.
+// What makes a position from a real game a puzzle. Every answer is checked with the app's own engine, and every kind by the
+// same rules the coach uses, so a puzzle whose point the coach can't explain is never made.
 import { Position, KING, moveFrom, moveTo, moveToUci } from '../src/chess.js';
 import { MATE } from '../src/engine.js';
-import { chooseMove } from '../src/opponent.js';
-import { YARDSTICK_RATINGS } from '../src/player.js';
-import { POINTS, capturedType, countMaterial, exchangeGain, findIdea, goodCaptures, lineResult, threatenedSquares, trimLine } from '../src/coach.js';
+import { capturedType, countMaterial, exchangeGain, findIdea, goodCaptures, lineResult, threatenedSquares, trimLine } from '../src/coach.js';
 import { mateInOne } from '../src/mate.js';
+import { judgePuzzle, judgeWithCare } from '../src/judge.js';
+import { lookNodes, REVIEW_NODES } from '../src/brain.js';
 
-const LOOK = 120000, QUICK = 12000, CLEAR = 170, AS_GOOD = 70, MOST_MOVES = 3;
+const LOOK = 100000, QUICK = 12000, CLEAR = 170, AS_GOOD = 70, MOST_MOVES = 3;
 const KINDS = { free: 'free', fork: 'fork', pin: 'pin', discovered: 'open', opencheck: 'open', twostep: 'guard', attack: 'trapped' };
 
 const after = (pos, m, read) => { pos.make(m); try { return read(); } finally { pos.undo(); } };
 // What `m` is worth to the side that plays it.
-export function scoreOf(engine, pos, m, nodes = LOOK) {
+function scoreOf(engine, pos, m, nodes = LOOK) {
   return after(pos, m, () => {
     const end = pos.outcome();
     return end ? (end.winner === null ? 0 : MATE) : -engine.search(pos, { nodes }).score;
   });
 }
-// All legal moves with their scores, the best first. The best few get a longer look.
-function ranked(engine, pos) {
-  const list = pos.legalMoves().map((m) => ({ m, score: scoreOf(engine, pos, m, QUICK) })).sort((a, b) => b.score - a.score);
-  for (const item of list.slice(0, 5)) item.score = scoreOf(engine, pos, item.m);
-  return list.sort((a, b) => b.score - a.score);
-}
 
-// A position someone could meet in a real game: enough on the board, and neither side hopelessly ahead before the move.
-export function isLifelike(pos) {
+// Enough on the board to look like a game, and nobody hopelessly ahead.
+function isLifelike(pos) {
   const count = pos.board.reduce((n, p) => n + (p ? 1 : 0), 0), [white, black] = countMaterial(pos);
-  return pos.full >= 4 && count >= 12 && Math.abs(white - black) <= 6;
+  return count >= 10 && Math.abs(white - black) <= 8;
 }
 
-// A quick look first: with two moves about as good, a position can't have one answer.
-const isPromising = (engine, pos) => { const [first, second] = engine.scoreMoves(pos, 3); return !second || first.score - second.score >= CLEAR / 2; };
-
-// Is every move of the player the only good one? `line` starts with the player. The last move may be any checkmate.
-function isForced(engine, pos, line) {
-  let made = 0, isFine = true;
-  for (let i = 0; i < line.length && isFine; i += 2) {
-    const [first, second] = ranked(engine, pos), score = scoreOf(engine, pos, line[i]);
-    const isMate = score >= MATE - 20;
-    isFine = score >= first.score - AS_GOOD && (isMate || first.m === line[i] && (!second || first.score - second.score >= CLEAR));
-    if (isMate && i === 0 && line.length > 1 && second?.score >= MATE - 20) isFine = false; // two ways to start a checkmate
-    for (const m of line.slice(i, i + 2)) { pos.make(m); made++; }
+// Does the app's engine agree with every move of the player?
+function isAgreed(engine, pos, line) {
+  let isFine = true, made = 0;
+  for (; made < line.length && isFine; made++) {
+    if (made % 2 === 0) { const { score, pv } = engine.search(pos, { nodes: LOOK }); isFine = pv[0] === line[made] || scoreOf(engine, pos, line[made]) >= score - AS_GOOD; }
+    pos.make(line[made]);
   }
   while (made--) pos.undo();
   return isFine;
 }
 
-// The player can win something or give checkmate. `line` may come with the position, otherwise the engine finds it.
-export function winningPuzzle(engine, pos, line = null) {
-  const side = pos.turn;
-  if (!line) {
-    if (!isPromising(engine, pos)) return null;
-    const { score, pv } = engine.search(pos, { nodes: LOOK });
-    if (score < 120) return null;
-    line = trimLine(pos, pv, side);
-  }
-  if (line.length % 2 === 0) line = line.slice(0, -1);
-  if (!line.length || line.length > MOST_MOVES * 2 - 1) return null;
-  const result = lineResult(pos, line, side), isMate = result.outcome === 'checkmate';
+// The rival has just slipped, and the player can win something or give checkmate. `line` starts with the player.
+function winning(engine, pos, line) {
+  if (line.length > MOST_MOVES * 2 - 1) return null;
+  const result = lineResult(pos, line, pos.turn), isMate = result.outcome === 'checkmate';
   if (!isMate && result.change < 2) return null;
   const idea = findIdea(pos, line, "your opponent's"), kind = isMate ? `mate${(line.length + 1) / 2}` : KINDS[idea?.tag];
-  if (!kind || kind === 'mate3' || !isForced(engine, pos, line)) return null;
+  if (!kind || kind === 'mate3') return null;
   // A free piece is over once it is taken: what follows is another puzzle.
-  return { kind, line: kind === 'free' ? line.slice(0, 1) : line };
+  const moves = kind === 'free' ? line.slice(0, 1) : line;
+  return isAgreed(engine, pos, moves) ? { kind, moves } : null;
 }
 
-// Something of the player's is attacked, or a checkmate is coming, and there is no win to find instead. `answers` are all
-// the moves that deal with it.
-export function savingPuzzle(engine, pos) {
+// It looks dangerous to take, because something guards it, and it is fine.
+function gift(engine, pos, line) {
+  const m = line[0], us = pos.turn;
+  if (pos.inCheck() || !capturedType(pos, m) || (pos.board[moveFrom(m)] & 7) === KING || exchangeGain(pos, moveTo(m)) < 1) return null;
+  const isGuarded = after(pos, m, () => pos.attackersOf(moveTo(m), us ^ 1).length > 0), won = trimLine(pos, line, us);
+  return isGuarded && lineResult(pos, won, us).change >= 2 && isAgreed(engine, pos, line.slice(0, 1)) ? { kind: 'bait', moves: won, isTrap: false } : null;
+}
+
+// The same moment for the other side: here someone really took the bait, and `punishment` is what happened to them.
+function trap(engine, pos, m, punishment) {
+  if (pos.inCheck() || !capturedType(pos, m) || (pos.board[moveFrom(m)] & 7) === KING || !goodCaptures(pos, moveTo(m)).includes(m)) return null;
+  const { score, pv } = engine.search(pos, { nodes: LOOK });
+  if (score < -150 || scoreOf(engine, pos, m) > score - CLEAR) return null;
+  const line = trimLine(pos, [m, ...punishment], pos.turn, 2), { change, outcome } = lineResult(pos, line, pos.turn);
+  return line.length > 1 && (outcome === 'checkmate' || change <= -2) ? { kind: 'bait', moves: line, isTrap: true, better: pv[0] } : null;
+}
+
+// Someone overlooked that this piece was attacked, or that a checkmate was coming. `answers` are all the moves that help.
+function saving(engine, pos, m, punishment) {
   if (pos.inCheck()) return null;
   pos.makeNull();
   const isMated = mateInOne(pos) !== undefined;
   pos.undo();
   const [danger] = threatenedSquares(pos);
-  if (!isMated && !(danger?.gain >= 2)) return null;
-  const list = ranked(engine, pos), best = list[0].score;
-  if (best > 250 || best < -250 || capturedType(pos, list[0].m)) return null;
-  const good = list.filter(({ score }) => score >= best - AS_GOOD), bad = list.filter(({ score }) => score < best - CLEAR);
-  // Clearly right or clearly wrong, with hardly anything between, and not solved by any move at all.
-  if (good.length > list.length / 4 || good.length > 8 || good.length + bad.length < list.length * 0.85) return null;
-  return { kind: isMated ? 'nomate' : 'save', answers: good.map(({ m }) => m), about: isMated ? pos.kings[pos.turn] : danger.square };
+  if (isMated ? punishment.length > 1 : !(danger?.gain >= 2) || moveTo(punishment[0]) !== danger.square || moveFrom(m) === danger.square) return null;
+  const list = pos.legalMoves().map((x) => ({ x, score: scoreOf(engine, pos, x, QUICK) })).sort((a, b) => b.score - a.score), close = list.filter(({ score }) => score >= list[0].score - CLEAR * 2);
+  if (close.length > list.length / 3) return null;
+  for (const item of close) item.score = scoreOf(engine, pos, item.x);
+  const best = Math.max(...close.map(({ score }) => score)), good = list.filter(({ score }) => score >= best - AS_GOOD), between = list.filter(({ score }) => score < best - AS_GOOD && score > best - CLEAR);
+  // Clearly right or clearly wrong, with hardly anything between.
+  if (best > 300 || best < -300 || good.length > 8 || between.length > 3 || good.some(({ x }) => x === m) || good.some(({ x }) => capturedType(pos, x))) return null;
+  return { kind: isMated ? 'nomate' : 'save', moves: [], answers: good.map(({ x }) => x) };
 }
 
-// Something can be taken. Is it a present or a trap? `line` starts with the capture and shows which.
-export function baitPuzzle(engine, pos) {
-  if (pos.inCheck()) return null;
-  // It has to look tempting: a piece that seems to be free, or worth more than what takes it.
-  const tempting = pos.legalMoves().filter((m) => capturedType(pos, m) && POINTS[capturedType(pos, m)] >= 1 && (pos.board[moveFrom(m)] & 7) !== KING && goodCaptures(pos, moveTo(m)).includes(m));
-  for (const m of tempting) {
-    const { score, pv } = engine.search(pos, { nodes: LOOK }), taken = scoreOf(engine, pos, m);
-    if (taken > score - CLEAR || taken > 50 || score < -150) continue;
-    const reply = after(pos, m, () => engine.search(pos, { nodes: LOOK }).pv), line = trimLine(pos, [m, ...reply], pos.turn, 2), { change, outcome } = lineResult(pos, line, pos.turn);
-    if (line.length < 2 || line.length > 6 || !(outcome === 'checkmate' || change <= -2)) continue;
-    return { kind: 'bait', isTrap: true, line, better: pv[0] };
+// Would the coach have something to say about it in the app?
+async function isExplained(engine, start, puzzle) {
+  const base = new Position(start.fen()), kept = new Map(), { kind, moves, answers, isTrap } = puzzle;
+  const look = (played, isLong) => {
+    const key = `${isLong} ${played}`, pos = base.clone();
+    for (const uci of played) pos.make(pos.findUci(uci));
+    if (!kept.has(key)) kept.set(key, pos.outcome()?.winner === null ? { score: 0, pv: [] } : engine.search(pos, { nodes: lookNodes(pos, REVIEW_NODES, isLong) }));
+    return kept.get(key);
+  };
+  for (const first of answers ?? [moves[0]]) {
+    const judged = judgePuzzle(await judgeWithCare(base, [moveToUci(first)], look), { kind, moves: ['', ...moves.map(moveToUci)], answers: answers?.map(moveToUci), isTrap });
+    if (isTrap ? judged.isRight || !judged.proofs.length : !judged.isRight || !judged.isExplained) return false;
   }
-  return null;
-}
-// The other half: it looks dangerous to take, because something guards it or points at the piece that takes, and it is fine.
-export function giftPuzzle(engine, pos) {
-  if (pos.inCheck() || !isPromising(engine, pos)) return null;
-  const us = pos.turn, { score, pv } = engine.search(pos, { nodes: LOOK }), m = pv[0];
-  if (m === undefined || !capturedType(pos, m) || score > 900) return null;
-  const looksRisky = after(pos, m, () => pos.attackersOf(moveTo(m), us ^ 1).length > 0), gain = exchangeGain(pos, moveTo(m));
-  const line = trimLine(pos, pv, us), { change } = lineResult(pos, line, us);
-  if (!looksRisky || change < 2 || gain < 1 || line.length > 5 || (pos.board[moveFrom(m)] & 7) === KING) return null;
-  const others = ranked(engine, pos);
-  if (others[0].m !== m || others[1] && others[0].score - others[1].score < CLEAR) return null;
-  return { kind: 'bait', isTrap: false, line, better: m };
+  return true;
 }
 
-// How often the app's opponent solves it at skill 0.0, 0.1, ... 1.0. People are measured on the same scale.
-const SAMPLES = 80, SKILLS = Array.from({ length: 11 }, (_, i) => i / 10);
-const isCheckmate = (pos, m) => after(pos, m, () => pos.inCheck() && !pos.legalMoves().length);
-export function measure(engine, start, { kind, line, answers, isTrap }, random) {
-  const steps = [], pos = new Position(start.fen());
-  if (kind === 'bait') steps.push([pos.fen(), (m) => (m === line[0]) !== isTrap]);
-  else if (answers) steps.push([pos.fen(), (m) => answers.includes(m)]);
-  else line.forEach((right, i) => { if (i % 2 === 0) steps.push([pos.fen(), (m, here) => m === right || isCheckmate(here, m)]); pos.make(right); });
-  const odds = SKILLS.map(() => 1);
-  for (const [fen, isRight] of steps) {
-    // Each search depth is worked out once; the samples then only differ in what the opponent overlooks.
-    const here = new Position(fen), cache = new Map(), cached = { scoreMoves: (p, d) => { if (!cache.has(d)) cache.set(d, engine.scoreMoves(p, d)); return cache.get(d); } };
-    SKILLS.forEach((skill, i) => {
-      let solved = 0;
-      for (let n = 0; n < SAMPLES; n++) if (isRight(chooseMove(cached, here, skill, random, null), here)) solved++;
-      odds[i] *= solved / SAMPLES;
-    });
+// All puzzles in one row of the Lichess puzzle database: { id, kind, rating, before, lead, moves, answers?, isTrap?, better? }.
+// `before` is the position before the slip, and `lead` the slip, or null where the player stands in the shoes of whoever slipped.
+// The rating says how hard it is for people to see what `moves` does, and that is the same from both sides.
+export async function puzzlesIn(engine, row) {
+  const [id, before, moves, rating] = row.split(','), ucis = moves.split(' '), start = new Position(before), walk = start.clone(), line = [];
+  for (const uci of ucis) { const m = walk.findUci(uci); if (m === null) return []; line.push(m); walk.make(m); }
+  if (!isLifelike(start)) return [];
+  const [slip, ...rest] = line, pos = start.clone();
+  pos.make(slip);
+  const here = new Position(pos.fen()), found = [];
+  for (const [at, lead, puzzle] of [[here, ucis[0], winning(engine, here, rest)], [here, ucis[0], gift(engine, here, rest)], [start, null, trap(engine, start, slip, rest)], [start, null, saving(engine, start, slip, rest)]]) {
+    if (!puzzle || !await isExplained(engine, at, puzzle)) continue;
+    const { kind, isTrap, better, answers } = puzzle;
+    found.push({ id: `${id}${kind === 'bait' ? (isTrap ? 't' : 'g') : answers ? 's' : ''}`, kind, rating: Number(rating), before, lead, moves: puzzle.moves.map(moveToUci), ...(answers && { answers: answers.map(moveToUci) }), ...(kind === 'bait' && { isTrap }), ...(better && { better: moveToUci(better) }) });
   }
-  return odds;
+  return found;
 }
-
-// The level where the odds reach a half, read between two steps.
-export function levelOf(odds) {
-  const i = odds.findIndex((p) => p >= 0.5);
-  if (i < 0) return YARDSTICK_RATINGS.at(-1);
-  if (i === 0) return Math.round(-300 * (odds[0] - 0.5));
-  const [low, high] = [YARDSTICK_RATINGS[i - 1], YARDSTICK_RATINGS[i]];
-  return Math.round(low + (high - low) * (0.5 - odds[i - 1]) / (odds[i] - odds[i - 1]));
-}
-export const uciOf = (line) => line.map(moveToUci);

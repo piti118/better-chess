@@ -162,6 +162,15 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - A second estimate, never shown, finds a fair opponent for these games (`updateHelped` in `src/player.js`). It moves along when the level changes, and starts over after a new placement test.
 - Say so in one short line where people wonder: at the setup, at the end of the game and under Progress. Every third such game suggests one that counts, without pushing.
 
+## Daily puzzles
+
+- Every puzzle has a difficulty, and the player has a puzzle level on the same scale (`src/daily.js`). Each answer moves it, and only then is the next one picked. A set starts a little easy and ends a little hard, and gets easier after a miss. `tests/daily.test.js` plays made-up players of several strengths to keep it free of jumps.
+- A puzzle is a moment from a real game: where it can, it opens with the rival's move, and he answers on the board.
+- The title is the task in plain words: what can be won, what is in danger, or "Take the knight?". It never names the trick.
+- The kinds follow what goes wrong in the player's own games. Two in a row are of different kinds.
+- Every move that does the job counts. A wrong one shows what happens next, never the answer, and there is another try. Only "Take it" or "Leave it" has one try, because the second would give it away.
+- After an answer stands the reason, and where the level went. Nothing else.
+
 ## How the game stands
 
 - Beside the taken pieces stands "You're ahead", "You're behind" or "Even", never a number: a number doesn't say whose lead it is. Each row starts with the face of whoever took those pieces, as on the timeline. The words keep one width, so the rows stay where they are. Late in a game a phone gives up the arrow first, then the name of the move, the faces, and at last the count of the highlights, never the words or a piece.

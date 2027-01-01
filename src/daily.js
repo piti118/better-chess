@@ -1,7 +1,7 @@
 // The daily set. Each puzzle has a measured difficulty, and the player has a puzzle level on the same scale that moves
 // with every answer. So the next puzzle is only picked once the last one is answered: a little easy at first, a little hard
 // at the end, and easier again after a miss.
-import { PUZZLES, LEVEL_MAP } from './puzzles.js';
+import { PUZZLES } from './puzzles.js';
 import { lookUp } from './player.js';
 import { MAX_DONE, MAX_PUZZLE_LEVEL } from './store.js';
 
@@ -24,13 +24,17 @@ const RECENT_MISTAKES = 12, MOST_WEIGHT = 4;
 
 export const dayName = (now = Date.now()) => new Date(now).toLocaleDateString('sv'); // like 2026-01-31, in local time
 
-const read = ([id, kind, rating, before, moves, extra = '']) => ({ id, kind, rating, before, moves: moves.split(' '), ...(kind === 'bait' ? { isTrap: extra !== '', better: extra } : extra && { answers: extra.split(' ') }) });
+// `before` is the position before the rival's move, which comes first in `moves`. Where he has moved already there is only `fen`.
+const start = (fen, [lead, ...moves]) => (lead === '-' ? { before: null, fen, moves } : { before: fen, moves: [lead, ...moves] });
+const read = ([id, kind, rating, fen, moves, extra = '']) => ({ id, kind, rating, ...start(fen, moves.split(' ')), ...(kind === 'bait' ? { isTrap: extra !== '', better: extra } : extra && { answers: extra.split(' ') }) });
 const ALL = PUZZLES.map(read), BY_ID = new Map(ALL.map((p) => [p.id, p]));
 export const puzzleById = (id) => BY_ID.get(id);
 
 const clamp = (x) => Math.min(MAX_PUZZLE_LEVEL, Math.max(0, x));
 // Someone without a puzzle level yet starts from how well they play.
-export const startLevel = (rating) => Math.round(lookUp(LEVEL_MAP[0], LEVEL_MAP[1], rating));
+// Nobody has compared the two scales, so these are guesses, and the first answers move the level a lot.
+const PLAYING = [0, 650, 1655], PUZZLING = [500, 900, 1700];
+export const startLevel = (rating) => Math.round(lookUp(PLAYING, PUZZLING, rating));
 export const puzzleLevel = (store) => store.data.daily.level ?? startLevel(store.data.player?.rating ?? 0);
 
 export const solveChance = (level, rating) => 1 / (1 + 10 ** ((rating - level) / 400));
@@ -89,7 +93,7 @@ export class DailySet {
     daily.answers++;
     if (puzzle.id) daily.done = [puzzle.id, ...daily.done.filter((id) => id !== puzzle.id)].slice(0, MAX_DONE);
     if (puzzle.card) store.gradeCard(puzzle.card, result === 'first', now);
-    else if (result !== 'first') store.addCard(puzzle.before, puzzle.moves[0], puzzle.id, 'puzzle', now);
+    else if (result !== 'first') store.addCard(puzzle.before ?? puzzle.fen, puzzle.moves[0] ?? puzzle.answers[0], puzzle.id, 'puzzle', now);
     this.ease = result === 'first' ? Math.max(0, this.ease - EASE_BACK) : this.ease + EASE;
     this.results.push(result); this.index++;
     if (this.isOver) finishDaily(store, now);

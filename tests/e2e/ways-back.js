@@ -2,7 +2,7 @@
 // Usage: node tests/e2e/ways-back.js
 import assert from 'node:assert/strict';
 import { APP, browser } from './game.js';
-import { HAS_DAILY } from '../../src/daily.js';
+import { HAS_DAILY } from './daily-set.js';
 
 const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })).newPage();
 page.setDefaultTimeout(20000); page.on('pageerror', (e) => { console.error(e.stack); process.exitCode = 1; });
