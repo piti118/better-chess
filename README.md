@@ -83,4 +83,4 @@ Levels use the app's own scale. They have not been compared with chess.com or FI
 
 `tools/make-puzzles.js` picks the daily puzzles from the [Lichess puzzle database](https://database.lichess.org/#puzzles), which is public domain (CC0): `node tools/make-puzzles.js lichess_db_puzzle.csv.zst` (about 10 minutes). They come from real games, and their difficulty from the people who tried them. Each answer is checked with the app's own engine, and a puzzle the coach can't explain is left out (`tools/puzzle-kit.js`).
 
-The daily puzzles are switched off in `src/daily.js` for now. `node tools/build.js --puzzles` builds the app with them, and `node tests/e2e/puzzles.js` then plays one of every kind.
+`node tests/e2e/puzzles.js` plays one of every kind.

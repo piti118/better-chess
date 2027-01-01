@@ -2,7 +2,6 @@
 // Usage: node tests/e2e/ways-back.js
 import assert from 'node:assert/strict';
 import { APP, browser } from './game.js';
-import { HAS_DAILY } from './daily-set.js';
 
 const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })).newPage();
 page.setDefaultTimeout(20000); page.on('pageerror', (e) => { console.error(e.stack); process.exitCode = 1; });
@@ -26,7 +25,7 @@ await tap('Practice'); await title('Practice');
 await tap('How the pieces move'); await tap('Start from the beginning'); await leaveTo('Lessons');
 await title('How the pieces move'); await tap('Back to practice'); await title('Practice');
 await tap('Endings'); await leaveTo('Practice'); await title('Practice');
-if (HAS_DAILY) { await tap('Daily 5'); await leaveTo('Practice'); await title('Practice'); }
+await tap('Daily 5'); await leaveTo('Practice'); await title('Practice');
 
 // A game from the list stays under Progress all the way through its review.
 await tap('Progress'); await tap('Settings'); await tap('Bring in a game'); await page.locator('#pgn').fill('1. e4 e5 2. Qh5 Nf6 3. Qxe5+ Be7'); await tap('Review this game');

@@ -1,6 +1,6 @@
 // Plays one daily puzzle of every kind on a phone: the rival moves first, a wrong move gets its reason and another try,
 // the right ones lead to the end, and the level and the missed ones are saved.
-// Needs `node tools/build.js --puzzles` while the puzzles are not released. Usage: node tests/e2e/puzzles.js [folder for screenshots]
+// Usage: node tests/e2e/puzzles.js [folder for screenshots]
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { APP, browser } from './game.js';

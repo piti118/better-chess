@@ -5,8 +5,6 @@ import { PUZZLES } from './puzzles.js';
 import { lookUp } from './player.js';
 import { MAX_DONE, MAX_PUZZLE_LEVEL } from './store.js';
 
-// Off until the puzzles are better. Nothing in the app leads to them then, and days, missed puzzles and progress stay saved.
-export const HAS_DAILY = false;
 export const DAILY_SIZE = 5;
 // How far below the player's level each puzzle of a set lies. Someone solves about 4 in 5 of the first, and 1 in 2 of the last.
 const CLIMB = [-260, -200, -140, -90, -30];

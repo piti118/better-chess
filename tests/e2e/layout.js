@@ -3,7 +3,7 @@
 // day and by night. Needs Playwright with Chromium.
 // Usage: node tests/e2e/layout.js [look, sky by default] [folder for screenshots]
 import { LOOKS } from '../../src/looks.js';
-import { HAS_DAILY, giveUpOnSet } from './daily-set.js';
+import { giveUpOnSet } from './daily-set.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -358,11 +358,9 @@ const journeys = [
     const page = await newPage();
     await tap(page, 'I know the rules'); assert.deepEqual(await page.locator('.choice').first().locator('strong').allInnerTexts(), ['Easy', 'Challenging', 'Hard']); await look(page, 'set up a game');
     await tap(page, 'Practice'); await look(page, 'practice');
-    if (HAS_DAILY) {
-      await tap(page, 'Daily 5');
-      await giveUpOnSet(page, async (i, step) => { if (i < 4) await look(page, `puzzle ${i} ${step}`); });
-      await look(page, 'puzzles done');
-    }
+    await tap(page, 'Daily 5');
+    await giveUpOnSet(page, async (i, step) => { if (i < 4) await look(page, `puzzle ${i} ${step}`); });
+    await look(page, 'puzzles done');
     await tap(page, 'Progress'); await look(page, 'progress empty');
     await page.evaluate(() => localStorage.setItem('better-chess/news', '[]')); await page.reload(); await tap(page, 'Progress'); await look(page, 'progress with news');
     await tap(page, /^What's new/); await look(page, 'what is new'); await tap(page, 'Back to progress');

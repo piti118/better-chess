@@ -7,9 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadNews } from './news.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), src = join(root, 'src'), dist = join(root, 'dist');
-// With --puzzles the daily puzzles are switched on, to try them before they are released.
-const hasPuzzles = process.argv.includes('--puzzles');
-const read = (name) => { const text = readFileSync(join(src, name), 'utf8'); return hasPuzzles && name === 'daily.js' ? text.replace('HAS_DAILY = false', 'HAS_DAILY = true') : text; };
+const read = (name) => readFileSync(join(src, name), 'utf8');
 
 function bundle(entry) {
   const done = new Set(), parts = [], names = new Map();
