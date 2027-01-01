@@ -1,6 +1,8 @@
 // The daily set: mistakes and missed puzzles that are due come first, then new puzzles fill it up.
 import { MATE_PUZZLES, FREE_PUZZLES } from './puzzles.js';
 
+// Off until the puzzles are better. Nothing in the app leads to them then, and days, missed puzzles and progress stay saved.
+export const HAS_DAILY = false;
 export const DAILY_SIZE = 5;
 const MAX_OWN = 2, MAX_MISSED = 2;
 const SOURCES = { free: FREE_PUZZLES, mate: MATE_PUZZLES };
