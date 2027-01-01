@@ -13,6 +13,7 @@ export async function giveUpOnSet(page, onEach = async () => {}) {
     await onEach(i, 'question');
     await ask.click();
     await press(/^(Next|Finish)$/).waitFor();
+    await page.locator('.panel .level').waitFor(); // the words come back when the answer was played
     await onEach(i, 'answer');
     await press(/^(Next|Finish)$/).click();
   }

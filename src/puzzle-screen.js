@@ -11,6 +11,7 @@ import { feelingsOf } from './feelings.js';
 import { DAILY_SIZE, DailySet, puzzleLevel } from './daily.js';
 
 const LEAD_MS = 800, REPLY_MS = 700; // the board is seen first, then the rival moves
+const READ_MS = 1800; // how long the end of an answer stands before the words come back
 
 // `app` lends what the screens share. `judge` and `analyze` ask the engine, and `settled()` waits for a scene on the board.
 export function puzzleScreens({ store, board, sound, open, draw, isOpen, say, actions, endMarks, judge, analyze, settled, leave, playGame }) {
@@ -48,9 +49,9 @@ export function puzzleScreens({ store, board, sound, open, draw, isOpen, say, ac
         const flip = side === 1;
         if (line) return { ...line.boardView(), flip };
         if (pos.outcome()) return { pos, last, flip, ...endMarks(pos, side) };
-        const bait = isBait() && stage === 'try' ? moveAt(planned()[0]) : 0, clue = stage === 'try' && hint >= 0 ? hints()[hint] : null;
+        const first = isBait() && stage === 'try' || !isBait() && stage === 'shown' ? moveAt(puzzle.answers?.[0] ?? planned()[0], questionAt()) : 0, clue = stage === 'try' && hint >= 0 ? hints()[hint] : null;
         return { pos, last, flip, isLive: true, canMove: stage === 'try' && !isBait(), onMove: tryMove, marks: clue?.squares ?? [],
-          arrows: bait ? [{ from: moveFrom(bait), to: moveTo(bait), kind: 'best' }] : clue?.arrow ? [{ from: parseSquare(clue.arrow[0]), to: parseSquare(clue.arrow[1]), kind: 'best' }] : [] };
+          arrows: first ? [{ from: moveFrom(first), to: moveTo(first), kind: 'best' }] : clue?.arrow ? [{ from: parseSquare(clue.arrow[0]), to: parseSquare(clue.arrow[1]), kind: 'best' }] : [] };
       },
       panel: () => {
         if (stage === 'lead') return [h('h2', {}, 'They are about to move'), h('p', {}, youPlay()), actions(tool('hint', 'Hint', () => {}, true))];
@@ -58,13 +59,13 @@ export function puzzleScreens({ store, board, sound, open, draw, isOpen, say, ac
         if (stage === 'reply' || stage === 'checking') return [h('h2', {}, stage === 'reply' ? 'Good. Watch their answer' : 'Let me look at that'), tryTools(true)];
         const box = said && coachBox(said.judged, { did: said.did, onShow: (proof) => show(proof, said.from), shown: line?.label });
         if (stage === 'wrong') return [box, line?.render(), actions(tool('look', 'Show me', giveUp), button('Try again', tryAgain, 'main'))];
-        return [box, line?.render(), h('p', { class: 'quiet' }, levelWords()), actions(button(set.isOver ? 'Finish' : 'Next', () => { line?.stop(); if (set.isOver) return open(doneScreen(set)); load(); draw(me); }, 'main'))];
+        return [box, line?.render(), h('p', { class: 'quiet level' }, levelWords()), actions(button(set.isOver ? 'Finish' : 'Next', () => { line?.stop(); if (set.isOver) return open(doneScreen(set)); load(); draw(me); }, 'main'))];
       },
     };
 
     // ---------- words ----------
     const youPlay = () => `You play ${side ? 'Black' : 'White'}.`;
-    const levelWords = () => `Puzzle level ${puzzleLevel(store)}${gained ? `, ${gained > 0 ? 'up' : 'down'} ${Math.abs(gained)}` : ''}${result === 'first' ? '' : '. This one comes back another day'}.`;
+    const levelWords = () => `Puzzle level ${puzzleLevel(store)}${gained ? `, ${gained > 0 ? 'up' : 'down'} ${Math.abs(gained)}` : ''}.`;
     function title() {
       const { kind } = puzzle;
       if (kind === 'mate1') return 'Checkmate in one move';
@@ -130,9 +131,10 @@ export function puzzleScreens({ store, board, sound, open, draw, isOpen, say, ac
       stage = 'checking'; draw(me);
       const found = await look([...puzzle.moves.slice(0, leadLength()), ...(puzzle.answers ? [puzzle.answers[0]] : planned().slice(0, at + 1))], at / 2);
       if (!found) return;
-      said = { ...found, did: 'The answer:', from };
+      const answer = { label: 'Show the answer', title: 'The answer', kind: 'best', moves };
+      said = { judged: { ...found.judged, proofs: [answer, ...found.judged.proofs.slice(1)] }, did: 'The answer:', from };
       settle('help'); stage = 'shown';
-      show({ title: 'The answer', kind: 'best', moves }, from);
+      show(answer, from);
     }
     // One question, one answer: a second try would only be the other button.
     async function answerBait(isTaking) {
@@ -149,8 +151,14 @@ export function puzzleScreens({ store, board, sound, open, draw, isOpen, say, ac
     }
     function show(proof, start) {
       const isShown = line?.label === proof.title;
-      line?.stop(); line = isShown ? null : playProof(proof, { start, side, onChange: () => draw(me) });
+      line?.stop(); line = isShown ? null : playProof(proof, { start, side, onChange: () => { draw(me); backToWords(); } });
       draw(me);
+    }
+    // A small phone has no room for the line and the words, so once an answer was watched the words return.
+    function backToWords() {
+      const shown = line, isAtEnd = () => stage === 'shown' && shown && line === shown && shown.index === shown.moves.length;
+      clearTimeout(timer);
+      if (isAtEnd()) timer = setTimeout(() => { if (isAtEnd()) { line = null; draw(me); } }, READ_MS);
     }
     return me;
   }

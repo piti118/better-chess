@@ -85,7 +85,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 }
 /* The reason waits behind "Why?". While a line plays, its lit button leads back to the words. */
 [data-room~=brief]{
-  .line~.says:has(.goal),.line~.cast .tail,.line~.cast::before{display:none}
+  .line~.says:has(.goal),.line~.level,.line~.says:has(.level),.line~.cast .tail,.line~.cast::before{display:none}
   .looks{flex-wrap:wrap}.ask{display:inline-flex}
   .why:not(.open) :is(.reason,.extra),.why.open .looks .btn:not(.extra){display:none}
   .why.open .looks{order:1}.why.open .looks:not(:has(.extra)),.why.open>p:first-child{display:none}.why.open .reason{font-size:15px;line-height:1.35}

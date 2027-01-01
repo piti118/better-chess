@@ -60,7 +60,7 @@ function gift(engine, pos, line) {
 function trap(engine, pos, m, punishment) {
   if (pos.inCheck() || !capturedType(pos, m) || (pos.board[moveFrom(m)] & 7) === KING || !goodCaptures(pos, moveTo(m)).includes(m)) return null;
   const { score, pv } = engine.search(pos, { nodes: LOOK });
-  if (score < -150 || scoreOf(engine, pos, m) > score - CLEAR) return null;
+  if (score < -150 || pv[0] === m || scoreOf(engine, pos, m) > score - CLEAR) return null;
   const line = trimLine(pos, [m, ...punishment], pos.turn, 2), { change, outcome } = lineResult(pos, line, pos.turn);
   return line.length > 1 && (outcome === 'checkmate' || change <= -2) ? { kind: 'bait', moves: line, isTrap: true, better: pv[0] } : null;
 }

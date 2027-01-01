@@ -12,8 +12,9 @@ export const DAILY_SIZE = 5;
 const CLIMB = [-260, -200, -140, -90, -30];
 const EASE = 70, EASE_BACK = 35; // easier after a miss, and back again with each one that is solved
 const RESULTS = { first: 1, second: 0.4, help: 0 }, SECOND_CHANCE = 0.5; // about half of the second tries work
-const FIRST_STEP = 90, LAST_STEP = 36, STEP_DOWN = 3; // how much one answer moves the level: a lot while it is new
-const NEAR = 40, MAX_MISSED = 2, MISSED_REACH = 90;
+const FIRST_STEP = 100, LAST_STEP = 36, STEP_DOWN = 2; // how much one answer moves the level: a lot while it is new
+const MAX_JUMP = 100; // how far the next one is aimed from the last
+const NEAR = 40, MAX_MISSED = 2, MISSED_REACH = 120, WARM_UP_REACH = 160;
 
 // What goes wrong in the player's own games, and the puzzles that train it.
 const TRAINS = {
@@ -51,21 +52,24 @@ function weights(store) {
   return (kind) => Math.min(MOST_WEIGHT, 1 + (count[kind] ?? 0));
 }
 
-// Missed puzzles of the first version were all one move long, and among the easy ones.
-const OLD_RATING = Math.min(...ALL.map(({ rating }) => rating));
-const fromCard = (card) => (card.kind === 'puzzle' ? BY_ID.has(card.tag) && { ...BY_ID.get(card.tag), card } : { id: '', kind: card.kind === 'mate' ? 'mate1' : 'free', rating: OLD_RATING, before: null, fen: card.fen, moves: [card.move], card });
+// Nobody measured the puzzles of the first version. They were easy, but the player missed these, so they fit the start of a set.
+const fromCard = (card, level) => (card.kind === 'puzzle' ? BY_ID.has(card.tag) && { ...BY_ID.get(card.tag), card } : { id: '', kind: card.kind === 'mate' ? 'mate1' : 'free', rating: level + CLIMB[0], before: null, fen: card.fen, moves: [card.move], card });
 
 // One set of five. Ask for next(), then say how it went with grade().
 export class DailySet {
   constructor(store, { random = Math.random, now = Date.now } = {}) { Object.assign(this, { store, random, now, index: 0, ease: 0, missed: 0, kinds: [], results: [], from: puzzleLevel(store), puzzle: null }); }
 
   get isOver() { return this.index >= DAILY_SIZE; }
-  get target() { return puzzleLevel(this.store) + CLIMB[this.index] - this.ease; }
+  get target() {
+    const aim = puzzleLevel(this.store) + CLIMB[this.index] - this.ease, last = this.puzzle?.rating ?? aim;
+    return Math.min(last + MAX_JUMP, Math.max(last - MAX_JUMP, aim));
+  }
 
   next() {
-    const target = this.target, missed = this.missed < MAX_MISSED ? this.store.duePuzzles(this.now()).map(fromCard).filter(Boolean) : [];
-    // The easy start of a set takes one from long ago, however easy it has become.
-    const again = missed.filter(({ rating }) => Math.abs(rating - target) <= MISSED_REACH || this.index === 0 && rating < target).sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target))[0];
+    const target = this.target, missed = this.missed < MAX_MISSED ? this.store.duePuzzles(this.now()).map((card) => fromCard(card, puzzleLevel(this.store))).filter(Boolean) : [];
+    // The start of a set takes one from longer ago too, since the level has moved on.
+    const fits = ({ rating }) => Math.abs(rating - target) <= MISSED_REACH && Math.abs(rating - (this.puzzle?.rating ?? target)) <= MAX_JUMP + NEAR || this.index === 0 && Math.abs(rating - target) <= WARM_UP_REACH;
+    const again = missed.filter(fits).sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target))[0];
     if (again) this.missed++;
     this.puzzle = again ?? this.pick(target);
     this.kinds.push(this.puzzle.kind);
