@@ -6,6 +6,8 @@ import { replay } from './engine.js';
 import { cleanPlayers, nextFace, newId, FIRST, MAX_PLAYERS } from './players.js';
 import { FEELS, MAX_RATING, START_SPREAD } from './player.js';
 
+// How high a puzzle level can go, and how many solved puzzles are remembered.
+export const MAX_PUZZLE_LEVEL = 3000, MAX_DONE = 2000;
 const KEY = 'better-chess', LIST_KEY = 'better-chess/players', VERSION = 1, BACKUP_VERSION = 2, MAX_GAMES = 60, MAX_CARDS = 200;
 const DAY = 24 * 60 * 60 * 1000, BREAK_MS = 5 * 60 * 1000;
 // Days until a solved mistake comes back. It is learned after the last step.
@@ -14,7 +16,7 @@ export const INTERVALS = [1, 3, 7, 21];
 export const DEFAULT_LOOK = 'sky', LOOK_NAMES = ['sky', 'festival', 'forest', 'ink', 'classic'];
 // Which captures are played as a battle.
 export const BATTLES = ['all', 'important', 'off'];
-export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, battles: 'all', player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, knowsSigns: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0 }, games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, battles: 'all', player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, hasCastled: false, knowsSigns: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0, level: null, answers: 0, done: [] }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -62,7 +64,7 @@ const PLACES = ['open', 'small', 'seen', 'old'];
 
 function cleanCard(card) {
   if (!isObject(card) || !isText(card.fen, 100) || !isUciList([card.move])) return null;
-  const kind = ['mate', 'free'].includes(card.kind) ? card.kind : 'own';
+  const kind = ['puzzle', 'mate', 'free'].includes(card.kind) ? card.kind : 'own';
   try {
     const pos = new Position(card.fen), m = pos.findUci(card.move);
     if (m === null) return null;
@@ -89,7 +91,9 @@ export function cleanData(raw) {
   if (Number.isInteger(raw.endings) && isNumber(raw.endings, 0, 1e6)) data.endings = raw.endings;
   if (isObject(raw.daily)) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw.daily.day)) data.daily.day = raw.daily.day;
-    for (const key of ['days', 'free', 'mate']) if (Number.isInteger(raw.daily[key]) && isNumber(raw.daily[key], 0, 1e6)) data.daily[key] = raw.daily[key];
+    for (const key of ['days', 'free', 'mate', 'answers']) if (Number.isInteger(raw.daily[key]) && isNumber(raw.daily[key], 0, 1e6)) data.daily[key] = raw.daily[key];
+    if (isNumber(raw.daily.level, 0, MAX_PUZZLE_LEVEL)) data.daily.level = raw.daily.level;
+    if (Array.isArray(raw.daily.done)) data.daily.done = raw.daily.done.filter((id) => isText(id, 20)).slice(0, MAX_DONE);
   }
   if (LOOK_NAMES.includes(raw.look)) data.look = raw.look;
   if (BATTLES.includes(raw.battles)) data.battles = raw.battles;
@@ -216,8 +220,8 @@ export class Store {
     return true;
   }
 
-  // `kind` is 'own' for the player's own mistakes, which are due at once. A missed puzzle ('mate' or 'free',
-  // with the right move) waits a day.
+  // `kind` is 'own' for the player's own mistakes, which are due at once. A missed puzzle waits a day: 'puzzle', with its
+  // id as the tag, or 'mate' and 'free' with the right move, from the first version.
   addCard(fen, move, tag, kind = 'own', now = Date.now()) {
     const same = this.data.cards.find((c) => c.fen === fen);
     if (same && (kind !== 'own' || same.kind !== 'own' || same.place === 'open')) return;

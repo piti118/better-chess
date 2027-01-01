@@ -27,7 +27,7 @@ import { Awake } from './awake.js';
 import { judgeGame, reviewMoves, settleMove, pickHighlights, chanceAfter, sansOf } from './review.js';
 import { writeGameLog } from './gamelog.js';
 import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
-import { hintsFor, describeMove, trimLine, dangerCheck, puzzleFeedback, puzzleReason, explainEnd, mateNews, stalemateWarning, lossWords, listWords, capital, HABITS, VERDICTS } from './coach.js';
+import { hintsFor, describeMove, trimLine, dangerCheck, explainEnd, mateNews, stalemateWarning, lossWords, listWords, capital, HABITS, VERDICTS } from './coach.js';
 import { realDangers } from './danger.js';
 import { whyUnsafe } from './unsafe.js';
 import { standing } from './standing.js';
@@ -42,7 +42,8 @@ import { GENTLE } from './opponent.js';
 import { lessonScreens } from './lesson-screen.js';
 import { firstTip } from './first-tips.js';
 import { ENDINGS, nextEnding, gradeEnding } from './endings.js';
-import { HAS_DAILY, DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
+import { HAS_DAILY, DAILY_SIZE, isDailyDone, puzzleLevel } from './daily.js';
+import { puzzleScreens } from './puzzle-screen.js';
 
 const BIG_SWING = 15;
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
@@ -502,6 +503,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     startGame();
   }
   const lessons = lessonScreens({ store, board, sound, open, draw, isOpen: (x) => isOpen(x), say: (x) => say(x), actions: (...x) => actions(...x), endMarks, playFirstGame });
+  const { startDaily } = puzzleScreens({ store, board, sound, open, draw, isOpen: (x) => isOpen(x), say: (x) => say(x), actions: (...x) => actions(...x), endMarks, judge: (...x) => judge(...x), analyze: (...x) => analyze(...x), settled: () => sceneOver, leave: () => open(mistakesScreen()), playGame: () => TABS[0][2]() });
 
   // ---------- who is playing ----------
   const home = () => (store.data.current ? playScreen(store.data.current) : setupScreen());
@@ -1453,7 +1455,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return { startFen: fen, moves: [], played: move, tag };
   }
   function mistakesScreen() {
-    const cards = store.openCards, due = store.dueCards(), tag = commonTag(store.ownCards.filter(({ place }) => place !== 'small')), { days } = store.data.daily;
+    const cards = store.openCards, due = store.dueCards(), tag = commonTag(store.ownCards.filter(({ place }) => place !== 'small'));
     const practice = (list) => () => open(trainScreen(list.slice(0, PRACTICE_SIZE).map(toItem), { back: () => open(mistakesScreen()), backLabel: 'Done', leaveTo: 'Practice' }));
     return {
       tab: 'fix', plain: true, idle: () => true,
@@ -1462,53 +1464,12 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         h('h2', {}, 'Practice'),
         tag ? h('p', { class: 'advice' }, HABITS[tag][2]) : null,
         tiles(
-          HAS_DAILY && tile({ picture: 'daily', name: `Daily ${DAILY_SIZE}`, fact: isDailyDone(store) ? `Done for today. ${DAILY_SIZE} more?` : days ? `${days} ${days === 1 ? 'day' : 'days'} so far` : 'Quick puzzles', onOpen: startDaily, isWide: true }),
+          HAS_DAILY && tile({ picture: 'daily', name: `Daily ${DAILY_SIZE}`, fact: isDailyDone(store) ? `Done for today. ${DAILY_SIZE} more?` : `Puzzle level ${puzzleLevel(store)}`, onOpen: startDaily, isWide: true }),
           tile({ picture: 'endings', name: 'Endings', fact: endingFact(), onOpen: startEnding }),
           tile({ picture: 'mistakes', name: 'Your mistakes', fact: due.length ? `${due.length} left` : cards.length ? 'All caught up' : 'None waiting', onOpen: practice(due.length ? due : cards), isOff: !cards.length }),
           tile({ picture: 'lesson', name: 'How the pieces move', fact: lessons.isStarted() ? 'Carry on' : 'The lesson', onOpen: () => lessons.openList(() => open(mistakesScreen())), isWide: true })),
       ],
     };
-  }
-
-  // ---------- the daily puzzles ----------
-  function startDaily() {
-    const { puzzles, own } = planDaily(store);
-    let solved = 0;
-    const count = (firstTry) => { if (firstTry) solved++; };
-    const finish = () => { finishDaily(store); open(dailyDoneScreen(solved)); };
-    const thenOwn = own.length ? () => open(trainScreen(own.map(toItem), { back: finish, leave: () => open(mistakesScreen()), leaveTo: 'Practice', backLabel: 'Finish', offset: puzzles.length, onGrade: count })) : finish;
-    if (puzzles.length) open(puzzleScreen(puzzles, { total: DAILY_SIZE, onDone: thenOwn, onGrade: count })); else thenOwn();
-  }
-  function dailyDoneScreen(solved) {
-    return { tab: 'fix', plain: true, view: () => ({ pos: new Position() }), panel: () => [
-      h('h2', {}, 'Done for today'), h('p', {}, `You solved ${solved} of ${DAILY_SIZE} on the first try.${solved < DAILY_SIZE ? ' The others come back later.' : ''}`),
-      h('div', { class: 'row pair' }, button('Play a game', () => TABS[0][2](), 'main'), button(`Do ${DAILY_SIZE} more`, startDaily))] };
-  }
-  function puzzleScreen(puzzles, { total, onDone, onGrade }) {
-    let index = 0, pos, answer, stage, feedback, clean, last;
-    const TITLES = { mate: 'Checkmate in one', free: 'One piece is free. Take it.' };
-    const ASKS = { mate: 'Find the move that attacks the king and leaves it no way out.', free: 'Find the piece nothing protects.' };
-    const load = (i) => { index = i; pos = new Position(puzzles[i].fen); answer = pos.findUci(puzzles[i].answer); stage = 'try'; feedback = ''; clean = true; last = 0; };
-    const settle = (firstTry) => { gradePuzzle(store, puzzles[index], firstTry); onGrade(firstTry); };
-    const why = () => puzzleReason(new Position(puzzles[index].fen), answer, puzzles[index].kind);
-    load(0);
-    const me = {
-      tab: 'fix', leave: () => open(mistakesScreen()), leaveTo: 'Practice', where: () => `${index + 1} of ${total}`, mood: () => ({ right: 'spark', shown: 'calm' }[stage] ?? 'think'),
-      view: () => ({ pos, last, flip: new Position(puzzles[index].fen).turn === 1, canMove: stage === 'try', onMove: tryMove, arrows: stage === 'shown' ? [{ from: moveFrom(answer), to: moveTo(answer), kind: 'best' }] : [] }),
-      panel: () => {
-        const { kind, card } = puzzles[index], you = `You play ${sideName(new Position(puzzles[index].fen).turn)}.`;
-        if (stage === 'try') return [h('h2', {}, TITLES[kind]), feedback ? h('p', { class: 'hint' }, feedback) : h('p', {}, `${you} ${card ? 'You missed this one before.' : ASKS[kind]}`), actions(tool('look', 'Show me', show))];
-        return [h('h2', {}, stage === 'right' ? clean ? 'Yes!' : 'Got it' : 'Here it is'), h('p', {}, why()), clean ? null : h('p', { class: 'quiet' }, 'This one comes back tomorrow.'),
-          actions(button(index + 1 < total ? 'Next' : 'Finish', () => { if (index + 1 < puzzles.length) { load(index + 1); draw(me); } else onDone(); }, 'main'))];
-      },
-    };
-    function tryMove(m) {
-      if (m === answer) { settle(clean); stage = 'right'; last = m; pos.make(m); sound.play('right'); twinkle(board, moveTo(m)); say('Yes!'); }
-      else { clean = false; feedback = `${capital(describeMove(pos, m))}: ${puzzleFeedback(pos, m, puzzles[index].kind)} Try again.`; sound.play('wrong'); say(feedback); }
-      draw(me); if (feedback && stage === 'try') toTop();
-    }
-    function show() { clean = false; settle(false); stage = 'shown'; draw(me); }
-    return me;
   }
 
   // ---------- bring in a game ----------

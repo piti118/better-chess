@@ -32,7 +32,7 @@ export const STARTS = {
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 
 // Linear interpolation along a table that rises (or falls) with skill.
-function lookUp(from, to, x) {
+export function lookUp(from, to, x) {
   const rising = from.at(-1) > from[0];
   for (let i = 1; i < from.length; i++) {
     const [a, b] = [from[i - 1], from[i]];

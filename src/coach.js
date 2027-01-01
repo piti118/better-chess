@@ -229,21 +229,9 @@ function backRankMate(pos, line) {
   });
 }
 
-// Why a puzzle answer is wrong, from the board alone.
-export function puzzleFeedback(pos, m, kind) {
-  if (kind === 'mate') {
-    return withMoves(pos, [m], () => (pos.inCheck()
-      ? `That is check, but they can answer with ${describeMove(pos, pos.legalMoves()[0])}.`
-      : "That isn't check, so their king is not under attack."));
-  }
-  if (!capturedType(pos, m)) return "That doesn't take anything. Look for a piece that nothing protects.";
-  return exchangeAfter(pos, m) > 0 ? 'That wins something, but there is a better piece to take.' : `That one is protected. They can take your ${nameAt(pos, moveFrom(m))} back.`;
-}
-
-// Why the right answer to a puzzle works.
-export function puzzleReason(pos, m, kind) {
-  if (kind === 'mate') return findIdea(pos, [m], "your opponent's").text;
-  return dangerCheck(pos).theirs.find(({ square }) => square === moveTo(m)).text;
+// Why `m` is not the checkmate that was asked for.
+export function notMateYet(pos, m) {
+  return withMoves(pos, [m], () => (pos.inCheck() ? `That is check, but they can answer with ${describeMove(pos, pos.legalMoves()[0])}.` : "That isn't check, and they have time to get away."));
 }
 
 // What it is called, what to do about it, and the same in one line.

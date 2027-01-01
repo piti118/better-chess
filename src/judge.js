@@ -1,9 +1,9 @@
 // The only way for the coach to have an opinion about a move. The screens never see a raw review.
 // Every judgement comes with `proofs`: moves that can be played out on the board and that end the way the words
 // say. A criticism without such a proof is dropped here, so no screen can show one.
-import { NAMES, comesSoon, countMaterial, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, FAR_AHEAD, POINTS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding, answerTempting, explainRescue } from './coach.js';
-import { mateIn } from './engine.js';
-import { moveFrom, moveTo, squareName } from './chess.js';
+import { NAMES, comesSoon, countMaterial, capturedType, capital, isGoodTrade, isAvoidable, whyNotTake, forcingNote, hardToSee, isCostly, costOf, EXPLAINS, FAR_AHEAD, POINTS, lineResult, reviewMove, winnings, describeMove, trimLine, findIdea, tellLine, explainStanding, answerTempting, explainRescue, notMateYet, threatenedSquares } from './coach.js';
+import { MATE, mateIn } from './engine.js';
+import { moveFrom, moveTo, moveToUci, squareName } from './chess.js';
 import { winChance } from './player.js';
 import { standing } from './standing.js';
 import { isStalemating } from './mate.js';
@@ -164,6 +164,25 @@ export function judgePractice(attempt, mistake) {
   return { ...attempt, verdict: isBest ? 'best' : 'good', badge: isBest ? null : 'That works',
     why: { squares: why.squares, tag: 'solved', title: rescue?.title ?? 'That solves it', text: [rescue?.text, tempting?.text, stronger && `Even stronger: ${describeMove(base, stronger.moves[0])}.`].filter(Boolean).join(' ') },
     proofs: [...(tempting?.line ? [{ label: `If they take the ${tempting.prey}`, title: `If they take the ${tempting.prey}`, kind: 'best', moves: [m, ...tempting.line] }] : []), ...(stronger ? [stronger] : [])] };
+}
+
+// A puzzle: does `attempt` answer it, and what is there to say? `puzzle` has `kind`, `moves` with the rival's move first,
+// `step` (which of the player's moves this is), `answers` where several moves are right, and `isTrap` where the move to judge is bait.
+// A wrong move gets its punishment shown, and never the answer, because the player gets another try.
+const SAME_WORTH = 70;
+export function judgePuzzle(attempt, { kind, moves, answers, step = 0, isTrap = false }) {
+  const { base, m, why, verdict } = attempt, uci = moveToUci(m), left = (moves.length >> 1) - step, mate = mateIn(attempt.scoreAfter);
+  const isMate = attempt.scoreAfter === MATE, isMating = kind.startsWith('mate');
+  const isPlanned = uci === moves[step * 2 + 1], isRight = !isTrap && (isPlanned || isMate || (answers ? answers.includes(uci) : isMating ? mate > 0 && mate < left : !isDrop(attempt) && attempt.scoreAfter >= attempt.scoreBefore - SAME_WORTH));
+  if (isRight) {
+    const danger = kind === 'save' ? threatenedSquares(base)[0] : undefined, rescue = danger ? explainRescue(base, m, danger.square) : null;
+    const said = rescue ?? (kind === 'nomate' ? { title: 'No checkmate today', text: why.strong ? why.text : 'After that, they have no checkmate on the next move.' } : why.strong ? why : { title: 'That works', text: '' });
+    return { isRight, isPlanned, isExplained: Boolean(rescue) || kind === 'nomate' || Boolean(why.strong), why: { squares: [], ...said }, proofs: kind === 'save' || kind === 'nomate' ? [] : attempt.proofs.filter(({ kind: way }) => way === 'best') };
+  }
+  const shown = isBad(attempt) && why.side === 'reply' ? attempt.proofs.filter(({ kind: way }) => way === 'bad').slice(0, 1) : [];
+  if (shown.length) return { isRight, verdict, why, proofs: shown };
+  if (isMating) return { isRight, why: { title: 'Not checkmate yet', text: notMateYet(base, m), squares: [] }, proofs: [] };
+  return { isRight, why: { title: answers ? 'Not quite' : 'There is more to win', text: answers ? 'There is a better way out of this.' : 'That loses nothing, but you can win something here.', squares: [] }, proofs: [] };
 }
 
 // One missed checkmate is a lesson, a row of them on the way to the win is not. The quicker way can still be looked at.

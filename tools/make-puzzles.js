@@ -1,72 +1,80 @@
-// Makes the daily puzzles from our own engine's self-play, so they are ours to ship. Two kinds:
-// "mate": exactly one move gives checkmate. "free": exactly one enemy piece can be taken with nothing to fear.
-// Usage: node tools/make-puzzles.js [seconds] > src/puzzles.js
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { availableParallelism } from 'node:os';
-import { Position, START_FEN, moveToUci } from '../src/chess.js';
-import { Engine, MATE } from '../src/engine.js';
-import { chooseMove } from '../src/opponent.js';
-import { dangerCheck } from '../src/coach.js';
+// Picks the puzzles that ship from what tools/find-puzzles.js found, and writes src/puzzles.js.
+// Usage: node tools/make-puzzles.js found.jsonl [more.jsonl ...]
+// A puzzle only ships if the coach can say why its answer works. The set covers every kind and every difficulty evenly.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { Position } from '../src/chess.js';
+import { Engine } from '../src/engine.js';
+import { judgePuzzle, judgeWithCare } from '../src/judge.js';
+import { lookNodes, REVIEW_NODES } from '../src/brain.js';
+import { YARDSTICK_RATINGS } from '../src/player.js';
 
-const EACH = 200, CLEAR_LEAD = 150, NODES = 30000, CHECK_NODES = 60000;
+const MOST = 90, BAND = 100, PER_BAND = 9; // of one kind: in all, and within one band of difficulty
+const UNRATED_SHIFT = 200; // keeps difficulties above 0 when nobody has rated any of the puzzles
 
-function seededRandom(seed) {
-  let x = seed * 7919 + 1;
-  return () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648;
+const all = process.argv.slice(2).flatMap((file) => readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line)));
+
+// People have rated the Lichess puzzles. What the app measured itself is put on the same scale by the puzzles that have both:
+// the middle rating of those around the same level, never falling.
+function scaleFrom(rated) {
+  if (rated.length < 50) return YARDSTICK_RATINGS.map((level) => level + UNRATED_SHIFT);
+  let highest = 0;
+  return YARDSTICK_RATINGS.map((level) => {
+    const near = [...rated].sort((a, b) => Math.abs(a.level - level) - Math.abs(b.level - level)).slice(0, Math.max(25, rated.length >> 4)).map(({ rating }) => rating).sort((a, b) => a - b);
+    return (highest = Math.max(highest, near[near.length >> 1]));
+  });
+}
+const scale = scaleFrom(all.filter(({ rating }) => rating));
+function onScale(level) {
+  const i = Math.min(Math.max(1, YARDSTICK_RATINGS.findIndex((x) => x >= level)), YARDSTICK_RATINGS.length - 1), [a, b] = [YARDSTICK_RATINGS[i - 1], YARDSTICK_RATINGS[i]];
+  return Math.round(Math.max(0, scale[i - 1] + (scale[i] - scale[i - 1]) * (level - a) / (b - a)));
 }
 
-function givesMate(pos, m) {
-  pos.make(m);
-  const isMate = pos.inCheck() && !pos.legalMoves().length;
-  pos.undo();
-  return isMate;
-}
-
-function puzzleFrom(engine, pos) {
-  const moves = pos.legalMoves(), mates = moves.filter((m) => givesMate(pos, m));
-  if (mates.length) return mates.length === 1 && moves.length >= 8 ? { kind: 'mate', fen: pos.fen(), answer: moveToUci(mates[0]) } : null;
-  const { theirs, inCheck } = dangerCheck(pos);
-  if (inCheck || theirs.length !== 1 || theirs[0].guarded || theirs[0].gain < 3) return null;
-  const { score, pv } = engine.search(pos, { nodes: NODES });
-  const captures = moves.filter((m) => moveToUci(m).slice(2, 4) === theirs[0].name);
-  // One way to take it, it really is the best move by far, and it is not part of something deeper.
-  if (captures.length !== 1 || pv[0] !== captures[0] || score > MATE / 2) return null;
-  const scoreOf = (m, nodes) => { pos.make(m); const s = -engine.search(pos, { nodes }).score; pos.undo(); return s; };
-  const others = moves.filter((m) => m !== captures[0]).map((m) => ({ m, quick: scoreOf(m, 5000) })).sort((a, b) => b.quick - a.quick).slice(0, 5);
-  const right = scoreOf(captures[0], CHECK_NODES);
-  if (others.some(({ m }) => scoreOf(m, CHECK_NODES) > right - CLEAR_LEAD)) return null;
-  return { kind: 'free', fen: pos.fen(), answer: moveToUci(captures[0]) };
-}
-
-function selfPlay(seed, seconds) {
-  const random = seededRandom(seed), engine = new Engine(), found = [], end = Date.now() + seconds * 1000;
-  while (Date.now() < end) {
-    const pos = new Position(START_FEN);
-    let last = -10;
-    for (let ply = 0; ply < 120 && !pos.outcome() && Date.now() < end; ply++) {
-      if (ply > 7 && ply - last > 7) {
-        const puzzle = puzzleFrom(engine, pos);
-        if (puzzle) { found.push(puzzle); last = ply; }
-      }
-      pos.make(chooseMove(engine, pos, 0.1 + random() * 0.5, random));
+const engine = new Engine();
+function look(start) {
+  const kept = new Map();
+  return (moves, isLong) => {
+    const key = `${isLong} ${moves}`;
+    if (!kept.has(key)) {
+      const pos = start.clone();
+      for (const uci of moves) pos.make(pos.findUci(uci));
+      kept.set(key, pos.outcome()?.winner === null ? { score: 0, pv: [] } : engine.search(pos, { nodes: lookNodes(pos, REVIEW_NODES, isLong) }));
     }
+    return kept.get(key);
+  };
+}
+// The app would say this about the right answer. Does it say enough?
+async function isExplained(puzzle) {
+  const start = new Position(puzzle.before);
+  start.make(start.findUci(puzzle.moves[0]));
+  const base = new Position(start.fen()), see = look(base), first = puzzle.answers ? puzzle.answers[0] : puzzle.moves[1];
+  const judged = judgePuzzle(await judgeWithCare(base, [first], see), { ...puzzle, step: 0 });
+  return puzzle.isTrap ? !judged.isRight && judged.proofs.length > 0 : judged.isRight && judged.isExplained;
+}
+
+const found = [...new Map(all.map((p) => [`${p.kind.replace(/\d/, '')} ${p.before.split(' ')[0]}`, p])).values()]
+  .map((p) => ({ ...p, rating: p.rating ?? onScale(p.level), id: p.id ? `${p.id}${p.rating ? '' : p.kind[0]}` : createHash('sha256').update(p.kind + p.before).digest('hex').slice(0, 8) }));
+const groups = new Map();
+for (const p of found) { const kind = p.kind === 'bait' ? `bait ${p.isTrap}` : p.kind; groups.set(kind, [...(groups.get(kind) ?? []), p]); }
+const picked = [], dropped = {};
+for (const [kind, list] of groups) {
+  const most = kind.startsWith('bait') ? MOST / 2 : MOST, bands = new Map();
+  let count = 0;
+  for (const p of list.sort((a, b) => a.id.localeCompare(b.id))) {
+    const band = Math.floor(p.rating / BAND);
+    if (count >= most || (bands.get(band) ?? 0) >= PER_BAND) continue;
+    if (!await isExplained(p)) { dropped[kind] = (dropped[kind] ?? 0) + 1; continue; }
+    bands.set(band, (bands.get(band) ?? 0) + 1); count++; picked.push(p);
   }
-  return found;
 }
-
-const pieceCount = ({ fen }) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
-
-if (!isMainThread) parentPort.postMessage(selfPlay(workerData.seed, workerData.seconds));
-else {
-  const seconds = Number(process.argv[2]) || 50;
-  const runs = await Promise.all(Array.from({ length: availableParallelism() }, (_, i) => new Promise((done, fail) => {
-    new Worker(new URL(import.meta.url), { workerData: { seed: i + 1, seconds } }).once('message', done).once('error', fail);
-  })));
-  const all = [...new Map(runs.flat().map((p) => [p.fen.split(' ')[0], p])).values()];
-  // Fewer pieces are easier to read, so those come first.
-  const pick = (kind) => all.filter((p) => p.kind === kind).slice(0, EACH).sort((a, b) => pieceCount(a) - pieceCount(b));
-  const show = (list) => `[\n${list.map((p) => `  ['${p.fen}', '${p.answer}'],`).join('\n')}\n]`;
-  const mates = pick('mate'), free = pick('free');
-  console.error(`${mates.length} checkmates, ${free.length} free pieces`);
-  console.log(`// Made by tools/make-puzzles.js: [position, the one right move], easier ones first.\nexport const MATE_PUZZLES = ${show(mates)};\nexport const FREE_PUZZLES = ${show(free)};`);
-}
+picked.sort((a, b) => a.rating - b.rating);
+const row = (p) => JSON.stringify([p.id, p.kind, p.rating, p.before, p.moves.join(' '), ...(p.answers ? [p.answers.join(' ')] : p.isTrap ? [p.better] : [])]);
+writeFileSync(new URL('../src/puzzles.js', import.meta.url), `// Made by tools/make-puzzles.js, the easiest first: [id, kind, difficulty, position before the rival's last move, moves from that one on, and
+// the moves that count as right, or what to play instead of walking into the trap].
+export const PUZZLES = [\n${picked.map((p) => `  ${row(p)},`).join('\n')}\n];
+// A level from playing games, and the puzzles that someone of that level solves half of the time.
+export const LEVEL_MAP = ${JSON.stringify([YARDSTICK_RATINGS, scale])};
+`);
+const counts = {};
+for (const { kind } of picked) counts[kind] = (counts[kind] ?? 0) + 1;
+console.log(`${found.length} found, ${picked.length} picked`, counts, 'not explained:', dropped, 'scale:', scale.join(' '));

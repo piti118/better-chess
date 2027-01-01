@@ -1,37 +1,104 @@
-// The daily set: mistakes and missed puzzles that are due come first, then new puzzles fill it up.
-import { MATE_PUZZLES, FREE_PUZZLES } from './puzzles.js';
+// The daily set. Each puzzle has a measured difficulty, and the player has a puzzle level on the same scale that moves
+// with every answer. So the next puzzle is only picked once the last one is answered: a little easy at first, a little hard
+// at the end, and easier again after a miss.
+import { PUZZLES, LEVEL_MAP } from './puzzles.js';
+import { lookUp } from './player.js';
+import { MAX_DONE, MAX_PUZZLE_LEVEL } from './store.js';
 
 // Off until the puzzles are better. Nothing in the app leads to them then, and days, missed puzzles and progress stay saved.
 export const HAS_DAILY = false;
 export const DAILY_SIZE = 5;
-const MAX_OWN = 2, MAX_MISSED = 2;
-const SOURCES = { free: FREE_PUZZLES, mate: MATE_PUZZLES };
+// How far below the player's level each puzzle of a set lies. Someone solves about 4 in 5 of the first, and 1 in 2 of the last.
+const CLIMB = [-260, -200, -140, -90, -30];
+const EASE = 70, EASE_BACK = 35; // easier after a miss, and back again with each one that is solved
+const RESULTS = { first: 1, second: 0.4, help: 0 }, SECOND_CHANCE = 0.5; // about half of the second tries work
+const FIRST_STEP = 90, LAST_STEP = 36, STEP_DOWN = 3; // how much one answer moves the level: a lot while it is new
+const NEAR = 40, MAX_MISSED = 2, MISSED_REACH = 90;
+
+// What goes wrong in the player's own games, and the puzzles that train it.
+const TRAINS = {
+  hanging: ['save', 'bait'], ignored: ['save', 'nomate'], badtrade: ['bait'], fork: ['fork', 'save'], pin: ['pin'], mated: ['nomate'],
+  backrank: ['nomate', 'mate1'], missedmate: ['mate1', 'mate2'], missedwin: ['free', 'fork'], line: ['guard', 'open', 'trapped'],
+};
+const RECENT_MISTAKES = 12, MOST_WEIGHT = 4;
 
 export const dayName = (now = Date.now()) => new Date(now).toLocaleDateString('sv'); // like 2026-01-31, in local time
 
-// Returns { puzzles, own }. A puzzle is { kind, fen, answer, card? }; `card` is set when it was missed before.
-export function planDaily(store, now = Date.now()) {
-  const own = store.dueCards(now).slice(0, MAX_OWN);
-  const puzzles = store.duePuzzles(now).slice(0, MAX_MISSED).map((card) => ({ kind: card.kind, fen: card.fen, answer: card.move, card }));
-  const next = { free: store.data.daily.free, mate: store.data.daily.mate };
-  for (let i = 0; own.length + puzzles.length < DAILY_SIZE; i++) {
-    const kind = i % 2 ? 'mate' : 'free', list = SOURCES[kind], [fen, answer] = list[next[kind]++ % list.length];
-    puzzles.push({ kind, fen, answer });
-  }
-  return { puzzles, own };
+const read = ([id, kind, rating, before, moves, extra = '']) => ({ id, kind, rating, before, moves: moves.split(' '), ...(kind === 'bait' ? { isTrap: extra !== '', better: extra } : extra && { answers: extra.split(' ') }) });
+const ALL = PUZZLES.map(read), BY_ID = new Map(ALL.map((p) => [p.id, p]));
+export const puzzleById = (id) => BY_ID.get(id);
+
+const clamp = (x) => Math.min(MAX_PUZZLE_LEVEL, Math.max(0, x));
+// Someone without a puzzle level yet starts from how well they play.
+export const startLevel = (rating) => Math.round(lookUp(LEVEL_MAP[0], LEVEL_MAP[1], rating));
+export const puzzleLevel = (store) => store.data.daily.level ?? startLevel(store.data.player?.rating ?? 0);
+
+export const solveChance = (level, rating) => 1 / (1 + 10 ** ((rating - level) / 400));
+export function moveLevel(level, answered, rating, result) {
+  const step = Math.max(LAST_STEP, FIRST_STEP - STEP_DOWN * answered);
+  const first = solveChance(level, rating), expected = first + (1 - first) * SECOND_CHANCE * RESULTS.second;
+  return Math.round(clamp(level + step * (RESULTS[result] - expected)));
 }
 
-// Call once per puzzle. A missed one comes back tomorrow, then after longer and longer breaks.
-export function gradePuzzle(store, { kind, fen, answer, card }, firstTry, now = Date.now()) {
-  if (card) return store.gradeCard(card, firstTry, now);
-  store.data.daily[kind]++;
-  if (!firstTry) store.addCard(fen, answer, 'puzzle', kind, now);
-  store.save();
+// Kinds the player needs more than others, from their latest mistakes.
+function weights(store) {
+  const count = {};
+  for (const { tag } of store.ownCards.filter(({ place }) => place !== 'small').slice(0, RECENT_MISTAKES)) for (const kind of TRAINS[tag] ?? []) count[kind] = (count[kind] ?? 0) + 1;
+  return (kind) => Math.min(MOST_WEIGHT, 1 + (count[kind] ?? 0));
+}
+
+// Missed puzzles of the first version were all one move long, and among the easy ones.
+const OLD_RATING = Math.min(...ALL.map(({ rating }) => rating));
+const fromCard = (card) => (card.kind === 'puzzle' ? BY_ID.has(card.tag) && { ...BY_ID.get(card.tag), card } : { id: '', kind: card.kind === 'mate' ? 'mate1' : 'free', rating: OLD_RATING, before: null, fen: card.fen, moves: [card.move], card });
+
+// One set of five. Ask for next(), then say how it went with grade().
+export class DailySet {
+  constructor(store, { random = Math.random, now = Date.now } = {}) { Object.assign(this, { store, random, now, index: 0, ease: 0, missed: 0, kinds: [], results: [], from: puzzleLevel(store), puzzle: null }); }
+
+  get isOver() { return this.index >= DAILY_SIZE; }
+  get target() { return puzzleLevel(this.store) + CLIMB[this.index] - this.ease; }
+
+  next() {
+    const target = this.target, missed = this.missed < MAX_MISSED ? this.store.duePuzzles(this.now()).map(fromCard).filter(Boolean) : [];
+    // The easy start of a set takes one from long ago, however easy it has become.
+    const again = missed.filter(({ rating }) => Math.abs(rating - target) <= MISSED_REACH || this.index === 0 && rating < target).sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target))[0];
+    if (again) this.missed++;
+    this.puzzle = again ?? this.pick(target);
+    this.kinds.push(this.puzzle.kind);
+    return this.puzzle;
+  }
+
+  pick(target) {
+    const { done } = this.store.data.daily, seen = new Set(done), waiting = new Set(this.store.data.cards.map(({ tag }) => tag)), isNew = ({ id }) => !seen.has(id) && !waiting.has(id);
+    // When everything near their level is done, the ones from longest ago come back.
+    const order = new Map(done.map((id, i) => [id, i])), fresh = ALL.filter(isNew), pool = fresh.some(({ rating }) => Math.abs(rating - target) <= NEAR * 2) ? fresh : [...ALL].sort((a, b) => (order.get(b.id) ?? Infinity) - (order.get(a.id) ?? Infinity)).slice(0, ALL.length >> 1);
+    const gap = ({ rating }) => Math.abs(rating - target), closest = Math.min(...pool.map(gap)), near = pool.filter((p) => gap(p) <= Math.max(NEAR, closest + NEAR / 2));
+    // Another kind than the last two, if there is one at this level.
+    const others = near.filter(({ kind }) => !this.kinds.slice(-2).includes(kind)), weigh = weights(this.store), byKind = new Map();
+    for (const p of others.length ? others : near) byKind.set(p.kind, [...(byKind.get(p.kind) ?? []), p]);
+    const kinds = [...byKind.keys()];
+    let ticket = this.random() * kinds.reduce((sum, kind) => sum + weigh(kind), 0);
+    const list = byKind.get(kinds.find((kind) => (ticket -= weigh(kind)) <= 0) ?? kinds[0]);
+    return list[Math.floor(this.random() * list.length)];
+  }
+
+  // `result`: 'first' try, 'second' try or later, or 'help'. Anything but the first comes back tomorrow, then after longer and longer breaks.
+  grade(result) {
+    const { store, puzzle } = this, { daily } = store.data, now = this.now();
+    daily.level = moveLevel(puzzleLevel(store), daily.answers, puzzle.rating, result);
+    daily.answers++;
+    if (puzzle.id) daily.done = [puzzle.id, ...daily.done.filter((id) => id !== puzzle.id)].slice(0, MAX_DONE);
+    if (puzzle.card) store.gradeCard(puzzle.card, result === 'first', now);
+    else if (result !== 'first') store.addCard(puzzle.before, puzzle.moves[0], puzzle.id, 'puzzle', now);
+    this.ease = result === 'first' ? Math.max(0, this.ease - EASE_BACK) : this.ease + EASE;
+    this.results.push(result); this.index++;
+    if (this.isOver) finishDaily(store, now);
+    store.save();
+  }
 }
 
 export const isDailyDone = (store, now = Date.now()) => store.data.daily.day === dayName(now);
-export function finishDaily(store, now = Date.now()) {
+function finishDaily(store, now) {
   if (isDailyDone(store, now)) return;
   store.data.daily.day = dayName(now); store.data.daily.days++;
-  store.save();
 }
