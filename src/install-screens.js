@@ -47,7 +47,7 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
     const byButton = () => [
       h('h2', {}, `Put it on your ${where}`),
       h('p', {}, 'Your games come along.'),
-      button('Install Better Chess', () => installer.ask(), 'main wide'),
+      button('Install Pon Chess', () => installer.ask(), 'main wide'),
     ];
     const byHand = () => [
       h('h2', {}, place.kind === 'mac' ? 'Put it in your Dock' : 'Put it on your Home Screen'),
@@ -74,7 +74,7 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
     const me = { tab, plain: true, view: board, panel: () => [
       h('h2', {}, 'Bring your games here'),
       h('ol', { class: 'guide' },
-        h('li', {}, h('p', {}, 'Open Better Chess in the browser, where your games are.')),
+        h('li', {}, h('p', {}, 'Open Pon Chess in the browser, where your games are.')),
         h('li', {}, h('p', {}, 'Tap Progress, then Show me how, then Copy my games.')),
         h('li', {}, h('p', {}, 'Come back here and paste.'), button('Paste my games', paste, 'main wide'), message ? h('p', { class: 'notice', role: 'alert' }, message) : null)),
       h('p', { class: 'quiet' }, 'Have a backup file? Restore it in Settings.'),
@@ -94,7 +94,7 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
   // After the first game, until someone says not now. It stays under Progress.
   function playRow(back) {
     if (!installer.canInstall || !installer.isPhone || !store.data.games.length || isLater()) return null;
-    return row('Put Better Chess on your Home Screen.', 'Show me how', () => open(guideScreen({ back, backLabel: 'Back to play', tab: 'play' })), button('Not now', later, 'small'));
+    return row('Put Pon Chess on your Home Screen.', 'Show me how', () => open(guideScreen({ back, backLabel: 'Back to play', tab: 'play' })), button('Not now', later, 'small'));
   }
   function progressPart(back) {
     const way = { back, backLabel: 'Back to progress', tab: 'progress' };

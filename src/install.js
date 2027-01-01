@@ -29,7 +29,7 @@ const TO_HOME = [
   { picture: 'sheet', text: 'Scroll down to Add to Home Screen and tap it. If it isn\'t there, tap View More first.' },
   { picture: 'add', text: 'If you see Open as Web App, leave it on. Then tap Add.' },
 ];
-const OPEN = { picture: 'home', text: 'Close this page and open Better Chess from your Home Screen.' };
+const OPEN = { picture: 'home', text: 'Close this page and open Pon Chess from your Home Screen.' };
 const SHARE = 'the Share button, a square with an arrow pointing up';
 const OR_SHARE = `Do you see ${SHARE}? Tap that instead and skip the next step.`;
 
@@ -41,7 +41,7 @@ export function installSteps({ kind, version }) {
   if (kind === 'ipad') return [{ picture: 'share-above', text: `Tap ${SHARE}. It is at the top of the screen.` }, ...TO_HOME, OPEN];
   if (kind === 'ios-browser') return [{ picture: 'share-above', text: `Tap ${SHARE}. It is beside the address bar.`, note: 'Can\'t find it? Open this page in Safari and look for the guide there.' }, ...TO_HOME, OPEN];
   if (kind === 'android') return [{ picture: 'android-dots', text: 'Open the menu of your browser. It is often three dots beside the address bar.' }, { picture: 'android-menu', text: 'Tap the line that says Install or Add to Home screen, then confirm.' }, OPEN];
-  if (kind === 'mac') return [{ picture: 'dock', text: 'In the menu bar at the top, click File, then Add to Dock.' }, { text: 'Click Add. Then open Better Chess from your Dock.' }];
+  if (kind === 'mac') return [{ picture: 'dock', text: 'In the menu bar at the top, click File, then Add to Dock.' }, { text: 'Click Add. Then open Pon Chess from your Dock.' }];
   return [];
 }
 

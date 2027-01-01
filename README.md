@@ -1,6 +1,8 @@
-# Better Chess
+# Pon Chess
 
 A chess app for beginners that plays, reviews and explains entirely on the device. No server, no accounts, no dependencies.
+
+It was called Better Chess at first. The repository, the web address, the storage keys and `dist/better-chess.html` keep that name, because installed apps and saved games depend on the address and the keys.
 
 - `dist/better-chess.html` (after `npm run build`): the whole app in one file. Open it in a browser, with or without internet.
 - `dist/pwa/`: the installable web app, published from `main` to GitHub Pages. The app shows how to add it to the home screen of the phone it is opened on.
@@ -20,7 +22,7 @@ A chess app for beginners that plays, reviews and explains entirely on the devic
     node tests/e2e/scenes.js    # the castling, queen, promotion and en passant scenes are short, can be skipped and leave nothing behind
     node tests/e2e/resign.js    # giving up offers another game or a review, and counts exactly once
     node tests/e2e/walk.js      # every highlight of a game fits on a phone without scrolling
-    node tests/e2e/turn.js      # the phone can be turned at any moment, and nothing gets lost
+    node tests/e2e/turn.js      # the phone can be turned, folded and unfolded at any moment, and nothing gets lost
     node tests/e2e/players.js   # two people on one phone keep their progress apart, and deleting and backups do only what they say
     node tests/e2e/install.js   # every phone gets the install steps that fit it, and games move into the installed app
     node tests/e2e/awake.js     # the screen stays on while it should, and a review that was cut short carries on

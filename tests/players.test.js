@@ -105,7 +105,7 @@ test('a backup that does not fit changes nothing', () => {
 
 test('bad backups and lists are refused or cleaned', () => {
   const data = emptyData();
-  for (const bad of [{ version: 2 }, { version: 2, players: [] }, { version: 2, players: [{ id: 'a', name: 'A' }] }, { version: 2, players: [{ id: '../x', data }] }, { version: 2, players: [{ id: 'a', data }, { id: 'a', data }] }]) assert.throws(() => readBackup(JSON.stringify(bad)), /not a Better Chess backup/);
+  for (const bad of [{ version: 2 }, { version: 2, players: [] }, { version: 2, players: [{ id: 'a', name: 'A' }] }, { version: 2, players: [{ id: '../x', data }] }, { version: 2, players: [{ id: 'a', data }, { id: 'a', data }] }]) assert.throws(() => readBackup(JSON.stringify(bad)), /not a Pon Chess backup/);
   assert.throws(() => readBackup('hello'), SyntaxError);
   const { players, playing } = cleanPlayers({ players: [{ id: 'a', name: '  Ann   Lee ', face: 'fox' }, { id: 'b', name: 'ann lee', face: 'fox' }, { id: 'c', name: 7, face: 'constructor' }, null], playing: 'zz' });
   assert.deepEqual(players.map(({ name }) => name), ['Ann Lee', 'ann lee 2', 'Blub']);
