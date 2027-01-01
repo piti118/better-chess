@@ -96,8 +96,8 @@
   :is(.pon,.you) svg{transform-origin:50% 100%;display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(2px 0 0 var(--paper)) drop-shadow(-2px 0 0 var(--paper)) drop-shadow(0 2px 0 var(--paper)) drop-shadow(0 -2px 0 var(--paper)) var(--shade,)}
   .cast::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,var(--rays) 1.1px,#0000 1.4px) 0 0/6px 6px;mask:linear-gradient(#0000 25%,#0008)}
   .cast:is(.mood-shock,.mood-spark,.mood-win)::after{background:repeating-conic-gradient(from 3deg at calc(100% - 130px) 62%,var(--rays) 0 .9deg,#0000 1.1deg 5deg,var(--rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 130px) 62%,#0000 105px,#000 190px)}
-  .cast::before{content:"";position:absolute;z-index:1;top:calc(var(--lift,0px) - 11px);left:58px;width:46px;height:27px;background:var(--pen);clip-path:polygon(0 0,70% 0,100% 100%)}
-  .cast .tail{position:absolute;z-index:2;top:calc(var(--lift,0px) - 13px);left:64px;width:30px;height:20px;background:var(--paper);clip-path:polygon(0 0,66% 0,100% 100%)}
+  .cast::before{content:"";position:absolute;z-index:1;top:calc(var(--lift,0px) - 11px);right:104px;width:46px;height:27px;background:var(--pen);clip-path:polygon(0 0,70% 0,100% 100%)}
+  .cast .tail{position:absolute;z-index:2;top:calc(var(--lift,0px) - 13px);right:114px;width:30px;height:20px;background:var(--paper);clip-path:polygon(0 0,66% 0,100% 100%)}
   .line+.cast::before,.line+.cast .tail{display:none}
   @container (max-height:58px){.pon,.you,.beside,.tail{display:none!important}.cast::before,.cast::after{display:none}}
   :is(.suit,.skin,.muzzle,.paper,.base,.mane,.scarf){fill:#fff;stroke:var(--pen);stroke-width:5;stroke-linejoin:round}.fill{fill:var(--pen)}.suit{fill:var(--coat)}.skin{fill:var(--face)}.muzzle{fill:var(--tone)}.cheek{fill:var(--cheek)}.cheek.full{stroke:var(--pen);stroke-width:4}.crumb{fill:var(--mane)}.stitch{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}.base{fill:var(--base)}.mane{fill:var(--mane)}.scarf{fill:var(--scarf)}:is(.cast,.mini) .red{fill:var(--blood)}:is(.cast,.mini) .glint{fill:var(--glint)}:is(.cast,.mini) :is(.red,.glint){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.shine{fill:#fff}.mouth{fill:var(--pen);stroke:var(--pen);stroke-width:4;stroke-linejoin:round}:is(.cast,.mini) :is(path.line,.thick){fill:none;stroke:var(--pen);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;background:none;border:0}:is(.cast,.mini) .thick{stroke-width:6}
@@ -214,7 +214,6 @@
     .by-teacher :is(.you,.beside){height:min(62%,29cqw,120px);--shade:saturate(.75) brightness(.86)}
     .pon{right:auto;left:50%;translate:-50%;height:min(100% + 8px,46cqw,240px)}
     .says:has(+.cast:not(.by-rival)){align-self:flex-end}
-    .cast::before{left:auto;right:104px}.cast .tail{left:auto;right:114px}
     .by-rival::before{right:auto;left:70px;scale:-1 1}.by-rival .tail{right:auto;left:80px;scale:-1 1}
     .by-teacher::before{right:calc(50% - 6px)}.by-teacher .tail{right:calc(50% + 4px)}
     .cast::after{opacity:.6}
