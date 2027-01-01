@@ -17,11 +17,15 @@ const here = dirname(fileURLToPath(import.meta.url)), [,, wanted = 'sky', shots]
 const APP = pathToFileURL(join(here, '..', '..', 'dist', 'better-chess.html')).href;
 const PGN = readFileSync(join(here, 'offline.js'), 'utf8').match(/^const PGN = '(.*)';$/m)[1].replaceAll('\\n', '\n');
 const SIZES = [[1440, 900], [1024, 700], [1280, 640], [1512, 860], [1920, 1080], [2560, 1300], [1100, 1000], [820, 1100], [390, 700], [320, 568],
-  // Phones held sideways. The third number is what the camera takes away at either side; the line to swipe up from comes with it.
-  [932, 430, 59], [844, 390, 47], [740, 320, 47], [667, 375], [568, 320]];
+  // Phones held sideways. What comes third is the room that the phone keeps for its camera, its clock and the line to swipe up from.
+  ...[[932, 430, 59], [844, 390, 47], [740, 320, 47]].map(([width, height, side]) => [width, height, { left: side, right: side, bottom: 21 }]), [667, 375], [568, 320],
+  // Tablets: upright, sideways, and half of the screen.
+  ...[[820, 1180], [1180, 820], [744, 1133], [1024, 1366], [590, 820]].map(([width, height]) => [width, height, { top: 24, bottom: 20 }]),
+  // The iPhone Duo folded, folded and turned, and unfolded with either side up. Sizes from https://individuation.dev/guides/iphone-duo-screen-sizes/
+  [466, 678, { right: 84, bottom: 34 }], [678, 466, { left: 84, bottom: 34 }], [951, 669, { right: 84, bottom: 34 }], [669, 951, { top: 82, bottom: 34 }]];
 const ALL_LOOKS = Object.entries(LOOKS).map(([name, { style, colors }]) => ({ name, style, colors }));
 const READ_SIZES = [[1440, 900], [390, 700]];
-const SHOT_SIZES = ['1440x900', '1024x700', '2560x1300', '844x390', '667x375'];
+const SHOT_SIZES = ['1440x900', '1024x700', '2560x1300', '844x390', '667x375', '1180x820', '820x1180', '951x669', '669x951', '466x678'];
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 // Reported by a player: this reason did not fit on the phone, and its last line was cut off behind the buttons.
 const LONG_REASON = 'rnb1kbnr/pppp3p/5qP1/4p2Q/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 5';
@@ -171,8 +175,8 @@ async function look(page, screen) {
   screens++;
   await page.locator('.scene').waitFor({ state: 'detached' }); // a queen taken just now covers the board for a moment
   const phone = await page.context().newCDPSession(page);
-  for (const [width, height, inset = 0] of SIZES) {
-    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: inset, right: inset, bottom: inset ? 21 : 0 } });
+  for (const [width, height, edges = {}] of SIZES) {
+    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: edges });
     const size = `${width}x${height}`;
     await page.setViewportSize({ width, height });
     await page.evaluate(() => { scrollTo(0, 0); document.querySelectorAll('.panel, dialog').forEach((el) => { el.scrollTop = 0; }); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });

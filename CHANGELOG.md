@@ -5,6 +5,7 @@ The app shows this list under Progress, so it is written for players. How to add
 ## 2027-01-01
 
 - The app has a new name: Pon Chess. Your games are all still here.
+- Made to fit iPads, and the iPhone Duo folded and unfolded.
 - The daily puzzles are taking a break, until they are better.
 - Sideways, the board fills the height, with everything else beside it.
 - Menus no longer show a board that can't be played.

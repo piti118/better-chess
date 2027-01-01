@@ -145,16 +145,19 @@
 }
 @keyframes pop{from{transform:scale(var(--from,.88))}60%{transform:scale(var(--over,1.04))}}
 @keyframes blink{0%,96%{opacity:0}97%{opacity:1}100%{opacity:0}}
-@media(max-width:1000px) and (max-aspect-ratio:1/1){
-  :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px -16px 0;padding-left:16px}.panel{outline:0;border-top:3px solid var(--pen)}.focus .panel{border:0}nav{border-top-width:3px}}
+@media(max-width:1099px) and (max-aspect-ratio:1/1){
+  :root[data-look=comic]{.focus .panel{--gutter:16px;padding-top:12px}.banner{margin:-14px calc(-1*var(--right)) 0 calc(-1*var(--left));padding-left:var(--left)}.banner :is(.pon,.you){right:calc(var(--right) - 10px)}.plain .panel{padding-inline:var(--left) var(--right)}.panel{outline:0;border-top:3px solid var(--pen)}.focus .panel{border:0}nav{border-top-width:3px}}
   @media(max-height:650px){:root[data-look=comic] .banner{margin-top:-10px}}
   /* A menu goes from edge to edge, down to the tabs. */
-  :root[data-look=comic] .plain main{flex:1;align-items:stretch;margin-inline:calc(-1*max(16px,env(safe-area-inset-left)));padding-bottom:0}
+  :root[data-look=comic] .plain main{flex:1;align-items:stretch;margin-inline:calc(-1*var(--left)) calc(-1*var(--right));padding-bottom:0}
   :root[data-look=comic] #app.plain:not(.focus){padding-bottom:calc(58px + env(safe-area-inset-bottom))}
   :root[data-look=comic] nav{background:var(--sky)}
 }
+/* With this much width a short balloon would end before its tail. */
+@media(min-width:580px) and (max-width:1099px) and (max-aspect-ratio:1/1){:root[data-look=comic] .focus .panel>.says:not(:has(.turn)){width:100%}}
+@media(min-width:700px) and (min-height:800px) and (max-aspect-ratio:1/1){:root[data-look=comic]{.plain .banner{height:176px;h2{font-size:30px}:is(.pon,.you){height:190px;bottom:-26px}}.focus h2.turn{font-size:24px}}}
 /* Where a menu is one page in the middle, the strip with the title and the face stands beside the words and stays there. */
-@media(min-width:1001px),(min-aspect-ratio:1001/1000){
+@media(min-width:1100px),(min-aspect-ratio:1001/1000){
   :root[data-look=comic] .plain .panel:has(>.banner){
     --side:clamp(170px,31vw,320px);padding-left:calc(var(--side) + 20px);min-height:calc(100vh - var(--bar) - 24px);
     .banner{position:fixed;width:var(--side);height:calc(100vh - var(--bar) - 24px);margin:-20px 0 0 calc(-20px - var(--side));align-items:start;padding:26px 14px 0;border:0;border-right:3px solid var(--pen)}
@@ -176,6 +179,8 @@
     .sheet{border-width:0 0 0 3px}.sheet>.banner .guest{margin-right:calc(var(--right) - 12px)}
   }
 }
+@media(max-height:500px) and (min-aspect-ratio:1/1) and (max-width:700px){:root[data-look=comic] .shout em{font-size:25px}}
+@media(min-height:501px) and (max-width:1099px) and (min-aspect-ratio:1001/1000){:root[data-look=comic] .shout.bad em{font-size:36px}}
 /* The rival's face. Baron Brick is always darker than the coach. */
 :root[data-look=comic]{
   :is(.cast,.mini,.rival-face) :is(.drop,.gold,.shades,.teeth){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.drop{fill:var(--drop)}.gold{fill:var(--gold)}.shades{fill:var(--pen)}.teeth{fill:#fff}.cover{fill:var(--face)}.shine{fill:#fff}
