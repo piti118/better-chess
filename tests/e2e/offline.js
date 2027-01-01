@@ -9,6 +9,7 @@ import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { server } from '../../tools/serve.js';
+import { HAS_DAILY } from '../../src/daily.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), shots = process.argv[2];
@@ -369,6 +370,22 @@ async function checkLooks(page) {
   console.log('Looks: changed, remembered and changed back');
 }
 
+// While the daily puzzles are away nothing leads to them, and what was saved about them stays.
+async function checkNoDaily(page) {
+  const missed = { fen: '5k2/8/1p4Q1/4B3/4PK2/8/8/8 w - - 5 56', move: 'e5d6', tag: 'puzzle', kind: 'mate', step: 1, due: 5 }, daily = { day: '2026-01-02', days: 4, free: 9, mate: 6 };
+  const saved = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); return [d.daily, d.cards]; });
+  await page.evaluate(([card, days]) => { const d = JSON.parse(localStorage.getItem('better-chess')); Object.assign(d, { current: null, cards: [card], daily: days }); localStorage.setItem('better-chess', JSON.stringify(d)); }, [missed, daily]);
+  await page.reload();
+  await goToTab(page, 'Play'); await page.getByRole('heading', { name: 'Play a game' }).waitFor();
+  assert.equal(await page.locator('.panel').getByText(/puzzle/i).count(), 0);
+  await goToTab(page, 'Practice');
+  assert.deepEqual(await page.locator('.tile strong').allInnerTexts(), ['Endings', 'Your mistakes', 'How the pieces move']);
+  const end = await page.locator('.tile').last().boundingBox(); assert.ok(end.y + end.height <= page.viewportSize().height, 'Practice fits without scrolling'); await shot(page, 'phone-practice-three');
+  await goToTab(page, 'Play'); await tap(page, 'White'); // saves everything again
+  assert.deepEqual(await saved(), [daily, [missed]]);
+  console.log('The daily puzzles are out of sight, and their progress is kept');
+}
+
 async function checkDaily(page) {
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); });
   await page.reload();
@@ -664,4 +681,4 @@ const small = (check) => async (page) => { await page.setViewportSize({ width: 3
 
 // Two at a time: more would slow the engine down enough to hit the time limits.
 await Promise.all([installedApp(), oneFile()]);
-await Promise.all([feature(checkLooks, checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkLeaving), small(checkStalemate), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(checkDaily)), feature(checkPhones)]);
+await Promise.all([feature(checkLooks, checkCoach, small(checkMated), checkAccents, small(checkRefused), small(checkLeaving), small(checkStalemate), small(checkShowMe), small(checkDanger), small(checkOtherCheckmate), small(checkLeadUp), small(HAS_DAILY ? checkDaily : checkNoDaily)), feature(checkPhones)]);

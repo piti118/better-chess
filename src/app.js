@@ -42,7 +42,7 @@ import { GENTLE } from './opponent.js';
 import { lessonScreens } from './lesson-screen.js';
 import { firstTip } from './first-tips.js';
 import { ENDINGS, nextEnding, gradeEnding } from './endings.js';
-import { DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
+import { HAS_DAILY, DAILY_SIZE, planDaily, gradePuzzle, isDailyDone, finishDaily } from './daily.js';
 
 const BIG_SWING = 15;
 const BIG_MISTAKES = 3, BOT_PAUSE_MS = 450, PRACTICE_SIZE = 5;
@@ -560,7 +560,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       today(),
       h('p', { class: 'offline' }, offline.text()),
     ];
-    const today = () => (isNewcomer() ? h('div', { class: 'today' }, h('span', {}, 'New to chess? Learn how the pieces move.'), button(lessons.isStarted() ? 'Carry on' : 'Start', learn, 'small')) : isDailyDone(store) ? null : h('div', { class: 'today' }, h('span', {}, `Today's ${DAILY_SIZE} puzzles are ready.`), button('Start', startDaily, 'small')));
+    const today = () => (isNewcomer() ? h('div', { class: 'today' }, h('span', {}, 'New to chess? Learn how the pieces move.'), button(lessons.isStarted() ? 'Carry on' : 'Start', learn, 'small')) : !HAS_DAILY || isDailyDone(store) ? null : h('div', { class: 'today' }, h('span', {}, `Today's ${DAILY_SIZE} puzzles are ready.`), button('Start', startDaily, 'small')));
     return {
       tab: 'play', plain: true, isYours: Boolean(data.player), idle: () => true,
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
@@ -1462,7 +1462,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         h('h2', {}, 'Practice'),
         tag ? h('p', { class: 'advice' }, HABITS[tag][2]) : null,
         tiles(
-          tile({ picture: 'daily', name: `Daily ${DAILY_SIZE}`, fact: isDailyDone(store) ? `Done for today. ${DAILY_SIZE} more?` : days ? `${days} ${days === 1 ? 'day' : 'days'} so far` : 'Quick puzzles', onOpen: startDaily, isWide: true }),
+          HAS_DAILY && tile({ picture: 'daily', name: `Daily ${DAILY_SIZE}`, fact: isDailyDone(store) ? `Done for today. ${DAILY_SIZE} more?` : days ? `${days} ${days === 1 ? 'day' : 'days'} so far` : 'Quick puzzles', onOpen: startDaily, isWide: true }),
           tile({ picture: 'endings', name: 'Endings', fact: endingFact(), onOpen: startEnding }),
           tile({ picture: 'mistakes', name: 'Your mistakes', fact: due.length ? `${due.length} left` : cards.length ? 'All caught up' : 'None waiting', onOpen: practice(due.length ? due : cards), isOff: !cards.length }),
           tile({ picture: 'lesson', name: 'How the pieces move', fact: lessons.isStarted() ? 'Carry on' : 'The lesson', onOpen: () => lessons.openList(() => open(mistakesScreen())), isWide: true })),
