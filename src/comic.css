@@ -153,6 +153,29 @@
   :root[data-look=comic] #app.plain:not(.focus){padding-bottom:calc(58px + env(safe-area-inset-bottom))}
   :root[data-look=comic] nav{background:var(--sky)}
 }
+/* Where a menu is one page in the middle, the strip with the title and the face stands beside the words and stays there. */
+@media(min-width:1001px),(min-aspect-ratio:1001/1000){
+  :root[data-look=comic] .plain .panel:has(>.banner){
+    --side:clamp(170px,31vw,320px);padding-left:calc(var(--side) + 20px);min-height:calc(100vh - var(--bar) - 24px);
+    .banner{position:fixed;width:var(--side);height:calc(100vh - var(--bar) - 24px);margin:-20px 0 0 calc(-20px - var(--side));align-items:start;padding:26px 14px 0;border:0;border-right:3px solid var(--pen)}
+    .banner h2{font-size:clamp(18px,2.6vw,26px)}
+    .banner :is(.pon,.you){right:calc(50% - var(--tall)/2);bottom:-22px;height:var(--tall);--tall:min(var(--side) - 8px,70vh)}
+    .banner .cast::after{background:repeating-conic-gradient(from 3deg at 50% 66%,var(--banner-rays) 0 .9deg,#0000 1.1deg 5deg,var(--banner-rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at 50% 66%,#0000 90px,#000 190px)}
+    .says:has(.advice)::before{right:auto;left:-20px;top:14px;width:24px;height:26px;clip-path:polygon(0 60%,100% 0,100% 100%)}.says:has(.advice)::after{right:auto;left:-11px;top:19px;width:16px;height:16px;clip-path:polygon(0 60%,100% 0,100% 100%)}
+  }
+}
+@media(max-height:500px) and (min-aspect-ratio:1/1){
+  :root[data-look=comic]{
+    .plain .panel{outline:0;border-top:3px solid var(--pen);min-height:calc(100vh - var(--bar));min-height:calc(100dvh - var(--bar))}
+    .plain .panel:has(>.banner){--side:calc(clamp(170px,31vw,300px) + var(--left) - 12px);padding-left:calc(var(--side) + 16px);
+      .banner{height:auto;inset:calc(var(--bar) + 3px) auto 0 0;margin:0;padding:20px 12px 0 calc(var(--left) + 4px)}
+      .banner :is(.pon,.you){right:calc(50% - var(--tall)/2 - var(--left)/2 + 6px);--tall:min(210px,70vh - 40px)}
+    }
+    .focus .panel{--gutter:12px;border:0;outline:0;border-left:3px solid var(--line);border-top:3px solid var(--line)}
+    .focus .actions{margin-right:calc(-1*(var(--right) + 4px));padding-right:calc(var(--right) + 4px)}.shout em{font-size:clamp(25px,4.4vw,32px)}.shout.bad em{font-size:clamp(25px,4.6vw,40px)}
+    .sheet{border-width:0 0 0 3px}.sheet>.banner .guest{margin-right:calc(var(--right) - 12px)}
+  }
+}
 /* The rival's face. Baron Brick is always darker than the coach. */
 :root[data-look=comic]{
   :is(.cast,.mini,.rival-face) :is(.drop,.gold,.shades,.teeth){stroke:var(--pen);stroke-width:4;stroke-linejoin:round}.drop{fill:var(--drop)}.gold{fill:var(--gold)}.shades{fill:var(--pen)}.teeth{fill:#fff}.cover{fill:var(--face)}.shine{fill:#fff}

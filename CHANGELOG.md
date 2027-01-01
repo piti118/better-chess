@@ -2,6 +2,11 @@
 
 The app shows this list under Progress, so it is written for players. How to add a line is in [DESIGN.md](DESIGN.md#whats-new).
 
+## 2027-01-01
+
+- Sideways, the board fills the height, with everything else beside it.
+- Menus no longer show a board that can't be played.
+
 ## 2026-12-31
 
 - Practice: every move that solves the problem counts, and says why it works.

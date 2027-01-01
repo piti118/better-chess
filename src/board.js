@@ -98,7 +98,7 @@ export class Board {
     const [x, y] = this.center(stamp.square);
     this.stamp.className = `stamp ${stamp.verdict}`; this.stamp.setAttribute('aria-label', `${stamp.label}, ${squareName(stamp.square)}`);
     this.stamp.textContent = STAMPS[stamp.verdict];
-    this.stamp.style.left = `${Math.min(x + 40, 750) / 8}%`; this.stamp.style.top = `${Math.max(y - 40, 28) / 8}%`;
+    this.stamp.style.left = `${Math.min(x + 40, 750) / 8}%`; this.stamp.style.top = `max(${Math.max(y - 40, 28) / 8}%, var(--stamp-top, 0px))`;
     if (!isFresh) return;
     popIn(this.stamp);
     if (stamp.verdict === 'brilliant') this.onBrilliant?.(stamp.square);

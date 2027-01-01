@@ -43,6 +43,8 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 - A picked choice has its color and a tick.
 - A menu lies on the color of the look (`--page`), day and night, from edge to edge on a phone and down to the tabs. Never on blank paper: black words on white look like another app. Three things lie on it, and nothing else: what is said is in a balloon, what is listed is in a paper box with a slanted title (`.box`), and what someone picks is a tile or a button.
 - A page that leads to different things to do is made of tiles (`src/tiles.js`): a color, a picture of its own, a name and at most one short fact. The whole tile is the button. The page fits a phone without scrolling.
+- A board is only in view when it is part of what is going on. A menu never shows one: it looks ready to play and isn't. On an upright phone the title strip is above the page. Sideways and on a computer it stands at the left and stays there, and the page scrolls beside it.
+- A phone held sideways gives its whole height to the board. The way out, the words, the faces and the buttons stand beside it, in the same order as upright, and nothing scrolls during a game. Color runs to the edges of the screen, but nothing to read or tap lies under the camera, on either side. A sheet covers that side only.
 - On a wider screen the board and the words beside it have the same frame, and their edges line up.
 - No soft shadows, gradients or see-through panels. Depth is a flat shade, lines or a solid offset.
 

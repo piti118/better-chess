@@ -1,4 +1,4 @@
-// Opens every screen at laptop, large and phone window sizes and looks for text, badges or focus rings that are
+// Opens every screen at laptop, large and phone window sizes, upright and sideways, and looks for text, badges or focus rings that are
 // cut off, and for missing space at the edges. Then looks for text and icons that are hard to read, in every look, by
 // day and by night. Needs Playwright with Chromium.
 // Usage: node tests/e2e/layout.js [look, sky by default] [folder for screenshots]
@@ -15,10 +15,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const here = dirname(fileURLToPath(import.meta.url)), [,, wanted = 'sky', shots] = process.argv;
 const APP = pathToFileURL(join(here, '..', '..', 'dist', 'better-chess.html')).href;
 const PGN = readFileSync(join(here, 'offline.js'), 'utf8').match(/^const PGN = '(.*)';$/m)[1].replaceAll('\\n', '\n');
-const SIZES = [[1440, 900], [1024, 700], [1280, 640], [1512, 860], [1920, 1080], [2560, 1300], [1100, 1000], [820, 1100], [390, 700], [320, 568]];
+const SIZES = [[1440, 900], [1024, 700], [1280, 640], [1512, 860], [1920, 1080], [2560, 1300], [1100, 1000], [820, 1100], [390, 700], [320, 568],
+  // Phones held sideways. The third number is what the camera takes away at either side; the line to swipe up from comes with it.
+  [932, 430, 59], [844, 390, 47], [740, 320, 47], [667, 375], [568, 320]];
 const ALL_LOOKS = Object.entries(LOOKS).map(([name, { style, colors }]) => ({ name, style, colors }));
 const READ_SIZES = [[1440, 900], [390, 700]];
-const SHOT_SIZES = ['1440x900', '1024x700', '2560x1300'];
+const SHOT_SIZES = ['1440x900', '1024x700', '2560x1300', '844x390', '667x375'];
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 // Reported by a player: this reason did not fit on the phone, and its last line was cut off behind the buttons.
 const LONG_REASON = 'rnb1kbnr/pppp3p/5qP1/4p2Q/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 5';
@@ -33,7 +35,7 @@ function findClipped() {
     const list = [];
     for (let a = el; a && a !== document.documentElement; a = a.parentElement) {
       const s = getComputedStyle(a);
-      if (a !== document.body && s.overflowX !== 'visible') list.push({ a, cutsDown: s.overflowY !== 'visible', r: a.getBoundingClientRect(), radius: parseFloat(s.borderTopLeftRadius) || 0 });
+      if (a !== document.body && s.overflowX !== 'visible') list.push({ a, cutsDown: s.overflowY !== 'visible' && a.id !== 'app', /* the words scroll inside it */ r: a.getBoundingClientRect(), radius: parseFloat(s.borderTopLeftRadius) || 0 });
       if (s.position === 'fixed') break;
     }
     return list;
@@ -81,6 +83,11 @@ function findClipped() {
   const tools = document.querySelector('.focus .panel .actions')?.getBoundingClientRect(), area = board?.getBoundingClientRect();
   if (tools && area && tools.left >= area.right && innerHeight > 640 && Math.abs(tools.bottom - area.bottom) > 90) found.add(`The buttons are not level with the board (${Math.round(tools.bottom - area.bottom)} px)`);
   if (area?.width && innerWidth > 1000 && area.width < Math.min(innerHeight - 100, innerWidth - 480) - 1) found.add('The board could be bigger');
+  const isSideways = innerHeight <= 500, game = document.querySelector('#app.focus');
+  if (isSideways && game && document.documentElement.scrollHeight > innerHeight) found.add('The page scrolls during a game');
+  if (isSideways && game && (tools?.bottom > innerHeight + 1 || area.bottom > innerHeight)) found.add('The buttons or the board run off the screen');
+  if (isSideways && game && area.height < Math.min(innerHeight - 20, innerWidth - 420)) found.add('The board could be bigger');
+  if (!game && area?.width) found.add('A board that does nothing is in view');
   if (document.documentElement.scrollWidth > innerWidth) found.add('The page scrolls sideways');
   return [...found];
 }
@@ -162,7 +169,9 @@ const rowHeights = new Map();
 async function look(page, screen) {
   screens++;
   await page.locator('.scene').waitFor({ state: 'detached' }); // a queen taken just now covers the board for a moment
-  for (const [width, height] of SIZES) {
+  const phone = await page.context().newCDPSession(page);
+  for (const [width, height, inset = 0] of SIZES) {
+    await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: inset, right: inset, bottom: inset ? 21 : 0 } });
     const size = `${width}x${height}`;
     await page.setViewportSize({ width, height });
     await page.evaluate(() => { scrollTo(0, 0); document.querySelectorAll('.panel, dialog').forEach((el) => { el.scrollTop = 0; }); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
@@ -172,6 +181,7 @@ async function look(page, screen) {
     if (row) rowHeights.set(size, rowHeights.get(size) ?? row);
     if (shots && SHOT_SIZES.includes(size)) await page.screenshot({ path: join(shots, `${screen.replace(/\W+/g, '-')}-${size}.png`) });
   }
+  await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }); await phone.detach();
   for (const [width, height] of READ_SIZES) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ['light', 'dark']) {
@@ -307,7 +317,7 @@ const journeys = [
     await tap(page, /^Show (mistake|better move)$/); await page.locator('.line .result.shown').waitFor(); await look(page, 'played out');
     // Three ways to see it: the most buttons a remark has.
     const guard = await playing('rq2k2r/p6p/n1p1p1pb/1p1p1b2/3P3P/N1P2N2/PP2QPB1/R3K1R1 b Qkq - 0 19', 'marks', 1);
-    await square(guard, 'g6'); await square(guard, 'g5'); await guard.locator('.ask-why').waitFor(); await look(guard, 'mark with a reason'); await guard.locator('.ask-why').click();
+    await square(guard, 'g6'); await square(guard, 'g5'); await guard.locator('.ask-why').waitFor(); await guard.locator('.tool:enabled').getByText('Danger check').waitFor(); await look(guard, 'mark with a reason'); await guard.locator('.ask-why').click();
     await guard.getByRole('button', { name: 'If you take back' }).waitFor(); await look(guard, 'three buttons');
     await tap(guard, 'Hint'); await look(guard, 'question before help');
   },
