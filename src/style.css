@@ -137,7 +137,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28
 .plot input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}.plot:has(:focus-visible){outline:3px solid var(--blue);outline-offset:3px}
 /* What is known about the game under the finger. The room is there before anyone taps, so nothing moves. */
 .reading{height:48px;display:grid;align-items:center}.reading button{width:100%;height:100%;display:flex;align-items:center;gap:10px;border:0;border-radius:10px;background:light-dark(#e6f3fb,#21465f);padding:0 12px;font-size:15px;white-space:nowrap}.reading button strong{white-space:pre}.reading button>span:last-child{margin-left:auto;color:var(--soft);font-size:14px}
-.games{list-style:none;display:grid;gap:8px}.games.played button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}.games.played .details{grid-column:1/-1;text-align:left}.games button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;background:light-dark(#e6f3fb,#21465f);border-radius:10px;min-height:44px;padding:8px 12px;text-align:left;align-items:center}.games span{color:var(--soft);font-size:14px;text-align:right}.games strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.games{list-style:none;display:grid;gap:8px}.games.played{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.games.played button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}.games.played .details{grid-column:1/-1;text-align:left}.games button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;background:light-dark(#e6f3fb,#21465f);border-radius:10px;min-height:44px;padding:8px 12px;text-align:left;align-items:center}.games span{color:var(--soft);font-size:14px;text-align:right}.games strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px;background:transparent;font:14px/1.5 ui-monospace,monospace}
 .progress{width:100%;height:12px;overflow:hidden;border-radius:9px;background:var(--line)}.progress i{display:block;width:0;height:100%;background:var(--blue);transition:width .6s linear}@media(prefers-reduced-motion:no-preference){.progress i{background-image:linear-gradient(100deg,#fff0 30%,#fff9 50%,#fff0 70%);background-size:200% 100%;animation:working 1.6s linear infinite}@keyframes working{from{background-position:150% 0}to{background-position:-50% 0}}}
 /* On a menu, words that scroll away under a button that stays fade out. */
@@ -204,34 +204,36 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
 .staged .arrows{opacity:0}.staged .fallen .pc{transform:none}.staged .covered:not(.lit){box-shadow:none}.staged .light.check:not(.lit){background:var(--light)}.staged .dark.check:not(.lit){background:var(--dark)}
 .lit{animation:lit .25s ease-out}@keyframes lit{from{filter:brightness(1.9)}}.flying{z-index:6}.grid:has(.flying){overflow:visible}.sliding{z-index:2}
 .staging .panel>*{visibility:hidden}.focus{overflow-x:clip}
-@media(max-width:1000px) and (max-aspect-ratio:1/1){
+@media(max-width:1099px) and (max-aspect-ratio:1/1){
+  /* `--rest` is what the words and buttons below the board need, `--away` what the phone keeps for itself. */
+  #app{--rest:230px;--away:calc(max(env(safe-area-inset-top),var(--edge,0px)) + env(safe-area-inset-bottom));--left:max(16px,env(safe-area-inset-left));--right:max(16px,env(safe-area-inset-right))}
   .focus .board{touch-action:none} /* nothing scrolls here, and two quick fingers are two moves */
   html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   #app:not(.focus){padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   header{padding:0 0 2px;gap:10px}h1{font-size:16px}
-  nav{position:fixed;inset:auto 0 0;z-index:10;background:var(--card);padding:6px 12px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;border-top:2px solid var(--line)}
+  nav{position:fixed;inset:auto 0 0;z-index:10;background:var(--card);padding:6px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));justify-content:space-around;border-top:2px solid var(--line)}
   main{grid-template-columns:minmax(0,1fr);gap:10px}
   .plain .stage{display:none}
   .actions{bottom:calc(58px + env(safe-area-inset-bottom))}.actions .btn{flex:1 1 auto;padding:8px 7px}
   .choice strong{font-size:14px}h2{font-size:23px}.panel{padding:14px 16px;gap:12px}
-  #app.focus{padding-left:0;padding-right:0}.focus header{padding:0 16px 3px}
-  .focus main{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,calc(100vh - 230px));width:min(100%,calc(100dvh - 230px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 298px - var(--edge,0px)));width:min(100%,calc(100dvh - 298px - var(--edge,0px)))}.grid{border-radius:0}
+  #app.focus{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}.focus header{padding:0 16px 3px}
+  .focus main{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:0;padding:0}.board{width:min(100%,100dvh - var(--rest) - var(--away))}#app:has(.graph){--rest:298px}.grid{border-radius:0}
   .focus .panel{height:auto;min-height:0;padding:8px 16px 0;gap:8px}html .focus .actions{--tool:55px}.focus .looks .btn{min-height:40px;padding:6px}.focus .actions{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
-  .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0}.sheet::backdrop{background:linear-gradient(var(--sky) var(--head,0px),#06121ca0 0)}
+  .sheet{box-sizing:border-box;width:100%;max-width:none;margin:auto 0 0;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);border-radius:20px 20px 0 0}.sheet::backdrop{background:linear-gradient(var(--sky) var(--head,0px),#06121ca0 0)}
 }
-@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:650px){
-  .board{width:min(100%,calc(100vh - 258px));width:min(100%,calc(100dvh - 258px))}#app:has(.graph) .board{width:min(100%,calc(100vh - 290px - var(--edge,0px)));width:min(100%,calc(100dvh - 290px - var(--edge,0px)))}
+@media(max-width:1099px) and (max-aspect-ratio:1/1) and (max-height:650px){
+  #app{--rest:258px}#app:has(.graph){--rest:290px}
   h2,.why h2,.focus h2{font-size:18px}.focus header{padding-bottom:0}.panel{padding:10px 16px;gap:9px}.focus .panel{padding-top:8px;gap:7px}.graph+.says .turn{display:none}
 }
-@media(max-width:400px){.foot .looks:has(.btn:nth-child(3)){gap:4px;.btn{font-size:12.5px;padding-inline:1px!important;gap:3px}.icon{width:13px;height:13px}}}
+@media(max-width:400px),(max-width:480px) and (max-height:700px){.foot .looks:has(.btn:nth-child(3)){gap:4px;.btn{font-size:12.5px;padding-inline:1px!important;gap:3px}.icon{width:13px;height:13px}}}
 /* A low phone has room for one row of the coach's buttons. With four of them, trying the move again gives way. */
-@media(max-width:1000px) and (max-aspect-ratio:1/1) and (max-height:700px){.foot .looks:has(.btn:nth-child(4)){.btn{font-size:12px;padding-inline:0!important}.extra{display:none}}}
+@media(max-width:1099px) and (max-aspect-ratio:1/1) and (max-height:700px){.foot .looks:has(.btn:nth-child(4)){.btn{font-size:12px;padding-inline:0!important}.extra{display:none}}}
 @media(max-width:350px){.reading .unit{display:none}.player>span:last-child{display:none}nav button{padding:0 9px;font-size:15px}.choice strong{font-size:12.5px}.choice{gap:6px}.choice button{padding:10px 2px}.tool{font-size:12px}}
 /* The words name the move too, so a narrow header can do without it. Two lines on a button are as tall as the tools beside it. */
-@media(max-width:400px){.where span:not(.long){display:none}.actions .btn{padding-block:4px;font-size:15px;line-height:1.15}}
+@media(max-width:400px),(max-width:480px) and (max-height:700px){.where span:not(.long){display:none}.actions .btn{padding-block:4px;font-size:15px;line-height:1.15}}
 /* Anywhere but on an upright phone, a menu is one page in the middle. Without the board: one that can't be played looks as if it could. */
-@media(min-width:1001px),(min-aspect-ratio:1001/1000){
-  #app.plain{--bar:68px;max-width:1040px}.plain .stage{display:none}.plain main{flex:1;grid-template-columns:minmax(0,1fr);align-items:stretch}
+@media(min-width:1100px),(min-aspect-ratio:1001/1000){
+  #app.plain{--bar:68px;max-width:1180px}.plain .stage{display:none}.plain main{flex:1;grid-template-columns:minmax(0,1fr);align-items:stretch}
   .plain header{position:sticky;top:0;z-index:10;height:var(--bar);background:var(--sky)}.plain .panel{align-content:start}
 }
 /* A phone held sideways: the board is as tall as the screen, and everything else stands beside it, the way out too. A menu runs from edge
@@ -258,6 +260,27 @@ header[data-room~=short] .where span,header[data-room~=where] .where{display:non
   .actions .tool,.actions:has(.i-more) .tool:has(.i-hint){font-size:11.5px;flex:1 1 auto}.focus .actions:has(.tool){gap:2px}.actions .btn{font-size:14px;padding-inline:5px}
   .line .step{flex-basis:42px!important}.line .row .btn:not(.step){font-size:14px;padding-inline:4px}
   .foot .looks:has(.btn:nth-child(3)) .btn,.looks .btn{font-size:12px;gap:3px;padding-inline:2px!important}.looks .icon{width:13px;height:13px}
+}
+/* Tablets, and phones that unfold. Upright there is room below the board for all of the words. Sideways the board takes the height, and what
+   opens over a game stands beside it, clear of the fold in the middle. */
+@media(min-width:600px) and (max-width:1099px) and (max-aspect-ratio:1/1){#app{--rest:296px}#app:has(.graph){--rest:330px}}
+@media(min-width:600px) and (max-width:1099px) and (min-height:501px){.plain .people{grid-template-columns:repeat(auto-fit,minmax(30%,1fr))}}
+@media(min-width:700px) and (min-height:800px),(min-width:1100px) and (min-height:700px){
+  .plain .panel{font-size:17px;gap:18px}.plain h2{font-size:26px}nav button,.plain .player{font-size:18px}
+  .plain .choice button{min-height:72px}.plain .choice strong{font-size:17px}.plain .choice span{font-size:15px}
+  .tile{min-height:216px;padding:14px 18px}.tile.wide{min-height:150px;grid-template-columns:minmax(0,1fr) 190px}.tile-picture{height:132px}.tile strong,.tile.wide strong{font-size:22px}.tile-words span{font-size:16px}
+  .plain .people{gap:14px}.plain .people .player-face{width:min(100%,110px)}.plain .people strong{font-size:18px}
+  .plain .btn{min-height:52px;font-size:17px}.games button{min-height:60px}.games span{font-size:15px}
+  .focus .panel{font-size:18px}.focus h2,.focus h2.turn{font-size:24px}.tool{font-size:15px}.tool .icon{width:28px;height:28px}html .focus .actions{--tool:66px}
+}
+@media(min-height:501px) and (max-width:1099px) and (min-aspect-ratio:1001/1000){
+  main{gap:18px;grid-template-columns:min(100dvh - 66px - env(safe-area-inset-top) - max(34px,env(safe-area-inset-bottom)),100vw - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)) - 318px) minmax(0,1fr)}.board{width:100%}
+  .tool,.actions:has(.i-more) .tool:has(.i-hint){font-size:12px;flex:1 1 auto}.focus .actions:has(.tool){gap:2px}.actions .btn{font-size:15px;padding-inline:5px;line-height:1.1;padding-block:0}
+  .foot .looks:has(.btn:nth-child(3)) .btn,.looks .btn{font-size:12.5px;gap:3px;padding-inline:2px!important}.looks .icon{width:13px;height:13px}
+}
+@media(min-height:501px) and (max-width:1400px) and (min-aspect-ratio:1001/1000){
+  .focus .actions .btn{flex-grow:1}
+  .focus .sheet{box-sizing:border-box;width:calc(clamp(330px,34vw,440px) + env(safe-area-inset-right));height:100dvh;max-height:none;margin:0 0 0 auto;padding-right:env(safe-area-inset-right);border-radius:0}
 }
 @media(pointer:coarse){.line li button{min-height:40px}.moves button{min-height:40px}}
 

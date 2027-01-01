@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2027-01-01
 
+- Made to fit iPads, and the iPhone Duo folded and unfolded.
 - Sideways, the board fills the height, with everything else beside it.
 - Menus no longer show a board that can't be played.
 
