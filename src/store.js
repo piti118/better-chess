@@ -75,7 +75,7 @@ function cleanCard(card) {
 
 // Accepts saved data or a backup file. Keeps what is valid and drops the rest.
 export function cleanData(raw) {
-  if (!isObject(raw) || raw.version !== VERSION) throw new Error('This is not a Better Chess backup.');
+  if (!isObject(raw) || raw.version !== VERSION) throw new Error('This is not a Pon Chess backup.');
   const data = emptyData(), { player } = raw;
   if (isObject(player) && isNumber(player.rating, 0, MAX_RATING) && isNumber(player.games, 0, 1e6)) {
     data.player = { rating: player.rating, spread: isNumber(player.spread, 1, 1000) ? player.spread : START_SPREAD, games: player.games, history: Array.isArray(player.history) ? player.history.filter((r) => isNumber(r, 0, MAX_RATING)).slice(-200) : [] };
@@ -111,7 +111,7 @@ export function readBackup(text) {
   const raw = JSON.parse(text);
   if (!isObject(raw) || raw.version !== BACKUP_VERSION) return { players: [{ id: FIRST, name: '', face: nextFace([]), data: cleanData(raw) }], playing: FIRST };
   const { players, playing } = cleanPlayers(raw), found = Array.isArray(raw.players) ? raw.players : [];
-  if (!found.length || found.length !== players.length) throw new Error('This is not a Better Chess backup.');
+  if (!found.length || found.length !== players.length) throw new Error('This is not a Pon Chess backup.');
   return { players: players.map((player) => ({ ...player, data: cleanData(found.find((x) => x.id === player.id)?.data) })), playing };
 }
 

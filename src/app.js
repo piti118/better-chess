@@ -175,7 +175,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   // With room for both, the rival stands beside the coach instead of in the header.
   const showDuet = () => root.classList.toggle('duet', Boolean(cast.other) && cast.el.isConnected && cast.el.clientHeight > FACE_HEIGHT);
   new ResizeObserver(showDuet).observe(cast.el);
-  root.replaceChildren(h('header', {}, leaveButton, rival.el, h('h1', {}, 'Better Chess'), where, captured.el, captured.note, nav, playerButton, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), sheet, live);
+  root.replaceChildren(h('header', {}, leaveButton, rival.el, h('h1', {}, 'Pon Chess'), where, captured.el, captured.note, nav, playerButton, soundButton), h('main', {}, h('div', { class: 'stage' }, board.el), panel), sheet, live);
   let screen = null;
 
   const TABS = [['play', 'Play', () => open(setupScreen())], ['fix', 'Practice', () => open(mistakesScreen())], ['progress', 'Progress', () => open(progressScreen())]];
@@ -510,7 +510,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   // `isWarned` says the player was already told that it replaces what is here.
   function restoreText(text, isWarned = false) {
     let backup;
-    try { backup = readBackup(text); } catch (e) { return e instanceof SyntaxError ? 'That is not a Better Chess backup.' : e.message; }
+    try { backup = readBackup(text); } catch (e) { return e instanceof SyntaxError ? 'That is not a Pon Chess backup.' : e.message; }
     const done = () => { sheet.close(); welcome(); open(progressScreen()); say('Backup restored'); };
     const { players } = backup, [{ data }] = players;
     if (store.isShared || players.length > 1) { people.askRestore(backup, done); return ''; }
@@ -1572,7 +1572,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     };
   }
   function downloadBackup() {
-    const link = h('a', { href: URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), download: `better-chess-backup-${new Date().toLocaleDateString('sv')}.json` });
+    const link = h('a', { href: URL.createObjectURL(new Blob([store.backup()], { type: 'application/json' })), download: `pon-chess-backup-${new Date().toLocaleDateString('sv')}.json` });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   }

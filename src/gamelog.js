@@ -42,7 +42,7 @@ export function writeGameLog({ game, reviews, highlights = [], viewing = null, v
     isBroken = Boolean(said);
   });
   const result = game.result === null ? '*' : game.result === 0.5 ? '1/2-1/2' : (game.result === 1) === (game.side === 0) ? '1-0' : '0-1';
-  const tags = { Event: 'Better Chess game log', Version: version || 'unknown', White: game.side ? 'Opponent' : 'Player', Black: game.side ? 'Player' : 'Opponent', Result: result,
+  const tags = { Event: 'Pon Chess game log', Version: version || 'unknown', White: game.side ? 'Opponent' : 'Player', Black: game.side ? 'Player' : 'Opponent', Result: result,
     PlayerSide: game.side ? 'Black' : 'White', Ended: game.reason, Coach: coach, Feel: game.kind === 'import' ? 'brought in' : game.feel, Level: game.opponent, Help: helpWords(game, first, startNumber), Viewing: seen,
     FEN: game.startFen === START_FEN ? '' : game.startFen, Scores: isDone ? game.scores.map(({ score }, ply) => ((first + ply) % 2 === game.side ? score : -score)).join(' ') : '' };
   return `${Object.entries(tags).filter(([, value]) => clean(value)).map(([key, value]) => `[${key} "${clean(value)}"]`).join('\n')}\n\n${body.join(' ')} ${result}\n`;

@@ -1,7 +1,7 @@
 {
-  "name": "Better Chess",
-  "short_name": "Better Chess",
-  "description": "Play chess and learn from your mistakes, without internet.",
+  "name": "Pon Chess",
+  "short_name": "Pon Chess",
+  "description": "The little pawn who tells you why. Play chess and learn from your mistakes, without internet.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

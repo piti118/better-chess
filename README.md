@@ -1,6 +1,8 @@
-# Better Chess
+# Pon Chess
 
 A chess app for beginners that plays, reviews and explains entirely on the device. No server, no accounts, no dependencies.
+
+It was called Better Chess at first. The repository, the web address, the storage keys and `dist/better-chess.html` keep that name, because installed apps and saved games depend on the address and the keys.
 
 - `dist/better-chess.html` (after `npm run build`): the whole app in one file. Open it in a browser, with or without internet.
 - `dist/pwa/`: the installable web app, published from `main` to GitHub Pages. The app shows how to add it to the home screen of the phone it is opened on.

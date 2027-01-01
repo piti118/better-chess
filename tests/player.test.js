@@ -102,8 +102,8 @@ test('progress survives a restart and a backup round trip', () => {
 });
 
 test('bad backups are refused or cleaned', () => {
-  assert.throws(() => cleanData({ version: 9 }), /not a Better Chess backup/);
-  assert.throws(() => cleanData([]), /not a Better Chess backup/);
+  assert.throws(() => cleanData({ version: 9 }), /not a Pon Chess backup/);
+  assert.throws(() => cleanData([]), /not a Pon Chess backup/);
   const data = cleanData({ ...emptyData(), feel: '<img>', player: { rating: 'x' }, games: [{ moves: ['e2e5'], startFen: 'x' }, { startFen: freshGame().startFen, moves: ['e2e5'] }], cards: [{ fen: 'x', move: 'e2e4' }] });
   assert.deepEqual(data, emptyData());
   assert.equal(cleanData({ ...emptyData(), coach: 'loud' }).coach, 'full');

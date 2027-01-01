@@ -71,7 +71,7 @@ const mac = await visit('mac', { width: 1200, height: 820 }); assert.equal(await
 // The browser's own offer becomes one button.
 const android = await visit('android');
 await android.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.asked = true; dispatchEvent(new Event('appinstalled')); }; dispatchEvent(e); });
-await tap(android, 'Show me how'); await shot(android, 'guide-android-button'); await tap(android, 'Install Better Chess'); await title(android, 'Installed!');
+await tap(android, 'Show me how'); await shot(android, 'guide-android-button'); await tap(android, 'Install Pon Chess'); await title(android, 'Installed!');
 assert.ok(await android.evaluate(() => window.asked)); await tap(android, 'Back to the start'); assert.equal(await count(android, 'Show me how'), 0);
 
 // Not now is an answer that lasts, and the guide stays under Progress.
@@ -89,7 +89,7 @@ const put = (page, text) => page.evaluate((x) => { navigator.clipboard.readText 
 const app = await visit('app', { isInstalled: true }); assert.equal(await count(app, 'Show me how'), 0); await shot(app, 'app-welcome');
 await tap(app, 'Bring my games'); await title(app, 'Bring your games here');
 await put(app, null); await tap(app, 'Paste my games'); await app.locator('.panel .notice', { hasText: 'Nothing was pasted.' }).waitFor(); await shot(app, 'app-paste');
-await put(app, 'hello'); await tap(app, 'Paste my games'); await app.locator('.panel .notice', { hasText: 'not a Better Chess backup' }).waitFor();
+await put(app, 'hello'); await tap(app, 'Paste my games'); await app.locator('.panel .notice', { hasText: 'not a Pon Chess backup' }).waitFor();
 await put(app, copy); await tap(app, 'Paste my games'); await title(app, 'Your progress');
 assert.deepEqual(await read(app), [620, ['a', 'b']]);
 
