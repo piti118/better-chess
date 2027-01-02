@@ -15,6 +15,7 @@ import { rivalWords, isUpset } from './banter.js';
 import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookSounds } from './looks.js';
 import { Cast, drawFace, moodOf } from './cast.js';
 import { tile, tiles } from './tiles.js';
+import { sidePicture, coachPicture } from './choice-pictures.js';
 import { levelChart, showsSearch, resultTag, shortDate } from './level-chart.js';
 import { drawYou, isPon, pickFriend } from './friends.js';
 import { Brain } from './brain.js';
@@ -445,11 +446,16 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     el.innerHTML = drawRival(form, form === store.data.feel ? 'smug' : 'calm');
     return el;
   }
-  const choice = (label, options, value, pick, picture) => h('fieldset', { class: 'choice' }, h('legend', {}, label), options.map(([key, name, note]) =>
-    h('button', { type: 'button', 'aria-pressed': String(key === value), onclick: () => pick(key) }, picture?.(key), h('strong', {}, name), note ? h('span', {}, note) : null)));
-  const coachChoice = (pick) => choice('Coach while you play', [['full', 'Holds your hand', 'Warns and explains'], ['marks', 'Marks only', 'Marks your moves'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick);
-  const battleChoice = () => choice('Battle scenes', [['all', 'Every capture'], ['important', 'Important only'], ['off', 'Off']], store.data.battles, (value) => { store.data.battles = value; store.save(); draw(); });
-  const soundChoice = () => choice('Sound', [[true, 'On'], [false, 'Off']], store.data.sound, (value) => { if (value !== store.data.sound) soundButton.click(); draw(); });
+  // `kind` gives a row its color. What the chosen one means is written once, below the row, where it has its room before anyone taps.
+  const choice = (label, options, value, pick, { picture, kind = '', more = '' } = {}) => {
+    const notes = options.some(([, , note]) => note), chosen = options.find(([key]) => key === value);
+    return h('fieldset', { class: `choice ${kind}`, style: `--columns:${options.length > 4 ? 3 : options.length}` }, h('legend', {}, label), options.map(([key, name, note, color]) =>
+      h('button', { type: 'button', class: `pick-${key}`, 'aria-pressed': String(key === value), 'aria-description': note, style: color && `--tint:${color}`, onclick: () => pick(key) }, picture?.(key), h('strong', {}, name))),
+    notes ? h('p', { class: 'fact' }, [chosen?.[2] && `${chosen[2]}.`, more].filter(Boolean).join(' ')) : null);
+  };
+  const coachChoice = (pick, more) => choice('Coach while you play', [['full', 'Holds your hand', 'Warns and explains'], ['marks', 'Marks only', 'Marks your moves'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick, { kind: 'coaches', picture: coachPicture, more });
+  const battleChoice = () => choice('Battle scenes', [['all', 'Every capture'], ['important', 'Important only'], ['off', 'Off']], store.data.battles, (value) => { store.data.battles = value; store.save(); draw(); }, { kind: 'scenes' });
+  const soundChoice = () => choice('Sound', [[true, 'On'], [false, 'Off']], store.data.sound, (value) => { if (value !== store.data.sound) soundButton.click(); draw(); }, { kind: 'sounds' });
   // How the game behaves, in the same order and words wherever it can be set: under More in a game and on the Settings page.
   const playChoices = (pickCoach) => [coachChoice(pickCoach), soundChoice(), battleChoice()];
   // Shows a finished game on the board: what attacks the king, and the squares it could not go to.
@@ -562,7 +568,8 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       today(),
       h('p', { class: 'offline' }, offline.text()),
     ];
-    const today = () => (isNewcomer() ? h('div', { class: 'today' }, h('span', {}, 'New to chess? Learn how the pieces move.'), button(lessons.isStarted() ? 'Carry on' : 'Start', learn, 'small')) : isDailyDone(store) ? null : h('div', { class: 'today' }, h('span', {}, `Today's ${DAILY_SIZE} puzzles are ready.`), button('Start', startDaily, 'small')));
+    const today = () => (isNewcomer() ? tile({ picture: 'lesson', name: 'New to chess?', fact: lessons.isStarted() ? 'Carry on with the lesson' : 'Learn how the pieces move', onOpen: learn, isSlim: true })
+      : isDailyDone(store) ? null : tile({ picture: 'daily', name: `Today's ${DAILY_SIZE} puzzles`, fact: `Puzzle level ${puzzleLevel(store)}`, onOpen: startDaily, isSlim: true }));
     return {
       tab: 'play', plain: true, isYours: Boolean(data.player), idle: () => true,
       view: () => ({ pos: new Position(), flip: data.side === 1 }),
@@ -577,10 +584,9 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       ] : data.current ? waiting(data.current) : [
         h('h2', {}, 'Play a game'),
         today(),
-        choice('How should it feel?', feelChoices(), data.feel, pick('feel'), rivalPicture),
-        choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side')),
-        coachChoice(pick('coach')),
-        data.coach === 'full' || data.feel === 'gentle' ? h('p', { class: 'quiet' }, NOT_COUNTED) : null,
+        choice('How should it feel?', feelChoices(), data.feel, pick('feel'), { kind: 'feels', picture: rivalPicture }),
+        choice('Your pieces', [[0, 'White'], ['random', 'Random'], [1, 'Black']], data.side, pick('side'), { kind: 'your-side', picture: sidePicture }),
+        coachChoice(pick('coach'), data.coach === 'full' || data.feel === 'gentle' ? NOT_COUNTED : ''),
         actions(button(asMe('Play') ?? 'Start playing', startGame, 'main wide')),
         install.playRow(() => open(setupScreen())),
         h('p', { class: 'offline' }, offline.text()),
@@ -1479,7 +1485,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return {
       tab: 'progress', plain: true, view: () => ({ pos: new Position(), flip: side === 1 }),
       panel: () => [h('h2', {}, 'Bring in a game'), h('label', { for: 'pgn' }, 'Paste the moves (PGN) from chess.com or Lichess.'), text,
-        choice('Which side were you?', [[0, 'White'], [1, 'Black']], side, (v) => { side = v; draw(); }),
+        choice('Which side were you?', [[0, 'White'], [1, 'Black']], side, (v) => { side = v; draw(); }, { kind: 'your-side', picture: sidePicture }),
         error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
         h('div', { class: 'row pair' }, button('Review this game', () => {
           try {
@@ -1508,7 +1514,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   function gameRow(game) {
     const { kind, title, result, date, moves, feel, isGuided } = game, count = Math.ceil(moves.length / 2);
     const details = [feel ? FEELS[feel].name : '', `${count} ${count === 1 ? 'move' : 'moves'}`, isGuided ? 'helped' : ''].filter(Boolean).join(', ');
-    return h('li', {}, h('button', { type: 'button', onclick: () => openSummary(game, 'progress') }, winnerPicture(game),
+    return h('li', {}, h('button', { type: 'button', class: result === null || kind === 'import' ? '' : ['lost', 'drawn', 'won'][result * 2], onclick: () => openSummary(game, 'progress') }, winnerPicture(game),
       h('strong', {}, kind === 'import' ? title || 'Imported game' : result === null ? 'Game' : resultTag(result)),
       h('span', { class: 'date' }, shortDate(date)),
       h('span', { class: 'details' }, details)));
@@ -1524,7 +1530,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         h('section', { class: 'box' }, chart ?? h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
           // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
           h('p', { class: 'quiet' }, `${chart && showsSearch(player.history) ? 'Dashed: still finding your level. ' : ''}Only games without help count.`)),
-        h('div', { class: 'row pair' }, button('Settings', () => open(settingsScreen())), whatsNew.openButton(() => open(progressScreen()))),
+        h('div', { class: 'row pair doors' }, button('Settings', () => open(settingsScreen())), whatsNew.openButton(() => open(progressScreen()))),
         games.length ? h('ul', { class: 'games played' }, (isShowingAll ? games : games.slice(0, FIRST_GAMES)).map(gameRow)) : null,
         games.length > FIRST_GAMES && !isShowingAll ? button(`Show all ${games.length} games`, () => { isShowingAll = true; draw(); }, 'wide') : null,
         install.progressPart(() => open(progressScreen())),
@@ -1557,7 +1563,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       panel: () => [
         h('h2', {}, 'Settings'),
         playChoices((value) => { store.data.coach = value; store.save(); draw(); }),
-        choice('Look', Object.entries(LOOKS).map(([key, { name }]) => [key, name]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
+        choice('Look', Object.entries(LOOKS).map(([key, { name, swatch }]) => [key, name, undefined, swatch]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
         h('section', { class: 'box' }, h('h3', {}, 'Is your level off?'), button('Take the placement test', () => open(placementScreen('Settings')), 'wide')),
         install.settingsPart(() => open(settingsScreen())),
         h('section', { class: 'box' }, h('h3', {}, 'Your games'), h('p', {}, 'They are only on this device. Clearing browser data erases them.'),

@@ -17,10 +17,10 @@ const PICTURES = {
   lesson: `${at('M14 100Q34 2 84 26', 'jump')}${pieceShape(PAWN, 'b', 'translate(20 52) scale(.58)')}${pieceShape(KNIGHT, 'w', 'translate(52 -4) rotate(12 50 50)')}`,
 };
 
-// `fact` is one short thing worth knowing before the tap. A tile that is `isOff` has nothing to open.
-export function tile({ picture, name, fact, onOpen, isWide = false, isOff = false }) {
+// `fact` is one short thing worth knowing before the tap. A slim tile is one row high, for the top of another page. A tile that is `isOff` has nothing to open.
+export function tile({ picture, name, fact, onOpen, isWide = false, isSlim = false, isOff = false }) {
   const drawing = h('span', { class: 'tile-picture', 'aria-hidden': 'true' });
   drawing.innerHTML = `<svg viewBox="0 0 140 110">${PICTURES[picture]}</svg>`;
-  return h('button', { type: 'button', class: `tile ${picture} ${isWide ? 'wide' : ''}`, disabled: isOff, onclick: onOpen }, drawing, h('span', { class: 'tile-words' }, h('strong', {}, name), h('span', {}, fact)));
+  return h('button', { type: 'button', class: `tile ${picture} ${isWide || isSlim ? 'wide' : ''} ${isSlim ? 'slim' : ''}`, disabled: isOff, onclick: onOpen }, drawing, h('span', { class: 'tile-words' }, h('strong', {}, name), h('span', {}, fact)));
 }
 export const tiles = (...list) => h('div', { class: 'tiles' }, list);

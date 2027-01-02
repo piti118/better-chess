@@ -1,7 +1,7 @@
 // The screens for people who share a device: who is playing, and adding, changing or deleting a player.
 import { h, button } from './dom.js';
 import { Position } from './chess.js';
-import { drawPlayer, faceName, faceStory } from './player-faces.js';
+import { drawPlayer, faceName, faceColor, faceStory } from './player-faces.js';
 import { freeFaces, nextFace, nameFor, MAX_NAME, MAX_PLAYERS } from './players.js';
 
 const NO_ROOM = "This device won't let the app save, so nothing was changed.";
@@ -26,7 +26,7 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
         h('h2', {}, isEditing ? 'Change a player' : store.isShared ? 'Who is playing?' : 'Players'),
         note ? h('p', { class: 'notice', role: 'status' }, note) : null,
         isEditing || store.isShared ? null : h('p', {}, 'Everyone gets their own level and games.'),
-        h('div', { class: 'people' }, store.players.map((player) => h('button', { type: 'button', 'aria-current': !isAsking && !isEditing && player.id === store.id ? 'true' : null,
+        h('div', { class: 'people' }, store.players.map((player) => h('button', { type: 'button', 'aria-current': !isAsking && !isEditing && player.id === store.id ? 'true' : null, style: `--tint:${faceColor(player.face)}`,
           onclick: () => (isEditing ? open(editScreen(player)) : playAs(player.id)) }, facePicture(player.face), h('strong', {}, nameOf(player))))),
         isEditing ? button('Done', () => again(), 'main wide') : [
           store.isFull ? h('p', { class: 'quiet' }, `${MAX_PLAYERS} players at most.`) : button('Add a player', addPlayer, store.isShared ? 'wide' : 'main wide'),
@@ -58,7 +58,7 @@ export function playerScreens({ store, open, draw, playAs, welcome, ask, closeSh
         input.placeholder = faceName(face);
         return [
           h('h2', {}, title), text ? h('p', {}, text) : null, error ? h('p', { class: 'notice', role: 'alert' }, error) : null,
-          h('div', { class: 'people faces', role: 'group', 'aria-label': 'Face' }, freeFaces(others).map((key) => h('button', { type: 'button', 'aria-pressed': String(key === face), 'aria-label': faceName(key), onclick: () => { face = key; draw(); } }, facePicture(key)))),
+          h('div', { class: 'people faces', role: 'group', 'aria-label': 'Face' }, freeFaces(others).map((key) => h('button', { type: 'button', 'aria-pressed': String(key === face), 'aria-label': faceName(key), style: `--tint:${faceColor(key)}`, onclick: () => { face = key; draw(); } }, facePicture(key)))),
           h('p', { class: 'story', 'aria-live': 'polite' }, faceStory(face)),
           h('label', { for: 'player-name' }, 'Name'), input,
           h('div', { class: 'row pair' }, button(label, save, 'main'), button('Cancel', back)),

@@ -15,7 +15,8 @@ One material, two volumes. An ordinary move is a quiet panel. Checkmate is a spl
 | `--blood` | Danger only: the mistake, the attack, a count. Every color set keeps it red |
 | `--pop`, `--praise` | The key word in a title, and a great or brilliant move |
 | `--key` | The main button and the current tab |
-| `--chosen` | A choice that is picked. Not `--key`, so only the main button calls for a tap |
+| `--chosen` | The titles of boxes, and a button that is switched on. Not `--key`, so only the main button calls for a tap |
+| `--tint` | The color of one choice, set by its row |
 | `--light`, `--dark`, `--last-light`, `--last-dark` | Board squares, always flat: a pattern behind the pieces is distracting |
 | `--field`, `--rays` | Behind the coach. The field changes with the mood, so a blunder and a checkmate never share a color |
 | `--ground`, `--ground-rays` | The checkmate splash page |
@@ -43,6 +44,7 @@ Both fonts use the SIL Open Font License. The texts are in `static/font-licenses
 - A picked choice has its color and a tick.
 - A menu lies on the color of the look (`--page`), day and night, from edge to edge on a phone and down to the tabs. Never on blank paper: black words on white look like another app. Three things lie on it, and nothing else: what is said is in a balloon, what is listed is in a paper box with a slanted title (`.box`), and what someone picks is a tile or a button.
 - A page that leads to different things to do is made of tiles (`src/tiles.js`): a color, a picture of its own, a name and at most one short fact. The whole tile is the button. The page fits a phone without scrolling.
+- A choice is as colorful as a tile (`choice` in `src/app.js`, pictures in `src/choice-pictures.js`). Each row has a color of its own, and how hard the rival plays goes from calm to hot. The picked one is told by a white frame, a check mark and rays, never by color alone. Only its meaning is written, in one line below the row. Players have the color of their face, games the color of how they ended, and a look its own color. Ink stays black and white.
 - A board is only in view when it is part of what is going on. A menu never shows one: it looks ready to play and isn't. On an upright phone the title strip is above the page. Sideways and on a computer it stands at the left and stays there, and the page scrolls beside it.
 - A phone held sideways gives its whole height to the board. The way out, the words, the faces and the buttons stand beside it, in the same order as upright, and nothing scrolls during a game. Color runs to the edges of the screen, but nothing to read or tap lies under the camera, on either side. A sheet covers that side only.
 - Tablets and folding phones are close to square. Upright, the board leaves enough room for the coach's words without scrolling. Sideways it takes the height, the side can be as narrow as a phone, and a sheet covers that side only, so no button of a game lies on the fold. Menus use the width: two columns of games, larger tiles. What the phone keeps for its clock and camera can be at one side only, so left and right are never assumed to be equal. Folding never changes what is going on.

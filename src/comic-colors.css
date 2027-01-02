@@ -2,9 +2,10 @@
    Red (--blood) is kept for danger in all of them, so no set uses it for anything friendly. */
 :root[data-colors]{
   --card:var(--paper);--ink:light-dark(var(--pen),#f6f1e4);--line:var(--ink);--key-edge:var(--pen);--focus-key:var(--key);--focus-on-key:var(--pen);--on-key:var(--pen);--halo:9;--gold:#ffd02e;--drop:#8fdcff;
-  --page:var(--field);--dots:color-mix(in srgb,var(--rays) 30%,var(--page));--tile-0:var(--key);--tile-1:var(--stone);--tile-2:var(--cheek);--tile-3:#8fe3bd;
+  --page:var(--field);--dots:color-mix(in srgb,var(--rays) 30%,var(--page));--tile-0:var(--key);--tile-1:var(--stone);--tile-2:var(--cheek);--tile-3:#8fe3bd;--tint-even:color-mix(in srgb,var(--mane) 48%,#ffe9a3);--tint-coach:color-mix(in srgb,var(--banner) 72%,#fff);--tint-won:color-mix(in srgb,var(--good) 20%,#fff);--tint-lost:color-mix(in srgb,var(--tile-2) 46%,#fff);--tint-drawn:color-mix(in srgb,var(--tile-1) 34%,#fff);
   --tag:var(--key);--on-tag:var(--pen);--chosen:color-mix(in srgb,var(--banner) 38%,#fff);--on-chosen:var(--pen);--slip:var(--pen);--word:#fff;--burst:var(--last-light);--praise:var(--pop);--lost-rays:#55608a;--glint:#fff;--cheer:var(--key);--strip:color-mix(in srgb,var(--banner) 30%,#fff);--good:var(--pop);--mine-bar:var(--scarf);--their-bar:var(--cape);--mine-light:color-mix(in srgb,var(--mine-bar) 20%,#fff);--their-light:color-mix(in srgb,var(--their-bar) 22%,#fff);
   --rival-field:light-dark(color-mix(in srgb,var(--cape) 42%,#fff),color-mix(in srgb,var(--cape) 50%,var(--pen)));
+  .plain .panel .day:nth-of-type(4n+2)>h3{background:var(--tile-3)}.plain .panel .day:nth-of-type(4n+3)>h3{background:var(--tile-1)}.plain .panel .day:nth-of-type(4n+4)>h3{background:var(--tile-2)}
   .panel:has(.mood-shock){--field:light-dark(#ff7a62,#8c2219);--rays:light-dark(#ffd3c6,#d14a37)}
   .panel:is(:has(.mood-spark),:has(.mood-win)){--field:var(--ground);--rays:var(--ground-rays)}
   .panel:has(.mood-lose){--field:light-dark(#aab4cc,#2b3350);--rays:light-dark(#8791ad,#46507a)}
@@ -25,5 +26,5 @@
   --pen:#1d2a1b;--pen-soft:#4b5a45;--paper:#fffbe9;--sky:light-dark(#e6f3c6,#10261c);--soft:light-dark(#45563c,#bed3ad);--blush:#ffe3b8;--pop:#19703a;--key:#ffa336;
   --light:light-dark(#f7efd2,#dcd4b6);--dark:light-dark(#7dba66,#639b50);--last-light:#ffe07a;--last-dark:#f1bd3a;
   --field:light-dark(#b2e08f,#1f5238);--rays:light-dark(#dcf5bf,#35795a);--banner:#7dc46a;--banner-rays:#d6f2b8;
-  --coat:#dc9150;--face:#fff0d2;--cheek:#ffa58c;--tone:#f0c08a;--mane:#5b2d17;--scarf:#249a55;--base:#ffe3a0;--stone:#c4b0ee;--stone-shade:#a38ad6;--stone-top:#4a3378;--cape:#d6408c;--aura:#f28ad0;--ground:#45ad5a;--ground-rays:#ffd75e;--ground-rays-2:#f3ffd0;--tile-3:#8fd0f5;
+  --coat:#dc9150;--face:#fff0d2;--cheek:#ffa58c;--tone:#f0c08a;--mane:#5b2d17;--scarf:#249a55;--base:#ffe3a0;--stone:#c4b0ee;--stone-shade:#a38ad6;--stone-top:#4a3378;--cape:#d6408c;--aura:#f28ad0;--ground:#45ad5a;--ground-rays:#ffd75e;--ground-rays-2:#f3ffd0;--tile-3:#8fd0f5;--tint-even:#ffd05c;
 }

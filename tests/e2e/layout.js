@@ -154,7 +154,7 @@ function findUnreadable(looks) {
     }
     for (const svg of root.querySelectorAll('button svg')) {
       const button = svg.closest('button');
-      if (svg.closest('.sq, .form, .promo, .tally, .player-face, .tile, .part-picture') || !svg.checkVisibility({ visibilityProperty: true })) continue;
+      if (svg.closest('.sq, .form, .promo, .tally, .player-face, .tile, .part-picture, .choice-picture') || !svg.checkVisibility({ visibilityProperty: true })) continue;
       const shape = [...svg.querySelectorAll('path, circle, rect')].find((el) => el.checkVisibility()); if (!shape) continue;
       const s = getComputedStyle(shape), color = s.stroke !== 'none' && rgba(s.stroke)[3] ? s.stroke : s.fill;
       check(button, color, LARGE, `The icon of "${(button.innerText || button.ariaLabel || '').trim().slice(0, 30)}"`);
@@ -171,6 +171,12 @@ const square = (page, name) => page.locator(`.sq[aria-label^="${name}"]`).click(
 
 // The bottom row of a screen with a board has one height, whatever is in it, or everything above it would jump.
 const rowHeights = new Map();
+// The moves of an answer come one by one, and any of them can start a scene. Waits until the board has been still for a while.
+const playedOut = (page) => page.waitForFunction(() => {
+  if (document.querySelector('.scene, .sliding, .flying')) window.stillSince = null;
+  else window.stillSince ??= performance.now();
+  return window.stillSince && performance.now() - window.stillSince > 2500;
+}, null, { polling: 50 }).then(() => page.evaluate(() => { window.stillSince = null; }));
 async function look(page, screen) {
   screens++;
   await page.locator('.scene').waitFor({ state: 'detached' }); // a queen taken just now covers the board for a moment
@@ -359,7 +365,7 @@ const journeys = [
     await tap(page, 'I know the rules'); assert.deepEqual(await page.locator('.choice').first().locator('strong').allInnerTexts(), ['Easy', 'Challenging', 'Hard']); await look(page, 'set up a game');
     await tap(page, 'Practice'); await look(page, 'practice');
     await tap(page, 'Daily 5');
-    await giveUpOnSet(page, async (i, step) => { if (i < 4) await look(page, `puzzle ${i} ${step}`); });
+    await giveUpOnSet(page, async (i, step) => { if (step === 'answer') await playedOut(page); if (i < 4) await look(page, `puzzle ${i} ${step}`); });
     await look(page, 'puzzles done');
     await tap(page, 'Progress'); await look(page, 'progress empty');
     await page.evaluate(() => localStorage.setItem('better-chess/news', '[]')); await page.reload(); await tap(page, 'Progress'); await look(page, 'progress with news');

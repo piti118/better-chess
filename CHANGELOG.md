@@ -2,6 +2,10 @@
 
 The app shows this list under Progress, so it is written for players. How to add a line is in [DESIGN.md](DESIGN.md#whats-new).
 
+## 2027-01-02
+
+- Play a game, Settings and Progress are as colorful as Practice now.
+
 ## 2027-01-01
 
 - New daily puzzles from real games, that get harder or easier as you play.

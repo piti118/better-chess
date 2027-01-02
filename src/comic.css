@@ -5,7 +5,7 @@
   --paper:light-dark(#fff,#f3f1ea);--pen:#121212;--pen-soft:#4a4a4a;--blood:#d8220f;--blush:#ffd3ca;--pop:var(--blood);--star:polygon(50% 0,59% 20%,78% 6%,77% 28%,99% 27%,85% 46%,100% 62%,79% 66%,83% 90%,63% 79%,50% 100%,40% 79%,18% 92%,22% 68%,0 65%,16% 48%,1% 28%,24% 29%,21% 7%,41% 20%);
   --sky:light-dark(#fcfcfa,#121212);--card:var(--paper);--ink:light-dark(#121212,#f3f1ea);--soft:light-dark(#4a4a4a,#c9c6bd);--line:light-dark(#121212,#f3f1ea);--key:light-dark(#121212,#f3f1ea);--on-key:light-dark(#fff,#121212);--key-edge:var(--key);
   --light:var(--paper);--dark:light-dark(#c4c2bb,#b3b0a7);--last-light:#ffd3ca;--last-dark:#f3ab9d;
-  --field:var(--sky);--page:light-dark(#dedcd5,#2a2a28);--dots:light-dark(#c6c4bc,#3d3d3a);--tile-0:var(--stone);--tile-1:#fff;--tile-2:var(--blush);--tile-3:#fff;--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--chosen:var(--tag);--on-chosen:var(--on-tag);--praise:var(--pen);--on-praise:#fff;
+  --field:var(--sky);--page:light-dark(#dedcd5,#2a2a28);--dots:light-dark(#c6c4bc,#3d3d3a);--tile-0:var(--stone);--tile-1:#fff;--tile-2:var(--blush);--tile-3:#fff;--tint-even:#fff;--tint-coach:#fff;--tint-won:#fff;--tint-lost:var(--blush);--tint-drawn:#e4e4e0;--rays:var(--line);--banner:var(--paper);--banner-rays:var(--pen);--tag:var(--pen);--on-tag:#fff;--chosen:var(--tag);--on-chosen:var(--on-tag);--praise:var(--pen);--on-praise:#fff;
   --coat:#fff;--face:#fff;--cheek:#dcdad3;--mane:var(--pen);--scarf:var(--blood);--base:#fff;--tone:url(#tone);--glint:var(--blood);--rival-field:light-dark(#d3d1ca,#3a3936);--cheer:#fff;--strip:#e4e4e0;--good:var(--pen);--mine-bar:#121212;--their-bar:#8a8880;--mine-light:#fff;--their-light:#e4e4e0;
   --ground:var(--paper);--ground-rays:var(--pen);--ground-rays-2:var(--pen);--word:var(--blood);--burst:#fff;
   --stone:#cfcdc6;--stone-shade:#aaa8a1;--stone-top:#4a4945;--cape:var(--blood);--aura:var(--blush);
@@ -26,7 +26,7 @@
   .plain .panel :is(.box,.guide,.day){--card:var(--paper);background:var(--paper);border:2.5px solid var(--pen);padding:14px}
   .plain .panel :is(.box,.day)>h3{justify-self:start;margin:-26px 0 0 -4px;padding:4px 10px 5px;background:var(--chosen);color:var(--on-chosen);border:2.5px solid var(--pen);transform:rotate(-1.5deg) skewX(-5deg)}.plain .panel :is(.box,.day):has(>h3){margin-top:14px}
   .plain .panel>.says{position:relative;padding:11px 16px 12px}.plain .panel>.says .quiet{color:var(--pen-soft)}
-  .plain .panel :is(.btn:not(.main),.choice [aria-pressed=false],textarea){background:var(--paper)}
+  .plain .actions::before{display:none}.plain .actions{margin-inline:-9px;padding-inline:9px}.plain .panel :is(.btn:not(.main),textarea){background:var(--paper)}
   /* The advice comes from whoever stands on the strip above it. */
   .plain .says:has(.advice){width:100%;margin-top:4px}.plain .says:has(.advice)::before{content:"";position:absolute;right:64px;top:-19px;width:30px;height:22px;background:var(--pen);clip-path:polygon(100% 0,0 100%,80% 100%)}.plain .says:has(.advice)::after{content:"";position:absolute;right:69px;top:-11px;width:21px;height:17px;background:var(--paper);clip-path:polygon(100% 0,0 100%,80% 100%)}
   .tile{border:3px solid var(--pen);border-radius:4px 9px 5px 10px;box-shadow:4px 4px 0 var(--pen);background:repeating-conic-gradient(from 3deg at var(--from,50% 40%),color-mix(in srgb,#fff 34%,var(--tile)) 0 4deg,var(--tile) 4deg 15deg) var(--tile);color:var(--pen)}.tile.wide{--from:calc(100% - 84px) 50%}
@@ -71,11 +71,16 @@
   .panel .btn:not(.main){background:var(--paper);color:var(--pen)}.btn.main{background:var(--key);color:var(--on-key);border-color:var(--key-edge)}.btn.on,.panel .btn.on{background:var(--chosen);color:var(--on-chosen)}
   .focus .actions .btn:not(.main){background:var(--sky);color:var(--ink)}
   .btn:active{transform:translate(2px,2px)}
-  .choice button{border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.choice [aria-pressed=true]{background:var(--chosen);color:var(--on-chosen);box-shadow:inset 0 0 0 1.5px var(--pen)}.choice [aria-pressed=true] span{color:inherit}
+  /* What a player can choose is as colorful as the tiles. Rays burst from the chosen one, and it has a white frame and a check mark. */
+  :is(.choice,.people) button{position:relative;--tint:var(--tile-1);--burst-rays:14%;border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px;color:var(--pen);background:repeating-conic-gradient(from 3deg at 50% 38%,color-mix(in srgb,#fff var(--burst-rays),var(--tint)) 0 4deg,var(--tint) 4deg 15deg) var(--tint)}
+  :is(.choice,.people) :is([aria-pressed=true],[aria-current]){--burst-rays:52%;box-shadow:inset 0 0 0 3.5px var(--paper),3px 3px 0 var(--pen)}
+  .feels{.pick-gentle{--tint:var(--blush)}.pick-easy{--tint:var(--tile-3)}.pick-challenging{--tint:var(--tint-even)}.pick-hard{--tint:var(--tile-2)}}.coaches button{--tint:var(--tint-coach)}.sounds button{--tint:var(--tile-3)}.scenes button{--tint:var(--tile-2)}
+  .coach-picture{display:block;width:60px;height:50px;svg{overflow:hidden}}.coaches button{padding:7px 2px 6px;gap:2px;align-content:start}@media(min-width:700px) and (min-height:800px),(min-width:1100px) and (min-height:700px){.plain{.coach-picture{width:88px;height:74px}.form .rival-face{width:84px;height:84px}}}@media(max-width:480px){.coaches strong{font-size:clamp(12.5px,3.2vw,14px);letter-spacing:-.02em}}.feels button{padding-block:6px;gap:2px}.coach-picture{.mark{fill:var(--tag);stroke:var(--pen);stroke-width:7;stroke-linejoin:round}.mark-sign{stroke:var(--on-tag);stroke-width:12;stroke-linecap:round}.stick{fill:none;stroke:var(--base);stroke-width:7;stroke-linecap:round}.stick.back{stroke:var(--pen);stroke-width:16}:is(.line,.thick){fill:none;stroke:var(--pen);stroke-width:6;stroke-linecap:round}.stitch{stroke:#fff}}
   /* A picked choice also gets a tick, like a sign on the board. */
-  .choice button{position:relative}.choice [aria-pressed=true]::before{content:"";position:absolute;z-index:1;right:-7px;top:-9px;width:22px;height:22px;border-radius:50%;background:var(--pop);box-shadow:0 0 0 2.5px var(--pen)}.choice [aria-pressed=true]::after{content:"";position:absolute;z-index:1;right:1px;top:-5px;width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(42deg)}
-  .people button{background:var(--paper);border:2.5px solid var(--pen);border-radius:3px 6px 4px 7px}.people :is([aria-current],[aria-pressed=true]){background:var(--chosen);color:var(--on-chosen);box-shadow:inset 0 0 0 1.5px var(--pen)}#player-name{border:2.5px solid var(--pen);border-radius:0;background:#fff}
-  .games button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}
+  .choice [aria-pressed=true]::before{content:"";position:absolute;z-index:1;right:-7px;top:-9px;width:22px;height:22px;border-radius:50%;background:var(--pop);box-shadow:0 0 0 2.5px var(--pen)}.choice [aria-pressed=true]::after{content:"";position:absolute;z-index:1;right:1px;top:-5px;width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(42deg)}
+  #player-name{border:2.5px solid var(--pen);border-radius:0;background:#fff}
+  .games button{background:var(--paper);border:2px solid var(--pen);border-radius:3px}.games button.won{background:var(--tint-won)}.games button.lost{background:var(--tint-lost)}.games button.drawn{background:var(--tint-drawn)}.parts button{background:var(--tile-3)}.parts li:nth-child(n+7) button{background:var(--tile-1)}
+  .plain .panel .doors .btn{background:var(--tile-3)}.plain .panel .doors .btn:last-child{background:var(--tint-even)}
   .icon{stroke-width:2.4;stroke-linecap:square;stroke-linejoin:miter}.i-more{stroke-width:4.5;stroke-linecap:round}.tool{color:var(--ink);font-weight:700}
   /* "Why?" stands between the two who play, over nobody's face. */
   .focus .actions{border-top:3px solid var(--line);margin-inline:calc(var(--gutter)*-1);padding-inline:var(--gutter)}.read-more{right:var(--gutter)}.focus .actions .btn.small.ask-why{left:36%;background:var(--paper);color:var(--pen);border-color:var(--pen)}.foot .looks{background:var(--field)}.has-more :is(.foot,.actions)::before{background:linear-gradient(#0000,var(--field))}
@@ -115,8 +120,8 @@
   .sheet>.banner::before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 3deg at calc(100% - 72px) 60%,var(--banner-rays) 0 .9deg,#0000 1.1deg 5deg,var(--banner-rays) 5deg 5.5deg,#0000 5.7deg 8deg);mask:radial-gradient(circle at calc(100% - 72px) 60%,#0000 56px,#000 120px)}
   .sheet>.banner.theirs{background:var(--rival-field);--banner-rays:color-mix(in srgb,var(--cape) 60%,var(--rival-field))}
   .guest{display:block;position:absolute;right:16px;bottom:-12px;width:100px;height:100px}.guest svg{display:block;width:100%;height:100%;overflow:visible}
-  .extras>:is(.choice,.stack)>:is(legend,h3),.extras>label{color:light-dark(var(--pen),#f6f1e4)}
-  .sheet .btn:not(.main),.sheet .choice [aria-pressed=false]{background:var(--paper)}
+  .extras>:is(.choice,.stack)>:is(legend,h3),.extras>label,.extras .fact{color:light-dark(var(--pen),#f6f1e4)}
+  .sheet .btn:not(.main){background:var(--paper)}
   .extras>.says,.extras>:is(.standing,.why){position:relative;width:auto;background:var(--paper);border:2.5px solid var(--pen);border-radius:26px 30px 24px 32px/28px 24px 32px 26px;padding:12px 18px}
   .extras>.moves{background:var(--paper);border:2.5px solid var(--pen);padding:6px 10px}
   .sheet .done{background:var(--field);border-top:3px solid var(--pen)}
@@ -197,7 +202,7 @@
   /* While playing he stands behind the far edge of the board, in the room the header already has. */
   .rival:not([hidden]){display:block;position:relative;align-self:end;width:46px;height:44px;flex:none;margin:0 auto 0 -4px}
   .rival .rival-face{position:absolute;left:0;bottom:-4px;width:100%;height:auto;transform-origin:50% 100%}
-  .form{display:block;color:inherit}.form .rival-face{display:block;width:46px;height:46px;margin:0 auto -2px}
+  .form{display:block;color:inherit}.form .rival-face{display:block;width:56px;height:56px;margin:0 auto -2px}
   .cut-in{position:absolute;left:0;right:0;height:42%;overflow:hidden;background:repeating-conic-gradient(from 3deg at 50% 60%,var(--stone-top) 0 5deg,var(--cape) 5deg 11deg)}.cut-in.high{top:4%}.cut-in.low{bottom:4%}
   .drama .cut-in .rival-face{inset:auto;left:50%;top:3%;width:auto;height:98%;aspect-ratio:1;translate:-50%}
   .beside{display:none;position:absolute;aspect-ratio:1;transform-origin:50% 100%}.beside .rival-face{display:block;width:100%;height:100%;transform-origin:50% 100%}

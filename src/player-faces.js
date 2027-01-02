@@ -33,6 +33,7 @@ const picture = (face) => (face === 'pon' ? paint(drawPon('calm'), SKIN) : paint
 
 export const FACE_NAMES = Object.keys(FACES);
 export const faceName = (face) => FACES[face].name;
+export const faceColor = (face) => FACES[face].back;
 export const faceStory = (face) => FACES[face].story;
 // The ears stand out over the edge of the disc, so a friend can be told by the outline.
 export const drawPlayer = (face) => `<svg viewBox="0 0 240 240" aria-hidden="true"><circle class="disc" cx="120" cy="134" r="102" fill="${FACES[face].back}"/><g transform="translate(10 20) scale(.92)">${picture(face)}</g></svg>`;
