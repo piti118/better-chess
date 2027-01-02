@@ -193,6 +193,7 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - In a question the safe answer comes first and is the bright one.
 - A list never scrolls inside a page. A long one starts short, with "Show all".
 - One word, one meaning. **Back to …** returns to a screen. **Previous** and **Next** walk through the game. **Show …** plays moves on the board to watch, and says which: **Show mistake**, **Show better move**. **Let me find it** is the player's turn to look for that better move, so it stands right behind the button that shows it. Never write "it" on a button when the button before it doesn't say what "it" is. A line that plays has arrows without words, **Pause**, **Continue** and **Watch again**. **Play again** is a new game. **Try again** is another go at a move.
+- The button at the right end of the timeline is the speed of everything that plays by itself: Slow, Normal, Fast. It changes at a tap, also while moves play, and its size never changes (`tests/e2e/speed.js`). `src/pace.js` is the only place that turns a step into time. No speed leaves out a move, lets the next one come before a piece has arrived, or takes words away before they can be read. In the review a tap on the board holds the moves.
 - A screen goes back to where it was opened from, and its tab stays lit: a game from the list under Progress is still Progress after its review.
 - A side step from the review doesn't repeat what the review explains already.
 
@@ -210,7 +211,7 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - Won is the good color of the look, lost is red, a draw stays plain, on the dots and as a tag in the list. The word is always there too. Beside it is whoever won: the player's own friend, the rival, or both, smaller, after a draw (`winnerPicture` in `src/app.js`).
 - Progress is about the player and their games: the level, the games, and keeping them safe. What changes how the app behaves, and what is rarely needed, is in **Settings**, one tap from Progress: the placement test, restoring a backup, bringing in a game. Progress keeps one line that the games are only on this device, with the backup beside it.
 - The order is what people change most first: coach, sound, battle scenes, look. More in a game shows the first three with the same words and controls (`playChoices` in `src/app.js`). Add a new setting there, not in a place of its own.
-- A setting is always a row of choices with the current one marked, never a button whose words change.
+- A setting is always a row of choices with the current one marked, never a button whose words change. The speed beside the timeline is the one exception, because it is needed while moves play and has no room for three. The same choice is a row in Settings.
 
 ## Installing
 

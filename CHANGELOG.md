@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2027-01-02
 
+- Reviews: pick Slow, Normal or Fast for moves that play by themselves.
 - Play a game, Settings and Progress are as colorful as Practice now.
 
 ## 2027-01-01

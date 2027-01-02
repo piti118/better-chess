@@ -13,10 +13,11 @@ export class Taken {
 
   // `landed` resolves once the piece is in the pile, or its flight was stopped.
   // `isLoss`: it was the player's own piece. `wasDropped`: the player put the taking piece there by hand.
-  fly({ piece, square }, { isLoss, wasDropped }) {
+  // `room`: the time until the next move. The piece is in the pile by then.
+  fly({ piece, square }, { isLoss, wasDropped, room = Infinity }) {
     this.stop();
     if (reducedMotion()) return;
-    const from = this.board.squares.get(square).getBoundingClientRect(), delay = wasDropped ? 0 : HIT_MS;
+    const from = this.board.squares.get(square).getBoundingClientRect(), delay = wasDropped ? 0 : Math.min(HIT_MS, room * 0.3), flight = Math.min(isLoss ? YOURS_MS : THEIRS_MS, room * 0.6);
     const el = h('div', { class: 'taken', 'aria-hidden': 'true', style: `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px` });
     el.innerHTML = pieceSvg(piece);
     document.body.append(el);
@@ -26,7 +27,7 @@ export class Taken {
     this.timer = setTimeout(() => {
       const slot = this.pile.slot()?.getBoundingClientRect(), up = 'translate(0, -34%) scale(1.45)';
       const end = slot?.width ? `translate(${slot.left + slot.width / 2 - from.left - from.width / 2}px, ${slot.top + slot.height / 2 - from.top - from.height / 2}px) scale(${slot.height / from.height})` : 'translate(0, -80%) scale(1)';
-      el.animate([{ transform: 'none', easing: 'ease-out' }, { transform: `${up} rotate(-9deg)`, offset: 0.22 }, { transform: `${up} rotate(5deg)`, offset: isLoss ? 0.55 : 0.35, easing: 'ease-in' }, { transform: end, opacity: slot?.width ? 1 : 0 }], { duration: isLoss ? YOURS_MS : THEIRS_MS, fill: 'forwards' })
+      el.animate([{ transform: 'none', easing: 'ease-out' }, { transform: `${up} rotate(-9deg)`, offset: 0.22 }, { transform: `${up} rotate(5deg)`, offset: isLoss ? 0.55 : 0.35, easing: 'ease-in' }, { transform: end, opacity: slot?.width ? 1 : 0 }], { duration: flight, fill: 'forwards' })
         .onfinish = () => { this.stop(); this.pile.land(); };
     }, delay);
   }

@@ -3,6 +3,7 @@ import { h, button, icon } from './dom.js';
 import { moveFrom, moveTo } from './chess.js';
 import { describeMove, winnings } from './coach.js';
 import { isStalemate } from './mate.js';
+import { paced } from './pace.js';
 
 const STEP_MS = 1100;
 export const PASS = 0;
@@ -51,14 +52,21 @@ export class LinePlayer {
   play() {
     this.stop();
     if (this.index >= this.moves.length) this.index = 0;
-    this.timer = setInterval(() => {
-      this.index++;
-      if (this.index >= this.moves.length) this.stop();
-      this.onChange();
-    }, STEP_MS);
+    this.wait();
     this.onChange();
   }
-  stop() { clearInterval(this.timer); this.timer = null; }
+  wait() {
+    this.timer = setTimeout(() => {
+      this.index++;
+      if (this.index < this.moves.length) this.wait(); else this.stop();
+      this.onChange();
+    }, paced(STEP_MS));
+  }
+  stop() { clearTimeout(this.timer); this.timer = null; }
+  // The player picked another speed: the step that is waiting starts over with it.
+  repace() { if (this.timer) { this.stop(); this.wait(); } }
+  // A tap on the board holds the line, and another one goes on.
+  pause() { if (this.timer) { this.stop(); this.onChange(); } else if (this.index < this.moves.length) this.play(); }
 
   result() {
     if (this.matedSide !== null) return this.matedSide === this.side ? 'You are checkmated.' : 'You checkmate them.';
