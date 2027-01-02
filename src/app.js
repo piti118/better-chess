@@ -16,7 +16,7 @@ import { LOOKS, hasCharacters, wearLook, playScene, playAccent, playCutIn, lookS
 import { Cast, drawFace, moodOf } from './cast.js';
 import { tile, tiles } from './tiles.js';
 import { sidePicture, coachPicture } from './choice-pictures.js';
-import { levelChart, showsSearch, resultTag, shortDate } from './level-chart.js';
+import { levelChart, levelNote, resultTag, shortDate } from './level-chart.js';
 import { drawYou, isPon, pickFriend } from './friends.js';
 import { Brain } from './brain.js';
 import { Workload, LOOK_COST, CARE_COST } from './workload.js';
@@ -535,7 +535,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return '';
   }
   const install = installScreens({ store, installer, open, draw, restoreText, isOpen: (x) => isOpen(x), say: (x) => say(x) });
-  const whatsNew = newsScreens({ store, news, open: (x) => open(x), actions });
+  const whatsNew = newsScreens({ store, news, open: (x) => open(x), draw: () => draw(), actions });
   // Puts on what the current player picked, and finishes what they left.
   function welcome() { wearLook(store.data.look); showSound(); countLeftovers(); }
   function playAs(id) {
@@ -1081,7 +1081,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
           highlightList(game, practice),
           main ? h('section', { class: 'box' }, h('h3', {}, HABITS[main][0]), h('p', {}, HABITS[main][1])) : null,
           finishFrom ? h('section', { class: 'box' }, h('h3', {}, 'You were winning'), h('p', {}, `Play on from move ${Math.floor(finishFrom.length / 2) + 1}.`), button('Finish it', () => open(finishScreen({ startFen: game.startFen, moves: finishFrom, side: game.side, back: () => open(summaryScreen(game)), leaveTo: 'Summary' })))) : null,
-          h('section', { class: 'box' }, h('h3', {}, 'Does something look wrong?'), h('p', {}, 'The log holds the game and what the coach said, not your name.'), copyLogButton(() => finishedLog(game))),
+          h('section', { class: 'box' }, h('h3', {}, 'Does something look wrong?'), h('p', {}, 'Your name is not in the log.'), copyLogButton(() => finishedLog(game))),
         ];
       },
     };
@@ -1522,14 +1522,13 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   function progressScreen() {
     let isShowingAll = false;
     const { player, games } = store.data;
-    const chart = player?.history.length > 1 ? levelChart({ history: player.history, games, openGame: (game) => openSummary(game, 'progress') }) : null;
+    const chart = player?.history.length > 1 ? levelChart({ history: player.history, games, openGame: (game) => openSummary(game, 'progress') }) : null, note = levelNote(player?.history ?? [], games);
     return {
       tab: 'progress', plain: true, isYours: true, view: () => (games[0] ? { pos: replay(games[0].startFen, games[0].moves), flip: games[0].side === 1 } : { pos: new Position() }),
       panel: () => [
         h('h2', {}, 'Your progress'),
         h('section', { class: 'box' }, chart ?? h('p', {}, player ? h('strong', {}, `Your level: ${player.rating}`) : 'Play a game to see your level.'),
-          // The level means what the player can do alone. A line that stays flat would puzzle someone who always plays with help.
-          h('p', { class: 'quiet' }, `${chart && showsSearch(player.history) ? 'Dashed: still finding your level. ' : ''}Only games without help count.`)),
+          note ? h('p', { class: 'quiet' }, note) : null),
         h('div', { class: 'row pair doors' }, button('Settings', () => open(settingsScreen())), whatsNew.openButton(() => open(progressScreen()))),
         games.length ? h('ul', { class: 'games played' }, (isShowingAll ? games : games.slice(0, FIRST_GAMES)).map(gameRow)) : null,
         games.length > FIRST_GAMES && !isShowingAll ? button(`Show all ${games.length} games`, () => { isShowingAll = true; draw(); }, 'wide') : null,

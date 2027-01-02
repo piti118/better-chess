@@ -14,11 +14,13 @@ export const shortDate = (date, now = Date.now()) => {
   return day.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(isThisYear ? {} : { year: 'numeric' }) });
 };
 
+const isCounted = (g) => Boolean(g.kind === 'play' && g.counted && !g.isGuided && !g.takebacks && FEELS[g.feel] && g.feel !== 'gentle' && RESULTS[g.result]);
+
 // Which game belongs to each level in `history` (oldest first), or null where that isn't known: the game is no longer kept,
 // or the level came from a placement test. Games (newest first) say from which level to which they went. Older ones only
 // know their opponent, who was picked by the level of the moment, so that has to fit exactly.
 export function gamesBehind(history, games) {
-  const counted = games.filter((g) => g.kind === 'play' && g.counted && !g.isGuided && !g.takebacks && FEELS[g.feel] && g.feel !== 'gentle' && RESULTS[g.result]).reverse();
+  const counted = games.filter(isCounted).reverse();
   const fits = (i, { level, opponent, feel }) => {
     if (level) return history[i] === level[1] && (i === 0 || history[i - 1] === level[0]);
     return i > 0 && opponent > MIN_RATING && opponent < MAX_RATING && opponentRating({ rating: history[i - 1] }, feel) === opponent;
@@ -37,8 +39,13 @@ export function gamesBehind(history, games) {
   return found;
 }
 
-// The first games are in the graph, where the line is dashed.
-export const showsSearch = (history) => history.length > 1 && history.length - SHOWN < FINDING - 1;
+// The one thing someone may wonder about right now, or null. Games are newest first.
+// The level means what the player can do alone, so a line that stays flat would puzzle someone who plays with help.
+export function levelNote(history, games) {
+  const last = games.find((g) => g.kind === 'play' && g.result !== null);
+  if (last && !isCounted(last)) return 'Only games without help count.';
+  return history.length > 1 && history.length < FINDING ? 'Still finding your level.' : null;
+}
 
 // Round levels for the lines behind the graph, from `low` to `high`.
 export function roundLevels(low, high) {

@@ -5,7 +5,7 @@ import { installSteps } from './install.js';
 import { drawStep } from './install-pictures.js';
 
 const LATER_KEY = 'better-chess/install';
-const COPY_FAILED = "The games could not be copied. Use Save a backup under Progress instead, and restore that file in the app.";
+const COPY_FAILED = 'That did not work. Save a backup under Progress instead, and restore it in the app.';
 
 // `app` lends what the screens share: { store, installer, open, draw, say, restoreText, isOpen }.
 export function installScreens({ store, installer, open, draw, say, restoreText, isOpen }) {
@@ -19,7 +19,7 @@ export function installScreens({ store, installer, open, draw, say, restoreText,
   function guideScreen({ back, backLabel, tab }) {
     let copied = '';
     const copyGames = async () => {
-      try { await navigator.clipboard.writeText(store.backup()); copied = 'Copied. Paste it in the app before you copy anything else.'; } catch { copied = COPY_FAILED; }
+      try { await navigator.clipboard.writeText(store.backup()); copied = 'Copied. Don\'t copy anything else until you paste it.'; } catch { copied = COPY_FAILED; }
       say(copied); if (isOpen(me)) draw();
     };
     const step = ({ text, note, picture: name }, extra) => h('li', {}, h('p', {}, text), extra, name ? picture(name) : null, note ? h('p', { class: 'quiet' }, note) : null);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gamesBehind, roundLevels } from '../src/level-chart.js';
+import { gamesBehind, levelNote, roundLevels } from '../src/level-chart.js';
 import { opponentRating } from '../src/player.js';
 import { freshGame, cleanData, emptyData } from '../src/store.js';
 
@@ -29,6 +29,11 @@ test('games that never changed the level are left out', () => {
   for (const why of [{ isGuided: true }, { takebacks: 1 }, { counted: false }, { feel: 'gentle' }, { kind: 'import' }, { result: null }]) {
     assert.deepEqual(ids([...HISTORY, 480], [freshGame({ ...extra, ...why, id: 'x' }), ...played()]).at(-1), null, JSON.stringify(why));
   }
+});
+test('only what someone wonders about now is said about the level', () => {
+  const [last] = played(), helped = { ...last, isGuided: true };
+  assert.equal(levelNote([], []), null); assert.equal(levelNote([350], []), null); assert.equal(levelNote([350, 420], [last]), 'Still finding your level.'); assert.equal(levelNote(HISTORY, [last, helped]), null);
+  assert.match(levelNote(HISTORY, [helped, last]), /without help/); assert.match(levelNote([], [helped]), /without help/);
 });
 test('the lines have round numbers, and there are only a few', () => {
   assert.deepEqual(roundLevels(230, 650), [300, 400, 500, 600]); assert.deepEqual(roundLevels(430, 470), [430, 440, 450, 460, 470]);
