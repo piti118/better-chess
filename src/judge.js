@@ -249,3 +249,9 @@ export function judgeSwing(pos, moves, side, judgement) {
   const bad = endOf(pos, [moves[0], ...reply], side);
   return bad.loses ? 'Here they could checkmate you' : lost ? `You lost ${lost} here` : `This could cost you ${bad.lost}`;
 }
+
+// The one step that turns a won pawn ending into a draw. That is known exactly (src/pawn-table.js), so no second look is
+// needed. `line` is how the pawn becomes a queen.
+export const judgePawnSlip = (base, m, line) => ({ base, m, isExact: true, verdict: 'blunder', badge: null,
+  why: { squares: [], side: 'best', tag: 'line', title: 'Now the pawn can\'t get through', text: 'Their king can stop it from here, and that makes it a draw.' },
+  proofs: [{ label: 'Show better move', title: 'The better move', kind: 'best', moves: line }] });

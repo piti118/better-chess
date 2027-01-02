@@ -4,6 +4,7 @@ The app shows this list under Progress, so it is written for players. How to add
 
 ## 2027-01-02
 
+- [endings] Pick an ending and learn how to win it.
 - [look] Every page is as colorful as Practice.
 - Less to read under What's new and Progress.
 

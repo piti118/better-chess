@@ -27,15 +27,21 @@ function extraPieces(mine, theirs) {
   return has.length ? { yours, theirs: others, words: `${capital(has.map(([who, list]) => `${who} ${list} more`).join(', and '))}.` } : null;
 }
 
+// The two ways a won game runs out, said while there is still time, or null.
+export function drawNear(pos) {
+  if (pos.repetitions()) return { title: 'Same position again', text: "Once more, and it's a draw." };
+  const left = Math.ceil((100 - pos.half) / 2);
+  return left <= LAST_MOVES ? { title: 'A draw is getting close', text: `${left} ${left === 1 ? 'move' : 'moves'} left to take a piece or move a pawn.` } : null;
+}
+
 // { title, text, extra, isHard }: a short title, and one short line or the extra pieces, because it lies on top of the board.
 // `isHard`: a lead is known not to be enough.
 export function standing(pos, side) {
   if (pos.outcome()) { const { title, text } = explainEnd(pos, side); return { title, text: title === 'A draw' ? text : '' }; } // the reason for the others is beside the board
   const mine = countPieces(pos, side), theirs = countPieces(pos, side ^ 1), total = countMaterial(pos), lead = total[side] - total[side ^ 1];
   const canWin = canCheckmate(pos, side) || mine[PAWN] > 0, canLose = canCheckmate(pos, side ^ 1) || theirs[PAWN] > 0;
-  if (pos.repetitions()) return { title: 'Same position again', text: "Once more, and it's a draw." };
-  const left = Math.ceil((100 - pos.half) / 2);
-  if (left <= LAST_MOVES) return { title: 'A draw is getting close', text: `${left} ${left === 1 ? 'move' : 'moves'} left to take a piece or move a pawn.` };
+  const near = drawNear(pos);
+  if (near) return near;
   if (!canWin && !canLose) return { title: 'Heading for a draw', text: 'Too few pieces left to checkmate.' };
   if (!canWin) {
     const pieces = capital(listPieces(mine.slice(0, KING))), isOne = sizeOf(mine) === 1;

@@ -6,6 +6,7 @@ import { Position, PAWN, KING } from './chess.js';
 import { countPieces } from './coach.js';
 import { unsafeMoves } from './unsafe.js';
 import { judgeLast } from './review.js';
+import { methodMove, methodSlip } from './ending-method.js';
 
 // A normal look at a position, and the longer one before the coach criticises. With hardly a piece left, what counts is
 // many moves away, so the longer look goes further there.
@@ -25,6 +26,8 @@ export function handleJob(request) {
   const pos = replay(startFen, moves);
   if (kind === 'play') return chooseMove(engine, pos, skill);
   if (kind === 'unsafe') return unsafeMoves(engine, pos);
+  if (kind === 'method') return methodMove(engine, pos);
+  if (kind === 'slip') return methodSlip(engine, replay(startFen, moves.slice(0, -1)), pos.undoMove[pos.ply - 1]);
   const outcome = pos.outcome();
   if (outcome && outcome.winner === null) return { score: 0, pv: [] };
   const { score, pv } = engine.search(pos, { nodes: lookNodes(pos, REVIEW_NODES, isLong) });

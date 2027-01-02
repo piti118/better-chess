@@ -33,9 +33,9 @@ export class Board {
   // unsafe: moves that lose the piece. Their squares are marked while it is picked up. The first tap on one only asks
   // why, with onAsk(m, isTap), and the second goes there. Dragging asks on the way (0 when it leaves the square) and never stops the move.
   // onSelect tells that another piece, or none, was picked up.
-  // danger, free, picks, covered and stars are lists of squares. With onPick, a tap picks a square instead of moving.
+  // danger, free, picks, covered, stars and room (where their king can still go) are lists of squares. With onPick, a tap picks a square instead of moving.
   set(view) {
-    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [], stars = [], mate = null } = view;
+    const { pos, flip = false, last = 0, marks = [], arrows = [], canMove = false, danger = [], free = [], picks = [], covered = [], stars = [], room = [], mate = null } = view;
     this.view = view; this.promo.hidden = true;
     this.legal = canMove ? pos.legalMoves() : [];
     this.unsafe = canMove ? view.unsafe ?? [] : [];
@@ -65,6 +65,7 @@ export class Board {
       el.classList.toggle('danger', danger.includes(q));
       el.classList.toggle('free', free.includes(q));
       el.classList.toggle('pick', picks.includes(q));
+      el.classList.toggle('room', room.includes(q));
       el.classList.toggle('covered', covered.includes(q));
       el.classList.toggle('fallen', q === mate?.king);
       el.tabIndex = q === (this.focusSquare ?? 4) ? 0 : -1;

@@ -286,14 +286,14 @@ async function checkStalemate(page, checkFit) {
   // Silent means silent.
   await coachMoment(page, 'off', fen, 'e4', 'f4', { side: 1 });
   await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor({ timeout: 3000 });
-  // Practice: a stalemate can be taken back, and a checkmate leads to the next ending.
-  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.endings = 1; d.cards = []; localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {}; });
-  await page.reload(); await tap(page, 'Practice'); await page.getByText(/^1 of \d won/).waitFor();
-  await tap(page, 'Endings'); await shot(page, 'phone-ending');
+  // Practice: a stalemate can be taken back, and a checkmate leads back to the endings.
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('better-chess')); d.current = null; d.endings = 1; localStorage.setItem('better-chess', JSON.stringify(d)); Storage.prototype.setItem = () => {}; });
+  await page.reload(); await tap(page, 'Practice'); await page.getByText('From your own game').waitFor();
+  await tap(page, 'Endings'); await tap(page, 'From your own game'); await shot(page, 'phone-ending');
   await move(page, 'e4', 'f4'); await page.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await tap(page, 'Take it back');
   await move(page, 'e3', 'c5'); await page.locator('.sq.mine').first().waitFor({ timeout: 20000 });
-  await move(page, 'e4', 'g6'); await page.getByRole('heading', { name: 'You finished it' }).waitFor({ timeout: 20000 }); await tap(page, 'Next ending');
-  await page.getByText('Queen and king, up close').waitFor({ state: 'attached' }); // a full header hides it
+  await move(page, 'e4', 'g6'); await page.getByRole('heading', { name: 'You finished it' }).waitFor({ timeout: 20000 }); await tap(page, 'Back to endings');
+  await page.getByRole('heading', { name: 'Endings' }).waitFor(); assert.equal(await page.getByText('From your own game').count(), 0);
   console.log('A stalemate that throws a win away gets a warning, a review and practice');
 }
 

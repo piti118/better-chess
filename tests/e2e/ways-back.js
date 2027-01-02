@@ -24,7 +24,8 @@ await tap('Practice'); await title('Practice');
 
 await tap('How the pieces move'); await tap('Start from the beginning'); await leaveTo('Lessons');
 await title('How the pieces move'); await tap('Back to practice'); await title('Practice');
-await tap('Endings'); await leaveTo('Practice'); await title('Practice');
+await tap('Endings'); await title('Endings'); await tap('One rook'); await leaveTo('Endings'); await title('Endings'); await tap('One rook'); await tap('Skip'); await leaveTo('Endings'); await title('Endings');
+await tap('Back to practice'); await title('Practice');
 await tap('Daily 5'); await leaveTo('Practice'); await title('Practice');
 
 // A game from the list stays under Progress all the way through its review.

@@ -20,9 +20,16 @@ const PICTURES = {
 export const tilePicture = (picture) => `<svg viewBox="0 0 140 110">${PICTURES[picture]}</svg>`;
 
 // `fact` is one short thing worth knowing before the tap. A slim tile is one row high, for the top of another page. A tile that is `isOff` has nothing to open.
-export function tile({ picture, name, fact, onOpen, isWide = false, isSlim = false, isOff = false }) {
+// The pieces to win with, side by side.
+export function drawingOf(pieces) {
+  const places = pieces.length === 1 ? ['translate(20 5)'] : ['translate(-16 5)', 'translate(56 5)'];
+  return `<svg viewBox="0 0 140 110">${pieces.map((type, i) => pieceShape(type, 'w', places[i])).join('')}</svg>`;
+}
+
+// `drawing` is for a picture that isn't in the list above.
+export function tile({ picture, drawing: svg = tilePicture(picture), name, fact, onOpen, isWide = false, isSlim = false, isOff = false }) {
   const drawing = h('span', { class: 'tile-picture', 'aria-hidden': 'true' });
-  drawing.innerHTML = tilePicture(picture);
+  drawing.innerHTML = svg;
   return h('button', { type: 'button', class: `tile ${picture} ${isWide || isSlim ? 'wide' : ''} ${isSlim ? 'slim' : ''}`, disabled: isOff, onclick: onOpen }, drawing, h('span', { class: 'tile-words' }, h('strong', {}, name), h('span', {}, fact)));
 }
 export const tiles = (...list) => h('div', { class: 'tiles' }, list);

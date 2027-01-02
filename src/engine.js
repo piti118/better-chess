@@ -48,6 +48,15 @@ const distance = (a, b) => Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 
 const lowest = [new Int8Array(10), new Int8Array(10)], highest = [new Int8Array(10), new Int8Array(10)];
 const pawnCount = [new Int8Array(10), new Int8Array(10)];
 
+// A bishop and a knight can only checkmate in a corner of the bishop's color, so the king is driven there, not just to the edge.
+const BISHOP_AND_KNIGHT = VALUE_EG[BISHOP] + VALUE_EG[KNIGHT];
+function cornerDrive(board, king) {
+  const bishop = ALL_SQUARES.find((s) => (board[s] & 7) === BISHOP), knight = ALL_SQUARES.find((s) => (board[s] & 7) === KNIGHT);
+  const isLight = ((bishop >> 4) + bishop) & 1, file = king & 7, rank = king >> 4;
+  const far = isLight ? Math.min(file + 7 - rank, 7 - file + rank) : Math.min(file + rank, 14 - file - rank);
+  return (14 - far) * 30 + centerDistance(king) * 10 - distance(knight, king) * 4;
+}
+
 // Static score in centipawns for the side to move.
 export function evaluate(pos) {
   const { board } = pos;
@@ -106,7 +115,8 @@ export function evaluate(pos) {
   // With a decisive lead and a bare enemy king, drive that king to the edge so mate is found.
   const lead = material[0] - material[1], strong = lead > 0 ? 0 : 1;
   if (Math.abs(lead) > 400 && !pawns[strong ^ 1]) {
-    const drive = centerDistance(pos.kings[strong ^ 1]) * 20 + (7 - distance(pos.kings[0], pos.kings[1])) * 10;
+    const king = pos.kings[strong ^ 1], near = (7 - distance(pos.kings[0], pos.kings[1])) * 10;
+    const drive = near + (material[strong] === BISHOP_AND_KNIGHT && !pawns[strong] ? cornerDrive(board, king) : centerDistance(king) * 20);
     eg += strong ? -drive : drive;
   }
   // A side without pawns and barely ahead usually cannot win.

@@ -348,7 +348,8 @@ const journeys = [
     await square(stale, 'e4'); await square(stale, 'f4'); await look(stale, 'stalemate warning');
     await tap(stale, 'Play it anyway'); await stale.getByRole('heading', { name: 'Stalemate, a draw' }).waitFor(); await look(stale, 'stalemate');
     const practice = await playing('8/p1k4p/8/7K/4q3/4q3/8/8 b - - 0 60', undefined, 1);
-    await practice.getByRole('button', { name: 'Leave' }).click(); await tap(practice, 'Practice'); await tap(practice, 'Endings'); await look(practice, 'practice ending');
+    await practice.getByRole('button', { name: 'Leave' }).click(); await tap(practice, 'Practice'); await tap(practice, 'Endings'); await look(practice, 'endings');
+    await tap(practice, 'One rook'); await look(practice, 'ending shown'); await tap(practice, 'Skip'); await practice.locator('.sq.mine').first().waitFor(); await look(practice, 'ending'); await tap(practice, 'Hint'); await practice.locator('.hint').waitFor(); await look(practice, 'ending hint');
     const tip = await playing('r3k3/8/8/8/8/8/5PPP/4K2R w K - 0 1');
     await tip.locator('.tip').waitFor(); await look(tip, 'castling tip');
     // The rival has one legal move: to take the pawn in passing.

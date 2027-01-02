@@ -22,7 +22,7 @@ import { Brain } from './brain.js';
 import { Workload, LOOK_COST, CARE_COST } from './workload.js';
 import { Position, START_FEN, QUEEN, parsePgn, moveToUci, moveFrom, moveTo, movePromo, isCastle, isEnPassant, lastCapture, pieceColor, squareName, parseSquare } from './chess.js';
 import { replay } from './engine.js';
-import { judgeWithCare, judgePractice, judgeChance, judgeStanding, judgeCount, judgeSwing, isBad, isDrop, isSpecial } from './judge.js';
+import { judgeWithCare, judgePractice, judgeChance, judgeStanding, judgeCount, judgeSwing, judgePawnSlip, isBad, isDrop, isSpecial } from './judge.js';
 import { isRealMistake, sortOldCards } from './mistakes.js';
 import { Awake } from './awake.js';
 import { judgeGame, reviewMoves, settleMove, pickHighlights, chanceAfter, sansOf } from './review.js';
@@ -31,7 +31,7 @@ import { coachBox, coachLine, playProof, lettered } from './coachbox.js';
 import { hintsFor, describeMove, trimLine, dangerCheck, explainEnd, mateNews, stalemateWarning, lossWords, listWords, capital, HABITS, VERDICTS } from './coach.js';
 import { realDangers } from './danger.js';
 import { whyUnsafe } from './unsafe.js';
-import { standing } from './standing.js';
+import { standing, drawNear } from './standing.js';
 import { findOpening } from './openings.js';
 import { FEELS, STARTS, feelsFor, START_SPREAD, newPlayer, updatePlayer, updateHelped, moveHelped, matchedPlayer, opponentRating, skillForRating } from './player.js';
 import { Placement, PLACEMENT_LENGTH } from './placement.js';
@@ -42,7 +42,10 @@ import { newsScreens } from './news-screen.js';
 import { GENTLE } from './opponent.js';
 import { lessonScreens } from './lesson-screen.js';
 import { firstTip } from './first-tips.js';
-import { ENDINGS, nextEnding, gradeEnding } from './endings.js';
+import { ENDINGS, countWon, freshEnding, gradeEnding, ownEnding } from './endings.js';
+import { isPawnEnding } from './pawn-table.js';
+import { hasBox, hasMethod, roomOf, stepOf } from './ending-method.js';
+import { endingScreens } from './endings-screen.js';
 import { DAILY_SIZE, isDailyDone, puzzleLevel } from './daily.js';
 import { puzzleScreens } from './puzzle-screen.js';
 
@@ -1371,28 +1374,43 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   }
 
   // ---------- finish a winning position ----------
-  // `ending` is set when it comes from the practice endings.
+  // `ending` is set when it comes from the practice endings. Wherever a known method fits the pieces (src/ending-method.js),
+  // the hints follow it, and the rival defends as well as he can.
   function finishScreen({ startFen, moves: from, side, back, leaveTo, ending = null }) {
-    let moves = [...from], pos = replay(startFen, moves), last = 0, stage = 'play', slip = null, line = null, hint = -1, hints = null, tries = 1, isClean = true;
-    const wayBack = (kind) => (leaveTo === 'Review' ? backToReview(back, kind) : null);
+    let moves = [...from], pos = replay(startFen, moves), last = 0, stage = 'play', slip = null, line = null, hint = -1, hints = null, tries = 1, isClean = true, boxBefore = 0;
+    const wayBack = (kind) => (leaveTo === 'Review' ? backToReview(back, kind) : null), backButton = (kind) => wayBack(kind) ?? button(ending ? 'Back to endings' : 'Done', back, kind);
     const skill = skillForRating(opponentRating(store.data.player ?? newPlayer(STARTS.some.rating, START_SPREAD), 'hard'));
+    const ask = (kind, list) => askEngine(`${kind} ${lookKey(startFen, list)}`, { kind, startFen, moves: list }, true);
     const me = {
       tab: 'play', side, start: next, close: () => line?.stop(), leave: back, leaveTo, where: () => ending?.name ?? 'Finish it', mood: () => ({ won: 'win', over: 'lose', stale: 'dizzy', slip: 'shock', thinking: 'think' }[stage] ?? 'calm'),
       view: () => (line ? { ...line.boardView(), flip: side === 1 } : ['won', 'over', 'stale'].includes(stage) ? { pos, last, flip: side === 1, ...endMarks(pos, side) } : {
         pos, last, flip: side === 1, canMove: stage === 'play' && pos.turn === side, onMove: play, marks: hint >= 0 ? hints[hint].squares : [],
+        room: stage === 'play' && (hint >= 0 || boxBefore) && hasBox(pos, side) ? roomOf(pos, side) : [],
         arrows: hint >= 0 && hints[hint].arrow ? [{ from: parseSquare(hints[hint].arrow[0]), to: parseSquare(hints[hint].arrow[1]), kind: 'best' }] : [],
       }),
       panel: () => {
-        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, explainEnd(pos, side).text), tries > 1 ? h('p', {}, `It took ${tries} tries.`) : null, ending ? actions(button('Next ending', startEnding, 'main'), button('Done', back)) : actions(wayBack('main') ?? button('Done', back, 'main'), button('Do it again', restart))];
-        if (stage === 'stale') return [endBox(pos, side), actions(wayBack(), button('Take it back', undo, 'main'), button('Start over', restart))];
-        if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, explainEnd(pos, side).text), actions(wayBack() ?? button('Leave', back), button('Start over', restart, 'main'))];
-        if (stage === 'slip') return [h('h2', {}, 'That lets them back in'), coachBox(slip, { did: `You played ${describeMove(slip.base, slip.m)}.`, onShow: show, shown: line?.label }), line?.render(), actions(wayBack(), button('Take it back', undo, 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
-        // One thing at a time: what was asked for, else the way to start, else how it stands.
-        return [hint >= 0 ? h('p', { class: 'hint' }, hints[hint].text) : stage === 'thinking' ? h('h2', { class: 'turn' }, 'They are thinking')
-          : moves.length === from.length ? h('p', {}, ending ? `${ending.tip} Win it without a stalemate.` : 'You have the better position. Win it.') : me.seen ? standingWords(pos, side, me.seen) : h('h2', { class: 'turn' }, 'Your move'),
-          actions(wayBack(), tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2), tool('replay', 'Start over', restart, stage === 'thinking'))];
+        if (stage === 'won') return [h('h2', {}, 'You finished it'), h('p', {}, explainEnd(pos, side).text), tries > 1 ? h('p', {}, `It took ${tries} tries.`) : null,
+          ending ? actions(backButton(ending.demo ? '' : 'main'), ending.demo ? button('One more', () => playEnding(freshEnding(ending)), 'main') : null) : actions(backButton('main'), button('Do it again', restart))];
+        if (stage === 'stale') return [endBox(pos, side), actions(wayBack(), button('Take it back', () => undo(), 'main'), button('Start over', restart))];
+        if (stage === 'over') return [h('h2', {}, 'It got away'), h('p', {}, explainEnd(pos, side).text), actions(backButton(), button('Start over', restart, 'main'))];
+        if (stage === 'slip') return [slip.isExact ? null : h('h2', {}, 'That lets them back in'), coachBox(slip, { did: `You played ${describeMove(slip.base, slip.m)}.`, onShow: show, shown: line?.label }), line?.render(), actions(wayBack(), button('Take it back', () => undo(), 'main'), button('Play on anyway', () => { line?.stop(); line = null; stage = 'play'; next(true); }))];
+        const isOut = stage === 'play' && hint < 0 && boxBefore > 0;
+        return [words(isOut), actions(wayBack(), tool('hint', hint < 0 ? 'Hint' : 'More help', showHint, stage !== 'play' || hint >= 2),
+          ending?.demo ? tool('look', 'Show me how', () => endings.openDemo(ending, () => open(me)), stage === 'thinking') : null,
+          isOut ? tool('undo', 'Take it back', () => undo(2)) : tool('replay', 'Start over', restart, stage === 'thinking'))];
       },
     };
+    // One thing at a time: what was asked for, else what can go wrong, else the way to start, else how it stands.
+    function words(isOut) {
+      if (hint >= 0) return h('p', { class: 'hint' }, hints[hint].text);
+      if (stage === 'thinking') return h('h2', { class: 'turn' }, 'They are thinking');
+      const near = drawNear(pos);
+      if (near) return [h('h2', {}, near.title), h('p', {}, near.text)];
+      if (isOut) return [h('h2', {}, 'Their king got out'), h('p', {}, `Its box had ${boxBefore} squares. Now it has ${roomOf(pos, side).length}.`)];
+      if (moves.length === from.length) return h('p', {}, ending ? ending.tip : 'You have the better position. Win it.');
+      if (hasBox(pos, side)) { const { length } = roomOf(pos, side); return [h('h2', { class: 'turn' }, 'Your move'), h('p', {}, `Their king's box: ${length} ${length === 1 ? 'square' : 'squares'}.`)]; }
+      return me.seen && !hasMethod(pos, side) ? standingWords(pos, side, me.seen) : h('h2', { class: 'turn' }, 'Your move');
+    }
     async function next(skipCheck = false) {
       const end = pos.outcome();
       if (end) {
@@ -1405,32 +1423,49 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
       }
       draw(me);
       if (pos.turn === side) {
-        const at = moves.length, seen = await analyze(startFen, [...moves], true);
+        const at = moves.length;
+        if (hasMethod(pos, side)) return ask('method', [...moves]); // ready for a hint
+        const seen = await analyze(startFen, [...moves], true);
         if (isOpen(me) && at === moves.length) { me.seen = seen; draw(me); }
         return;
       }
-      stage = 'thinking'; draw(me);
-      const now = [...moves];
+      stage = 'thinking'; boxBefore = 0; draw(me);
+      const now = [...moves], isMethod = hasMethod(pos, side);
       if (moves.length > from.length && skipCheck !== true) {
-        const judged = await judge(startFen, now);
-        if (!isOpen(me)) return;
-        if (isBad(judged) && judged.loss >= 10 && !(judged.verdict === 'missed' && judged.scoreAfter >= 300)) { isClean = false; slip = judged; stage = 'slip'; sound.play('wrong'); return show(judged.proofs[0]); }
+        const found = await findSlip(now);
+        if (!isOpen(me) || stage !== 'thinking') return;
+        if (found?.verdict) { isClean = false; slip = found; stage = 'slip'; sound.play('wrong'); return slip.isExact ? draw(me) : show(slip.proofs[0]); } // the way to a queen is long, so the reason comes first
+        boxBefore = found?.from ?? 0;
       }
-      const [m] = await Promise.all([brain.run({ kind: 'play', startFen, moves: now, skill }, true), new Promise((done) => setTimeout(done, BOT_PAUSE_MS)), taken.landed]);
+      const reply = isMethod ? analyze(startFen, now, true).then(({ pv }) => pv[0]) : brain.run({ kind: 'play', startFen, moves: now, skill }, true);
+      const [m] = await Promise.all([reply, new Promise((done) => setTimeout(done, BOT_PAUSE_MS)), taken.landed]);
       if (!isOpen(me) || stage !== 'thinking') return;
       stage = 'play';
-      apply(m); next();
+      const box = boxBefore;
+      apply(m);
+      if (box && hasBox(pos, side) && roomOf(pos, side).length > box) boxBefore = box; // he used the way out
+      next();
+    }
+    // What went wrong with the last move: a judgement when the win is in danger, { from } when only the box was opened, or null.
+    async function findSlip(now) {
+      const base = replay(startFen, now.slice(0, -1)), slipped = hasMethod(base, side) ? await ask('slip', now) : null;
+      if (slipped?.kind === 'draw') return judgePawnSlip(base, base.findUci(now.at(-1)), slipped.line);
+      if (isPawnEnding(base, side)) return null; // known exactly, so the engine's guess isn't needed
+      const judged = await judge(startFen, now);
+      return isBad(judged) && judged.loss >= 10 && !(judged.verdict === 'missed' && judged.scoreAfter >= 300) ? judged : slipped;
     }
     function show(proof) { const isShown = line?.label === proof.title; line?.stop(); line = isShown ? null : playProof(proof, { start: slip.base, history: replay(startFen, moves.slice(0, -1)), side, onChange: () => draw(me) }); draw(me); }
-    function apply(m) { me.seen = null; moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null; }
+    function apply(m) { me.seen = null; boxBefore = 0; moves.push(moveToUci(m)); pos.make(m); last = m; hint = -1; hints = null; }
     function play(m) { apply(m); next(); }
-    function undo() { line?.stop(); line = null; moves.pop(); pos = replay(startFen, moves); last = 0; stage = 'play'; next(); }
-    function restart() { if (stage === 'thinking') return; line?.stop(); line = null; tries++; isClean = false; moves = [...from]; pos = replay(startFen, moves); last = 0; hint = -1; hints = null; stage = 'play'; next(); }
+    function goBackTo(list) { line?.stop(); line = null; moves = list; pos = replay(startFen, moves); last = 0; hint = -1; hints = null; boxBefore = 0; stage = 'play'; next(); }
+    function undo(count = 1) { goBackTo(moves.slice(0, -count)); }
+    function restart() { if (stage === 'thinking') return; tries++; isClean = false; goBackTo([...from]); }
     async function showHint() {
       if (!hints) {
-        const { pv } = await analyze(startFen, [...moves], true);
-        if (!isOpen(me) || stage !== 'play' || !pv.length) return;
+        const at = moves.length, isMethod = hasMethod(pos, side), pv = isMethod ? [await ask('method', [...moves])] : (await analyze(startFen, [...moves], true)).pv;
+        if (!isOpen(me) || stage !== 'play' || at !== moves.length || !pv.length) return;
         hints = hintsFor(pos, pv);
+        if (isMethod) hints[0] = { text: stepOf(pos, pv[0]), squares: [] };
       }
       if (hint < 2) hint++;
       draw(me); toTop();
@@ -1438,14 +1473,11 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     return me;
   }
 
-  // Won endings to practice, starting with the player's own stalemates.
-  function startEnding() {
-    const ending = nextEnding(store);
-    open(finishScreen({ startFen: ending.fen, moves: [], side: ending.side, back: () => open(mistakesScreen()), leaveTo: 'Practice', ending }));
-  }
+  const playEnding = (ending) => open(finishScreen({ startFen: ending.fen, moves: [], side: ending.side, back: endings.openList, leaveTo: 'Endings', ending }));
+  const endings = endingScreens({ store, open, draw, isOpen, say, actions, play: playEnding, leave: () => open(mistakesScreen()) });
   function endingFact() {
-    const done = store.data.endings;
-    return nextEnding(store).card ? 'From your own game' : done >= ENDINGS.length ? `All ${ENDINGS.length} won` : done ? `${done} of ${ENDINGS.length} won` : 'Avoid stalemate';
+    const won = countWon(store);
+    return ownEnding(store) ? 'From your own game' : won ? `${won} of ${ENDINGS.length} won` : 'Pick your pieces';
   }
 
   // ---------- mistakes to practice ----------
@@ -1471,7 +1503,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         tag ? h('p', { class: 'advice' }, HABITS[tag][2]) : null,
         tiles(
           tile({ picture: 'daily', name: `Daily ${DAILY_SIZE}`, fact: isDailyDone(store) ? `Done for today. ${DAILY_SIZE} more?` : `Puzzle level ${puzzleLevel(store)}`, onOpen: startDaily, isWide: true }),
-          tile({ picture: 'endings', name: 'Endings', fact: endingFact(), onOpen: startEnding }),
+          tile({ picture: 'endings', name: 'Endings', fact: endingFact(), onOpen: endings.openList }),
           tile({ picture: 'mistakes', name: 'Your mistakes', fact: due.length ? `${due.length} left` : cards.length ? 'All caught up' : 'None waiting', onOpen: practice(due.length ? due : cards), isOff: !cards.length }),
           tile({ picture: 'lesson', name: 'How the pieces move', fact: lessons.isStarted() ? 'Carry on' : 'The lesson', onOpen: () => lessons.openList(() => open(mistakesScreen())), isWide: true })),
       ],

@@ -5,7 +5,7 @@ import { Engine, replay } from '../src/engine.js';
 import { isStalemating, isStalemate, shortMate } from '../src/mate.js';
 import { stalemateWarning, explainEnd } from '../src/coach.js';
 import { judgeMove, judgeSwing } from '../src/judge.js';
-import { ENDINGS, nextEnding, gradeEnding } from '../src/endings.js';
+import { ownEnding, gradeEnding } from '../src/endings.js';
 import { Store } from '../src/store.js';
 
 // Reported by a player: two queens up, and queen to f4 made it a draw.
@@ -48,20 +48,12 @@ test('the review calls it a blunder and shows the win, and the end names it too'
   assert.doesNotMatch(explainEnd(end, 0).text, /You had/, 'the other side was not winning');
 });
 
-test('every practice ending is a win for the player, and an own stalemate comes first', () => {
-  const engine = new Engine();
-  for (const { fen, name } of ENDINGS) {
-    const pos = new Position(fen);
-    assert.equal(pos.outcome(), null, name);
-    assert.ok(engine.search(pos, { nodes: 150000 }).score > 400, name);
-  }
+test('an own stalemate waits under Endings until it was won', () => {
   const store = new Store({ getItem: () => null, setItem: () => {} });
-  assert.equal(nextEnding(store).name, ENDINGS[0].name);
-  gradeEnding(store, nextEnding(store), true);
-  assert.equal(nextEnding(store).name, ENDINGS[1].name);
+  assert.equal(ownEnding(store), null);
   store.addCard(REPORTED, 'e4f4', 'missedmate'); // saved by an earlier version
-  const own = nextEnding(store);
+  const own = ownEnding(store);
   assert.equal(own.fen, REPORTED); assert.equal(own.side, 1);
   gradeEnding(store, own, true);
-  assert.equal(nextEnding(store).name, ENDINGS[1].name, 'solved for now, it comes back another day');
+  assert.equal(ownEnding(store), null, 'solved for now, it comes back another day');
 });

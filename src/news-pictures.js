@@ -11,6 +11,7 @@ const DRAWINGS = {
   app: () => inBox(at('M8 14h62v72H8z', 'paper') + at('M16 22h46v52H16z', 'screen') + at('M58 36h32v54H58z', 'paper') + at('M64 44h20v34H64z', 'screen')),
   board: () => inBox(at('M12 12h76v76H12z', 'paper') + at('M12 12h38v38H12zM50 50h38v38H50z', 'screen')),
   coach: () => drawFace('proud', { isTeaching: true }),
+  endings: () => tilePicture('endings'),
   look: () => inBox(at('M50 12c24 0 42 15 42 35 0 14-10 19-21 17-9-2-14 3-11 11 3 9-3 13-13 13C24 88 8 71 8 50s18-38 42-38z', 'paper')
     + at('M22 46a8 8 0 1 0 16 0 8 8 0 1 0-16 0', 'paint one') + at('M40 28a8 8 0 1 0 16 0 8 8 0 1 0-16 0', 'paint two') + at('M62 38a8 8 0 1 0 16 0 8 8 0 1 0-16 0', 'paint three')),
   name: () => `<svg viewBox="18 0 226 240">${drawPon('spark')}</svg>`,

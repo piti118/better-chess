@@ -174,6 +174,16 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - Every move that does the job counts. A wrong one shows what happens next, never the answer, and there is another try. Only "Take it" or "Leave it" has one try, because the second would give it away.
 - After an answer stands the reason, and where the level went. Nothing else.
 
+## Endings
+
+- The player picks the pieces. Each tile shows them, with how hard it is in a word, and a check mark once it was won.
+- The known method comes first, on the board: one sentence, then the moves that do it. Then the player does it from a new position.
+- Every start is a win, and the rival defends as well as he can. `tests/endings.test.js` plays the method out from new positions.
+- The squares their king can still reach are the box, in green. It shows with a hint, in the demonstration and when the king got out, not all the time.
+- A hint names the step first, then the piece, then the move, and all three come from the same move (`stepOf` in `src/ending-method.js`).
+- Any move that still wins is fine. Only a much bigger box is pointed out, with the way back beside it. A pawn move that makes it a draw stops the game.
+- The engine plays two bishops, and bishop and knight. The words still say which step its move belongs to.
+
 ## How the game stands
 
 - Beside the taken pieces stands "You're ahead", "You're behind" or "Even", never a number: a number doesn't say whose lead it is. Each row starts with the face of whoever took those pieces, as on the timeline. The words keep one width, so the rows stay where they are. Late in a game a phone gives up the arrow first, then the name of the move, the faces, and at last the count of the highlights, never the words or a piece.
