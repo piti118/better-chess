@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadNews, readNews } from '../tools/news.js';
+import { NEWS_PICTURES, drawNews } from '../src/news-pictures.js';
 import { missingNews } from '../tools/check-news.js';
 
 test('CHANGELOG.md can be read, newest day first', () => {
@@ -15,11 +16,18 @@ test('lines that git joined under two headings of one day stay together', () => 
   assert.deepEqual(news, [{ day: '2026-01-02', text: 'One.' }, { day: '2026-01-02', text: 'Two.' }, { day: '2026-01-01', text: 'Old.' }]);
 });
 
+test('a big thing has a picture', () => {
+  assert.deepEqual(readNews('## 2026-01-01\n- [puzzles] Big.\n- Small [really].'), [{ day: '2026-01-01', text: 'Big.', picture: 'puzzles' }, { day: '2026-01-01', text: 'Small [really].' }]);
+  for (const name of NEWS_PICTURES) assert.match(drawNews(name), /^<svg/);
+  assert.ok(loadNews().filter(({ picture }) => picture).length >= 5);
+});
+
 test('a line that would not show up is an error', () => {
   for (const [text, problem] of [
     ['## Yesterday\n', /not a day/], ['## 2026-02-31\n', /not a day/], ['- Early.', /before the first day/],
     ['## 2026-01-01\nNo dash.', /can't read/], ['## 2026-01-01\n<<<<<<< HEAD', /can't read/],
-    ['## 2026-01-01\n- Same.\n- Same.', /twice/], [`## 2026-01-01\n- ${'x'.repeat(80)}`, /up to/],
+    ['## 2026-01-01\n- Same.\n- Same.', /twice/], ['## 2026-01-01\n- [dragon] Big.', /not a picture/], [`## 2026-01-01\n- [app] ${'x'.repeat(50)}`, /up to 45/],
+    [`## 2026-01-01\n- ${'x'.repeat(80)}`, /up to/],
   ]) assert.throws(() => readNews(text), problem);
 });
 

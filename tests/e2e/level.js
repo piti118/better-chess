@@ -65,7 +65,7 @@ await Promise.all([
   (async () => { const page = await progress({ history: [350, 420] }); await page.touchscreen.tap(...await spot(page, 1)); assert.match(await reading(page), /^Won Level 420, up 70/); await shoot(page, 'two'); })(),
   (async () => {
     const history = Array.from({ length: 200 }, (_, i) => Math.round(1580 + Math.sin(i / 6) * 60)), page = await progress({ history, width: 320, height: 568 });
-    assert.equal(await page.locator('.spot').count(), 40); assert.equal(await page.getByText('Dashed').count(), 0); await page.touchscreen.tap(...await spot(page, 39)); await shoot(page, 'hundreds');
+    assert.equal(await page.locator('.spot').count(), 40); await page.touchscreen.tap(...await spot(page, 39)); await shoot(page, 'hundreds');
     const [words, date] = await page.evaluate(() => [...document.querySelectorAll('.reading strong, .reading button > span:last-child')].map((el) => { const { left, right } = el.getBoundingClientRect(); return { left, right }; })); assert.ok(words.right < date.left, 'the words end before the date');
   })(),
   ...(shots ? ['sky', 'festival', 'forest', 'ink', 'classic'].flatMap((look) => ['light', 'dark'].map(async (colorScheme) => {

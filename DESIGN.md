@@ -163,7 +163,7 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 - Each danger is said once, with one red arrow. If it is still there on the next move, only the red square stays.
 - The level means "what I can do alone", so these games never change it, also when the setting is turned off halfway. A game counts if the coach was switched off before he helped with anything.
 - A second estimate, never shown, finds a fair opponent for these games (`updateHelped` in `src/player.js`). It moves along when the level changes, and starts over after a new placement test.
-- Say so in one short line where people wonder: at the setup, at the end of the game and under Progress. Every third such game suggests one that counts, without pushing.
+- Say so in one short line where people wonder: at the setup, at the end of the game, and under Progress while the last game didn't count. Every third such game suggests one that counts, without pushing.
 
 ## Daily puzzles
 
@@ -224,11 +224,12 @@ New parts follow the same split. The "who is ahead" graph is a thin strip with o
 
 - `CHANGELOG.md` is the only list. The build puts it into the app, and players read it with **What's new** under Progress.
 - Every release that a player would notice adds a line in the same push, under the day it goes live (UTC, `date -u +%F`), newest day first: `- One short sentence.`
+- The page shows only the latest five big things, each as a picture with a few words. Everything else waits behind one button. A line is big when it names a picture, `- [puzzles] Up to 45 letters.` (the names are in `src/news-pictures.js`). Use it for what most players would enjoy trying, at most once or twice a day. Fixes and details never get one.
 - Say what the player gets, in everyday words and up to 75 letters, without explaining it. Nothing about the code, and nothing about who asked for it or who plays.
 - One line for each thing, as it is now. When a later release finishes or fixes something from the same day, change its line instead of adding one.
 - `node tools/check-news.js` compares with `origin/main`, and the same check runs before publishing. If nobody would notice a change, a commit message says so: `No news: <why>`.
 - Two people adding a line at once don't conflict: git keeps both (`.gitattributes`).
-- A small dot on Progress and on the button is the only sign. It is gone once the list was opened, it never shows on a screen with a live board, and someone who opens the app for the first time doesn't get one.
+- A small dot on Progress and on the button is the only sign, and only a big thing turns it on. It is gone once the list was opened, it never shows on a screen with a live board, and someone who opens the app for the first time doesn't get one.
 
 ## Adding a look
 

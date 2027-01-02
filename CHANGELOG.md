@@ -6,12 +6,14 @@ The app shows this list under Progress, so it is written for players. How to add
 
 - Reviews: pick Slow, Normal or Fast for moves that play by themselves.
 - Play a game, Settings and Progress are as colorful as Practice now.
+- [look] Every page is as colorful as Practice.
+- Less to read under What's new and Progress.
 
 ## 2027-01-01
 
-- New daily puzzles from real games, that get harder or easier as you play.
-- The app has a new name: Pon Chess. Your games are all still here.
-- Made to fit iPads, and the iPhone Duo folded and unfolded.
+- [puzzles] Daily puzzles that match your level.
+- [name] The app is now called Pon Chess.
+- [app] Made to fit iPads and the iPhone Duo.
 - Sideways, the board fills the height, with everything else beside it.
 - Menus no longer show a board that can't be played.
 
@@ -23,7 +25,7 @@ The app shows this list under Progress, so it is written for players. How to add
 - The list of games shows who won: you, the Baron, or both after a draw.
 - Backups, bringing in games and the placement test moved to Settings.
 - In long endings, the coach no longer says you slipped when you didn't.
-- The level graph has numbers. Tap or drag on it to see one game.
+- [progress] Tap your level graph to see a game.
 - Won, lost and drawn games have their own colors under Progress.
 - The review is ready much sooner after a game, and its bar really moves.
 - Mistakes to fix are only big ones you haven't looked at in a review.
