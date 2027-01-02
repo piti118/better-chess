@@ -593,7 +593,7 @@ async function oneFile() {
   await swing.click(); assert.ok((await said()).endsWith(label));
   await page.locator('#ply').fill('0'); await tap(page, 'Next highlight'); await tap(page, 'Skip ahead');
   await page.getByText('Highlight 1 of').waitFor();
-  // The moves in between play one by one, each named; a tap on the board skips to the stop.
+  // The moves in between play one by one, each named; a tap on the board stops there, and the big button goes on.
   await tap(page, 'Next highlight');
   await page.getByText(/^On the way to move \d+$/).waitFor();
   await page.locator('.panel').getByText(/^(You|They) played .+\.$/).waitFor();
@@ -603,6 +603,8 @@ async function oneFile() {
   await tap(page, 'Next highlight');
   await page.getByText(/On the way to move/).waitFor();
   await square(page, 'e4').click();
+  await page.getByText(/On the way to move/).waitFor({ state: 'detached', timeout: 300 });
+  await tap(page, 'Next highlight'); await tap(page, 'Skip ahead');
   await page.getByText(`Highlight 2 of ${marked}`).waitFor({ timeout: 300 });
   for (let i = 3; i <= marked; i++) { await tap(page, 'Next highlight'); await tap(page, 'Skip ahead'); await page.getByText(`Highlight ${i} of ${marked}`).waitFor(); }
   await openMore(page);

@@ -5,6 +5,7 @@ import { Position, START_FEN } from './chess.js';
 import { replay } from './engine.js';
 import { cleanPlayers, nextFace, newId, FIRST, MAX_PLAYERS } from './players.js';
 import { FEELS, MAX_RATING, START_SPREAD } from './player.js';
+import { DEFAULT_SPEED, SPEEDS } from './pace.js';
 
 // How high a puzzle level can go, and how many solved puzzles are remembered.
 export const MAX_PUZZLE_LEVEL = 3000, MAX_DONE = 2000;
@@ -16,7 +17,7 @@ export const INTERVALS = [1, 3, 7, 21];
 export const DEFAULT_LOOK = 'sky', LOOK_NAMES = ['sky', 'festival', 'forest', 'ink', 'classic'];
 // Which captures are played as a battle.
 export const BATTLES = ['all', 'important', 'off'];
-export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, battles: 'all', player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, endingsWon: [], hasCastled: false, knowsSigns: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0, level: null, answers: 0, done: [] }, games: [], cards: [], current: null });
+export const emptyData = () => ({ version: VERSION, look: DEFAULT_LOOK, battles: 'all', speed: DEFAULT_SPEED, player: null, helped: null, feel: 'challenging', side: 'random', sound: true, coach: 'full', checks: 0, endings: 0, endingsWon: [], hasCastled: false, knowsSigns: false, lesson: { at: '', isDone: false }, daily: { day: '', days: 0, free: 0, mate: 0, level: null, answers: 0, done: [] }, games: [], cards: [], current: null });
 
 const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNumber = (x, low, high) => typeof x === 'number' && Number.isFinite(x) && x >= low && x <= high;
@@ -98,6 +99,7 @@ export function cleanData(raw) {
   }
   if (LOOK_NAMES.includes(raw.look)) data.look = raw.look;
   if (BATTLES.includes(raw.battles)) data.battles = raw.battles;
+  if (Object.hasOwn(SPEEDS, raw.speed)) data.speed = raw.speed;
   if (raw.sound === false) data.sound = false;
   // `at` is the step to carry on with, by name, so steps can be added later.
   if (isObject(raw.lesson)) data.lesson = { at: isText(raw.lesson.at, 40) ? raw.lesson.at : '', isDone: raw.lesson.isDone === true };

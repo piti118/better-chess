@@ -5,6 +5,7 @@ import { tile, tiles, drawingOf } from './tiles.js';
 import { Position, moveFrom, moveTo } from './chess.js';
 import { ENDINGS, demoOf, freshEnding, isWon, ownEnding } from './endings.js';
 import { hasBox, roomOf } from './ending-method.js';
+import { paced } from './pace.js';
 
 const READ_MS = 1500, STEP_MS = 1100; // time to read before the first move of a step, and between two moves
 
@@ -52,7 +53,7 @@ export function endingScreens({ store, open, draw, isOpen, say, actions, play, l
     }
     function wait(ms) {
       if (shown >= steps[at].moves.length) return;
-      timer = setTimeout(() => { if (!isOpen(me)) return; shown++; draw(me); wait(STEP_MS); }, ms);
+      timer = setTimeout(() => { if (!isOpen(me)) return; shown++; draw(me); wait(STEP_MS); }, paced(ms));
     }
     const me = {
       tab: 'fix', leaveTo: 'Endings', leave: openList, side: 0, start: () => goTo(0), close: () => clearTimeout(timer),

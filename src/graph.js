@@ -4,7 +4,7 @@ import { h, s } from './dom.js';
 import { winChance } from './player.js';
 
 const AHEAD = 65, BEHIND = 35, LEAST = 3; // the smallest bar in percent
-const ROOM_FOR_LETTERS = 60; // in a longer game a mark is too small for its ? or !
+const ROOM_FOR_LETTERS = 50; // in a longer game a mark is too small for its ? or !
 const LEADERS = ['They are ahead', 'About even', 'You are ahead'];
 const SIGNS = { bad: '?', missed: '?!', great: '!' }; // the same marks as on the board
 export const KINDS = { bad: 'Your mistake', missed: 'Missed chance', great: 'Well played' };
@@ -20,9 +20,9 @@ const leaderOf = (chance) => (chance >= AHEAD ? 1 : chance <= BEHIND ? -1 : 0);
 const heightOf = (chance) => Math.max(LEAST, 50 * (Math.abs(chance - 50) / 50) ** 0.75);
 
 // `highlights` are [{ply, kind}]: a mistake or missed chance sits on the lower edge of the strip, a move played well on the upper one.
-// `labels` maps a ply to the words for a big swing, `faces` are pictures of both players. goTo(ply) runs while a finger is
+// `labels` maps a ply to the words for a big swing, `faces` are pictures of both players, `beside` stands at the right end. goTo(ply) runs while a finger is
 // on the strip as well, between onHold(true) and onHold(false). The strip has one size, so a spot on it is always the same move.
-export function gameGraph({ chances, highlights, labels, moveNumber, goTo, onHold, faces = {} }) {
+export function gameGraph({ chances, highlights, labels, moveNumber, goTo, onHold, faces = {}, beside = null }) {
   const n = chances.length, now = h('i', { class: 'at' });
   const bars = chances.map((chance, ply) => {
     const height = heightOf(chance), leader = leaderOf(chance);
@@ -57,7 +57,7 @@ export function gameGraph({ chances, highlights, labels, moveNumber, goTo, onHol
     onpointerup: release, onpointercancel: release, onlostpointercapture: release,
   }, h('div', { class: 'marks', 'aria-hidden': 'true' }, now, s('svg', { viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none' }, bars), marks), slider);
   const player = (name, text) => { const el = h('div', {}, faces[name] ? null : text); if (faces[name]) el.innerHTML = `<i class="mini">${faces[name]}</i>`; return el; };
-  const el = h('div', { class: 'graph' }, h('div', { class: 'sides', 'aria-hidden': 'true' }, player('you', 'You'), player('them', 'They')), strip);
+  const el = h('div', { class: 'graph' }, h('div', { class: 'sides', 'aria-hidden': 'true' }, player('you', 'You'), player('them', 'They')), strip, beside);
   return { brief, show(ply) {
     shown = ply; now.style.left = `${((ply + 0.5) / n) * 100}%`; slider.value = ply;
     slider.setAttribute('aria-valuetext', `Move ${moveNumber(ply)}. ${kindAt.has(ply) ? `${brief(ply)}. ` : ''}${labels.get(ply) ?? LEADERS[leaderOf(chances[ply]) + 1]}`);

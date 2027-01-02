@@ -1,7 +1,8 @@
-import { h, s, button, tool, icon } from './dom.js';
+import { h, s, button, tool, icon, speedButton } from './dom.js';
 import { Board } from './board.js';
 import { PASS, playOn } from './line.js';
 import { Forward } from './forward.js';
+import { SPEEDS, nextSpeed, readSpeedFrom } from './pace.js';
 import { Sound } from './sound.js';
 import { whyRefused, whyStuck, checkReason, checkArrows } from './rules.js';
 import { gameGraph, chancesOf, sign, KINDS } from './graph.js';
@@ -67,6 +68,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   let storage;
   try { storage = window.localStorage; } catch { storage = { getItem: () => null, removeItem: () => {}, setItem: () => { throw new Error('no storage'); } }; }
   const store = new Store(storage), brain = new Brain(workerSource), board = new Board(), sound = new Sound(() => store.data.sound, lookSounds), cast = new Cast(), rival = new Rival();
+  readSpeedFrom(() => store.data.speed);
   const captured = new CapturedRow(() => showCapture()), taken = new Taken(board, captured);
   wearLook(store.data.look);
   sound.load(sounds);
@@ -87,7 +89,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   // Every capture is shown leaving the board, wherever a move is played: by the player, the computer or the coach.
   board.onTaken = (pos, wasDropped) => {
     const capture = lastCapture(pos);
-    if (capture) taken.fly(capture, { isLoss: pieceColor(capture.piece) === screen.side, wasDropped }); else taken.stop();
+    if (capture) taken.fly(capture, { isLoss: pieceColor(capture.piece) === screen.side, wasDropped, room: screen.room?.() }); else taken.stop();
   };
   // Plays the capture on the board once more. Nothing changes: it is only the picture of it.
   function showCapture() {
@@ -459,6 +461,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
   const coachChoice = (pick, more) => choice('Coach while you play', [['full', 'Holds your hand', 'Warns and explains'], ['marks', 'Marks only', 'Marks your moves'], ['off', 'Silent', 'Only after the game']], store.data.coach, pick, { kind: 'coaches', picture: coachPicture, more });
   const battleChoice = () => choice('Battle scenes', [['all', 'Every capture'], ['important', 'Important only'], ['off', 'Off']], store.data.battles, (value) => { store.data.battles = value; store.save(); draw(); }, { kind: 'scenes' });
   const soundChoice = () => choice('Sound', [[true, 'On'], [false, 'Off']], store.data.sound, (value) => { if (value !== store.data.sound) soundButton.click(); draw(); }, { kind: 'sounds' });
+  const speedChoice = () => choice('When moves play by themselves', Object.entries(SPEEDS), store.data.speed, (value) => { store.data.speed = value; store.save(); draw(); }, { kind: 'speeds' });
   // How the game behaves, in the same order and words wherever it can be set: under More in a game and on the Settings page.
   const playChoices = (pickCoach) => [coachChoice(pickCoach), soundChoice(), battleChoice()];
   // Shows a finished game on the board: what attacks the king, and the squares it could not go to.
@@ -1158,7 +1161,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     const me = {
       tab: 'fix', leave, leaveTo, start: () => load(0), mood: () => ({ right: 'spark', wrong: 'shock', fine: 'win', why: 'calm' }[stage] ?? 'think'),
       where: () => (offset + items.length > 1 ? `${offset + index + 1} of ${offset + items.length}` : item.number ? `${inReview ? 'Trying' : 'From'} move ${item.number}` : ''),
-      close: () => { forward?.stop(); line?.stop(); },
+      close: () => { forward?.stop(); line?.stop(); }, room: () => forward?.room,
       view: () => {
         if (stage === 'lead') {
           const pos = replay(item.startFen, item.moves.slice(0, leadPly));
@@ -1268,8 +1271,15 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     let ply = startPly === undefined ? 0 : withLead ? Math.max(0, startPly - LEAD_MOVES) : startPly, line = null, forward = null, arrivedAt = 0, isHeld = false;
     const { reviews, opening } = reviewsOf(game), last = game.moves.length - 1;
     const goTo = (p) => { forward?.stop(); forward = null; arrivedAt = 0; line?.stop(); line = null; ply = Math.max(0, Math.min(last, p)); draw(me); };
+    const speed = speedButton(changeSpeed);
     const swings = swingsOf(game), track = gameGraph({ chances: chancesFor(game), highlights, labels: new Map(swings.map(({ ply, label }) => [ply, label])), moveNumber: (at) => moveNumber(game, at), goTo, onHold: (is) => { isHeld = is; goTo(ply); },
-      faces: smallFaces(game.feel) });
+      faces: smallFaces(game.feel), beside: speed.el });
+    showSpeed();
+    function showSpeed() { speed.show(SPEEDS[store.data.speed], Object.keys(SPEEDS).indexOf(store.data.speed) + 1); }
+    function changeSpeed() {
+      store.data.speed = nextSpeed(store.data.speed); store.save();
+      showSpeed(); say(`Speed: ${SPEEDS[store.data.speed]}`); forward?.repace(); line?.repace();
+    }
     // These stay the same elements while the moves play, so a tap on them is never lost.
     const forwardTitle = h('h2', { class: 'turn' }), forwardText = h('p', {});
     // One short line for the move on the board, while the moves play and while a finger is on the timeline.
@@ -1311,16 +1321,16 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
     }
     const showFrom = (start) => (proof) => { sheet.close(); if (line?.label === proof.title) return line.play(); line?.stop(); line = playProof(proof, { start, side: game.side, onChange: () => draw(me) }); draw(me); };
     const me = {
-      tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, start: () => runTo(firstStop), leave: () => (line ? closeLine() : open(summaryScreen(game))),
+      tab: 'play', side: game.side, close: () => { forward?.stop(); line?.stop(); }, room: () => forward?.room, start: () => runTo(firstStop), leave: () => (line ? closeLine() : open(summaryScreen(game))),
       get leaveTo() { return line ? 'Review' : 'Summary'; },
       mood: () => { if (isHeld) return 'think'; const pos = replay(game.startFen, game.moves.slice(0, ply + 1)); return pos.outcome() ? endMood(pos, game.side) : forward ? 'think' : moodOf(reviews[ply]?.verdict); },
       where: () => { const at = highlights.findIndex((x) => x.ply === ply); const number = moveNumber(game, ply); return at >= 0 && !forward && !isHeld ? [h('span', { class: 'long' }, 'Highlight '), `${at + 1} of ${highlights.length}`, h('span', {}, `, move ${number}`)] : h('span', { class: 'long' }, `Move ${number}`); },
       view: () => {
-        if (line) return { ...line.boardView(), flip: game.side === 1 };
+        if (line) return { ...line.boardView(), flip: game.side === 1, onPick: () => line.pause() };
         const pos = replay(game.startFen, game.moves.slice(0, ply + 1)), review = reviews[ply];
         if (isHeld) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, isPassing: true };
         if (pos.outcome()) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, ...endMarks(pos, game.side) };
-        if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: skipAhead };
+        if (forward) return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, onPick: () => goTo(ply) }; // a tap stops here; the big button goes on
         return { pos, last: pos.undoMove[pos.ply - 1], flip: game.side === 1, stamp: review ? { square: moveTo(pos.undoMove[pos.ply - 1]), verdict: review.verdict, label: VERDICTS[review.verdict] } : null, ...pictureOf(review, pos) };
       },
       panel: () => {
@@ -1595,6 +1605,7 @@ export function startApp({ root, workerSource, sounds, news, offline, installer 
         h('h2', {}, 'Settings'),
         playChoices((value) => { store.data.coach = value; store.save(); draw(); }),
         choice('Look', Object.entries(LOOKS).map(([key, { name, swatch }]) => [key, name, undefined, swatch]), store.data.look, (key) => { store.data.look = key; store.save(); wearLook(key); draw(); }),
+        speedChoice(),
         h('section', { class: 'box' }, h('h3', {}, 'Is your level off?'), button('Take the placement test', () => open(placementScreen('Settings')), 'wide')),
         install.settingsPart(() => open(settingsScreen())),
         h('section', { class: 'box' }, h('h3', {}, 'Your games'), h('p', {}, 'They are only on this device. Clearing browser data erases them.'),

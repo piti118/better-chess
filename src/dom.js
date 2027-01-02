@@ -33,5 +33,14 @@ const ICONS = {
   back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', down: 'M6 9l6 6 6-6', close: 'M6 6l12 12M18 6L6 18',
 };
 export const icon = (name) => s('svg', { class: `icon i-${name}`, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[name] }));
+// The speed of moves that play by themselves. Its words change, its size never does.
+export function speedButton(onclick) {
+  const name = h('span'), arrows = [5, 15, 25].map((x) => s('path', { d: `M${x} 2l6 5-6 5` }));
+  const el = h('button', { type: 'button', class: 'speed', onclick }, s('svg', { viewBox: '0 0 36 14', 'aria-hidden': 'true' }, arrows), name);
+  return { el, show(label, level) {
+    name.textContent = label; el.setAttribute('aria-label', `Speed: ${label}`);
+    arrows.forEach((arrow, i) => arrow.classList.toggle('on', i < level));
+  } };
+}
 // A quiet button: a small picture with its name under it.
 export const tool = (name, label, onclick, isOff = false) => h('button', { type: 'button', class: `tool ${isOff ? 'off' : ''}`, disabled: Boolean(isOff), onclick }, icon(name), h('span', {}, label));
